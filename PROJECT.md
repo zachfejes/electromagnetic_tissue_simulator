@@ -124,6 +124,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-49 | Branches must be up to date with `main` before merging (required in the ruleset). The README shows status badges for CI, the rigorous tests, coverage and docs. | Checks always reflect the code as it will be on `main`; results are visible at a glance. |
 | D-50 | The nightly run tests only branches whose head commit has not already passed or failed a rigorous run. If no branch has changed, the run is skipped. | Re-testing unchanged code wastes compute. |
 | D-51 | The rigorous tests are a required check (`rigorous`) for merging to `main`, and can be started on demand for any branch, not only nightly. | Accuracy at full refinement is proven before merge; on-demand runs mean a PR waits only for the tests, not for the next night. |
+| D-52 | The `rigorous` job has a 60-minute time limit. A study or benchmark that would push it past the limit is split up or moved to a less frequent run. | Every PR waits for this check, so the wait must not creep up as physics is added. |
 
 ## Physics & modelling
 
@@ -213,6 +214,7 @@ Services:
   - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch), or by asking Claude to start it.
   - **Nightly**: GitHub only runs scheduled workflows from the default branch, so the scheduled run on `main` lists all branches and starts a rigorous run for each branch whose head commit has no rigorous result yet. If none has changed, nothing runs.
   - The result is attached to the tested commit, so the PR's required `rigorous` check picks it up.
+  - Time limit: 60 minutes (D-52).
 - **Docs**: Doxygen output published to GitHub Pages from `main` (D-30).
 
 ## Engineering workflow
