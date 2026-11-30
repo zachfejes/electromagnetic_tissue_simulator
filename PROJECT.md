@@ -110,7 +110,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-35 | Gmsh physical group names link meshes to scenarios: volume groups name materials, surface groups name terminals and boundaries. Unnamed or unused groups are rejected with a clear error. | Readable meshes and scenarios; mismatches are caught before an expensive solve. |
 | D-36 | The public API throws exceptions for invalid input, with a message saying what is wrong and where. Inner numerical code assumes valid input and uses debug-build assertions. | Idiomatic C++; every `throw` is a branch the tests must cover. |
 | D-37 | Repository layout as under [Architecture](#architecture). | Public headers separate from implementation; unit and validation tests separately runnable. |
-| D-38 | All unit and validation tests run on every PR and count toward coverage; validation uses coarse meshes. A nightly job runs full mesh-refinement studies and performance benchmarks on every branch that changed since its last nightly run (D-50). | Every PR proves accuracy cheaply; expensive checks still run daily. |
+| D-38 | All unit and validation tests run on every PR and count toward coverage; validation uses coarse meshes. The rigorous tests (full mesh-refinement studies and performance benchmarks) run nightly and on demand, and must pass before merging (D-50, D-51). | Every PR proves accuracy cheaply on each push; the expensive checks run when needed. |
 | D-39 | CI runs in a pinned Docker image with GCC 13+, Clang 17+ and matching clang-tidy, clang-format and llvm-cov; the same image is available as a dev container. | A PR can't fail because a runner changed; local results match CI. |
 | D-40 | Naming: `PascalCase` types, `camelCase` functions and variables, trailing underscore for private members (`value_`), `SCREAMING_CASE` for constants. clang-format uses LLVM style with a 100-column limit. Both are enforced by tooling. | Machine-checked, so style never comes up in review. A trailing underscore can never collide with names the C++ standard reserves. |
 | D-41 | Enum values `PascalCase`; macros avoided, and where unavoidable `SCREAMING_CASE` with an `ETS_` prefix; namespaces lowercase; one main class per file, file named after it in `PascalCase` with `.hpp`/`.cpp`; files kept as brief as possible. | Short, single-class files make the file name an unambiguous pointer to the code. |
@@ -121,8 +121,9 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-46 | Releases are 0.x at milestone boundaries, starting with 0.1 after milestone 3. 1.0 comes when FR-1 to FR-10 are implemented and validated; the API is then frozen under Semantic Versioning. | 0.x signals an unstable API; 1.0 marks all requirements met. |
 | D-47 | Only `.geo` scripts are committed; CI generates `.msh` files with the pinned Gmsh and caches them by script content and Gmsh version. Exception: a few tiny hand-checked `.msh` fixtures for the `.msh` reader's unit tests. | Meshing coarse models takes under a second, while committed meshes (0.4–14 MB each) would bloat git history; a script and its mesh can't drift apart. |
 | D-48 | D-33 (tree–cotree gauge) is the default, but is re-checked with benchmarks at milestone 5 against leaving A ungauged with a consistent right-hand side and the AMS preconditioner. | The ungauged route often converges faster; decide with numbers. |
-| D-49 | Branches must be up to date with `main` before merging (required in the ruleset). The README shows status badges for CI and for the nightly run. | Checks always reflect the code as it will be on `main`; results are visible at a glance. |
-| D-50 | The nightly job runs only on branches whose head commit has changed since that branch's last nightly run. If no branch has changed, the run is skipped. | Re-testing unchanged code wastes compute. |
+| D-49 | Branches must be up to date with `main` before merging (required in the ruleset). The README shows status badges for CI, the rigorous tests, coverage and docs. | Checks always reflect the code as it will be on `main`; results are visible at a glance. |
+| D-50 | The nightly run tests only branches whose head commit has not already passed or failed a rigorous run. If no branch has changed, the run is skipped. | Re-testing unchanged code wastes compute. |
+| D-51 | The rigorous tests are a required check (`rigorous`) for merging to `main`, and can be started on demand for any branch, not only nightly. | Accuracy at full refinement is proven before merge; on-demand runs mean a PR waits only for the tests, not for the next night. |
 
 ## Physics & modelling
 
@@ -155,7 +156,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 - Every physics feature has tests against analytical solutions (NFR-7). Candidate benchmarks: charged sphere, coaxial cable, infinite straight wire, circular current loop, conducting sphere in an alternating field, skin depth in a conducting half-space.
 - Each benchmark states its error tolerance and checks that the error decreases as the mesh is refined.
 - A test shows the error caused by the air box falling as the box grows (D-34).
-- PRs run validation on coarse meshes; the nightly job runs full refinement studies on changed branches (D-38, D-50).
+- PRs run validation on coarse meshes on every push; the rigorous tests run full refinement studies nightly on changed branches and on demand, and must pass before merging (D-38, D-50, D-51).
 - Validation meshes are generated in CI from committed `.geo` scripts and cached (D-47).
 
 ## Architecture
@@ -199,15 +200,19 @@ Each library must be recommended, described and approved before use (D-6). Only 
 
 Tools and compiler features (not linked libraries): Gmsh (separate program, D-21), OpenMP (compiler feature, D-27), Doxygen (D-23), clang-tidy and clang-format (D-9), llvm-cov (D-7).
 
-Services: [Renovate](https://github.com/apps/renovate) for dependency update PRs (D-44), approved 2026-11-24.
+Services:
+
+- [Renovate](https://github.com/apps/renovate) for dependency update PRs (D-44), approved 2026-11-24.
+- [shields.io](https://shields.io) for rendering the coverage badge from a JSON file published with the docs (D-49), approved 2026-11-30.
 
 ## Environments
 
 - **CI**: GitHub Actions running in a pinned Docker image with GCC 13+, Clang 17+, clang-tidy, clang-format and llvm-cov (D-39).
 - **Local development**: the same image as a dev container, so builds, lint and coverage match CI.
-- **Nightly**: a scheduled workflow (`.github/workflows/nightly.yml`) runs full refinement studies and performance benchmarks on every branch that changed since its last nightly run (D-38, D-50):
-  - GitHub only runs scheduled workflows from the default branch, so the scheduled run on `main` lists all branches, compares each branch's head commit with the commit its last nightly run tested, and starts a nightly run (`workflow_dispatch`) for each branch that has changed.
-  - If no branch has changed, nothing runs.
+- **Rigorous tests**: a workflow (`.github/workflows/rigorous.yml`) with a job named `rigorous` runs full refinement studies and performance benchmarks (D-38, D-50, D-51). It starts in two ways:
+  - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch), or by asking Claude to start it.
+  - **Nightly**: GitHub only runs scheduled workflows from the default branch, so the scheduled run on `main` lists all branches and starts a rigorous run for each branch whose head commit has no rigorous result yet. If none has changed, nothing runs.
+  - The result is attached to the tested commit, so the PR's required `rigorous` check picks it up.
 - **Docs**: Doxygen output published to GitHub Pages from `main` (D-30).
 
 ## Engineering workflow
@@ -228,6 +233,7 @@ Every pull request to `main` must pass these checks before it can merge (NFR-6).
 | `coverage` | Runs the tests with Clang source-based coverage (D-7) | Line coverage or branch coverage is below 100% |
 | `lint` | Runs clang-tidy and checks formatting with clang-format (D-9) | Any issue is reported |
 | `docs` | Runs Doxygen with warnings as errors (D-43) | Any public item is undocumented, or any other Doxygen warning |
+| `rigorous` | Full mesh-refinement studies and performance benchmarks, from `rigorous.yml`; runs nightly and on demand, not on every push (D-51) | Any refinement study misses its tolerance or convergence rate, or a benchmark regresses past its threshold |
 
 - The coverage threshold is enforced inside the workflow, not by the ruleset. The ruleset only sees whether the `coverage` check passed.
 - Tests use GoogleTest. Unit and validation tests both run on every PR and count toward coverage (D-38).
@@ -235,7 +241,9 @@ Every pull request to `main` must pass these checks before it can merge (NFR-6).
 - Ruleset setup (**Settings → Rules → Rulesets**, targeting the default branch):
   - Require a pull request before merging, with 0 required approvals. PRs opened from Claude sessions are authored as the repo owner, who can't approve their own PR; the owner merging is the approval.
   - Restrict deletions and block force pushes.
-  - Require status checks to pass: `build-gcc`, `build-clang`, `unit-tests`, `coverage`, `lint`, `docs`. Each job must have run at least once before GitHub offers it as a required check.
+  - Require status checks to pass: `build-gcc`, `build-clang`, `unit-tests`, `coverage`, `lint`, `docs`, `rigorous`. Each job must have run at least once before GitHub offers it as a required check.
+  - Because branches must be up to date (D-49), merging one PR means other open PRs must update and run `rigorous` again before they can merge.
+  - To confirm in milestone 0: that a `rigorous` result from an on-demand run satisfies the required check on the PR's head commit.
   - Require branches to be up to date before merging (D-49).
   - Optional: require code scanning results (CodeQL). Needs a CodeQL workflow, and GitHub Advanced Security on a private repo.
 
@@ -244,7 +252,7 @@ Every pull request to `main` must pass these checks before it can merge (NFR-6).
 The top of `README.md` shows badges for (D-49):
 
 - **CI**: the `ci.yml` workflow result on `main`;
-- **Nightly**: the latest `nightly.yml` result on `main`;
+- **Rigorous tests**: the latest `rigorous.yml` result on `main`;
 - **Coverage**: line and branch coverage on `main`, read from a small JSON file the CI publishes with the docs to GitHub Pages and rendered by shields.io, so no extra coverage service is needed;
 - **Docs**: a link to the published API documentation.
 
@@ -281,7 +289,7 @@ Badges are added in milestone 0, once the workflows exist.
 
 Each milestone is a set of PRs, each one test-first.
 
-0. **Foundations.** Copy and adapt the owner's `tdd` and `testing` skills; CMake skeleton; CI with all six gates; nightly workflow (D-50); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the six required checks and the up-to-date requirement. No physics.
+0. **Foundations.** Copy and adapt the owner's `tdd` and `testing` skills; CMake skeleton; CI with all six per-push gates; rigorous-test workflow, nightly and on demand (D-50, D-51); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the seven required checks and the up-to-date requirement. No physics.
 1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes.
 2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table.
 3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.**
