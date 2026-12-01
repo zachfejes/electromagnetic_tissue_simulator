@@ -26,6 +26,11 @@ Detect the project's stack from its configuration files, then read **only** the 
 |---|---|
 | A `jest.config.*` file, or `jest` in `package.json` dependencies | `references/jest.md` |
 | `tsconfig.json` | `references/typescript.md` |
+| C++ sources (`*.cpp`, `*.hpp`), or a `CMakeLists.txt` that enables `CXX` | `references/cpp.md` |
+| `CMakeLists.txt` | `references/cmake.md` |
+| `find_package(GTest`, `GTest::` targets, or `googletest` fetched in the CMake files | `references/googletest.md` |
+
+If the repository has no code or build files yet, use the stack that the project's `PROJECT.md` names, and read the references for it.
 
 If no reference matches, follow this skill as written. Use the project's own commands for tests, coverage, type checking, and the build, from the project's `CLAUDE.md` first, then its package scripts or build configuration.
 
