@@ -79,7 +79,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-4 | Geometry can be built in code or imported as a mesh; meshing uses an existing tool. | Writing a mesher is a large, separate project. |
 | D-5 | The simulator is a command-line tool reading scenario files and writing VTK output. | Fits a scripted research workflow; a GUI waits until later (G4). |
 | D-6 | Third-party libraries may be used for generic parts, but each must be recommended, described and approved by the project owner before use. Approved libraries are listed under [Approved dependencies](#approved-dependencies). | Avoids reinventing proven code while keeping dependencies deliberate. |
-| D-7 | Coverage is measured with Clang source-based coverage (llvm-cov). grcov applies exclusions marked in the source with `ETS_COVERAGE_EXCLUDE_LINE: <reason>` or an `ETS_COVERAGE_EXCLUDE_START: <reason>` … `ETS_COVERAGE_EXCLUDE_STOP` block; a project check fails the job if a marker has no reason or covers code the tests reach. Each exclusion is listed in the job log and justified in the PR. | gcov counts compiler-generated exception branches, which makes 100% branch coverage unreachable; llvm-cov itself has no in-source exclusion markers. |
+| D-7 | Coverage is measured with Clang source-based coverage (llvm-cov). The project's coverage gate script (`tools/coverage/coverage_gate.py`) applies exclusions marked in the source with `ETS_COVERAGE_EXCLUDE_LINE: <reason>` or an `ETS_COVERAGE_EXCLUDE_START: <reason>` … `ETS_COVERAGE_EXCLUDE_STOP` block to llvm-cov's data, and fails the job if a marker has no reason or covers code the tests reach. Each exclusion is listed in the job log and justified in the PR. grcov was approved for this, then dropped: in milestone 0, grcov 0.10.8 reported every branch as taken for Clang source-based data. | gcov counts compiler-generated exception branches, which makes 100% branch coverage unreachable; llvm-cov itself has no in-source exclusion markers, and grcov's branch counts were wrong. |
 | D-8 | "Compiles without issues" means zero warnings, with a strict warning set treated as errors. CI builds on Linux with GCC and Clang; macOS and Windows come later. | Two compilers catch portability problems early; Linux keeps CI cheap. |
 | D-9 | Linting is clang-tidy plus clang-format, each with a config committed to the repo. | Standard C++ tools that run well in CI. |
 | D-10 | C++20 and CMake; the library is published as a CMake package. Package-manager listings (vcpkg, Conan) come later. | Modern, well-supported, and what other C++ projects expect. |
@@ -198,7 +198,6 @@ Each library must be recommended, described and approved before use (D-6). Only 
 | [toml++](https://github.com/marzer/tomlplusplus) | Parsing TOML scenario files | `ets-sim` only | MIT | 2026-11-24 |
 | [CLI11](https://github.com/CLIUtils/CLI11) | Command-line options and subcommands | `ets-sim` only | BSD-3-Clause | 2026-11-24 |
 | [Google Benchmark](https://github.com/google/benchmark) | Timing assembly and solve phases (NFR-10) | `benchmarks/` only | Apache-2.0 | 2026-11-24 |
-| [grcov](https://github.com/mozilla/grcov) (tool, not linked) | Reads llvm-cov profiles, applies in-source exclusion markers, reports line and branch coverage (D-7) | CI `coverage` job only | MPL-2.0 | 2026-12-01 |
 
 Tools and compiler features (not linked libraries): Gmsh (separate program, D-21), OpenMP (compiler feature, D-27), Doxygen (D-23), clang-tidy and clang-format (D-9), llvm-cov (D-7).
 
@@ -233,13 +232,12 @@ Every pull request to `main` must pass these checks before it can merge (NFR-6).
 |---|---|---|
 | `build-gcc`, `build-clang` | Builds everything on Linux with a strict warning set treated as errors (D-8) | Any error or warning |
 | `unit-tests` | Runs the full test suite, including the analytical benchmarks | Any test fails |
-| `coverage` | Runs the tests with Clang source-based coverage; grcov applies exclusion markers and reports totals (D-7) | Line or branch coverage is below 100%, a marker has no reason, or a marker excludes code the tests reach |
+| `coverage` | Runs the tests with Clang source-based coverage; the coverage gate script applies exclusion markers and reports totals (D-7) | Line or branch coverage is below 100%, a marker has no reason, or a marker excludes code the tests reach |
 | `lint` | Runs clang-tidy and checks formatting with clang-format (D-9) | Any issue is reported |
 | `docs` | Runs Doxygen with warnings as errors (D-43) | Any public item is undocumented, or any other Doxygen warning |
 | `rigorous` | Full mesh-refinement studies and performance benchmarks, from `rigorous.yml`; runs nightly and on demand, not on every push (D-51) | Any refinement study misses its tolerance or convergence rate, or a benchmark regresses past its threshold |
 
 - The coverage threshold is enforced inside the workflow, not by the ruleset. The ruleset only sees whether the `coverage` check passed.
-- To confirm in milestone 0: that grcov's branch exclusions work correctly with Clang source-based coverage data.
 - Tests use GoogleTest. Unit and validation tests both run on every PR and count toward coverage (D-38).
 - Branches must be up to date with `main` before merging (D-49). Renovate rebases its own PRs automatically.
 - Ruleset setup (**Settings → Rules → Rulesets**, targeting the default branch):

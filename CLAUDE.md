@@ -69,6 +69,7 @@ Only libraries listed under **Approved dependencies** in `PROJECT.md` may be use
 
 ## Workflow
 
-- Never push to `main`. One short-lived branch per change (`feat/`, `fix/`, `docs/`, `chore/`), merged by squash through a PR (D-31).
+- Claude commits its work and opens a PR for each change; the owner reviews and merges. Never push to `main`.
+- One short-lived branch per change (`feat/`, `fix/`, `docs/`, `chore/`), merged by squash through a PR (D-31).
 - Every PR must pass the required CI checks (see `PROJECT.md`, Engineering workflow).
 - Record new decisions in `PROJECT.md` in the same PR.
