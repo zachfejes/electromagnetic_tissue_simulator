@@ -291,7 +291,7 @@ Badges are added in milestone 0, once the workflows exist.
 
 Each milestone is a set of PRs, each one test-first.
 
-0. **Foundations.** Copy and adapt the owner's `tdd` and `testing` skills; CMake skeleton; CI with all six per-push gates; rigorous-test workflow, nightly and on demand (D-50, D-51); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the seven required checks and the up-to-date requirement. No physics.
+0. **Foundations.** Add C++ references to the `tdd` and `testing` skills; CMake skeleton; CI with all six per-push gates; rigorous-test workflow, nightly and on demand (D-50, D-51); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the seven required checks and the up-to-date requirement. No physics.
 1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes.
 2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table.
 3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.**
@@ -305,7 +305,7 @@ Releases: 0.x at milestone boundaries; 1.0 when FR-1 to FR-10 are implemented an
 
 ## Open questions
 
-- **Copy the owner's `tdd` and `testing` skills into this repo.** They live on the owner's computer, not in personal_website. Connect that computer to a session (or paste each `SKILL.md`), then copy and adapt them for C++ in a standalone PR. NFR-4 depends on them.
+- **Add C++ references to the `tdd` and `testing` skills.** Both skills are now in `.claude/skills/`. Their core guidance is language-independent, but their reference files cover only TypeScript, Jest and Angular. Add references for C++, GoogleTest, and CMake/CTest/llvm-cov (with matching rows in each skill's lookup table) in a standalone PR before any code is written (NFR-4).
 - **How Gmsh is used.** Gmsh is GPL-2.0-or-later. Linking its API into the library would make the combined work GPL, which conflicts with Apache-2.0 (D-12). Using Gmsh only as a separate tool, with the library reading `.msh` files itself, avoids linking.
 
 ## Future ideas
