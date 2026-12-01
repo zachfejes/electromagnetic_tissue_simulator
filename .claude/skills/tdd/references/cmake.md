@@ -1,4 +1,4 @@
-# CMake, CTest and llvm-cov TDD Reference
+# CMake, CTest and Clang Coverage TDD Reference
 
 Read this when the project contains a `CMakeLists.txt`. It covers building, running and measuring the cycle with CMake; test-writing guidance is in the `/testing` skill.
 
@@ -15,9 +15,11 @@ Read this when the project contains a `CMakeLists.txt`. It covers building, runn
 - Use labels to separate test groups when the project defines them (for example `ctest -L unit` or `ctest -L validation`).
 - Use `-j <n>` to run tests in parallel only once they are known to be independent.
 
-## Coverage with llvm-cov (Clang source-based coverage)
+## Coverage with Clang Source-Based Coverage
 
-- Use the project's coverage preset or command when one exists. Otherwise:
+- Use the project's coverage preset or command when one exists.
+- If the project uses **grcov**, take coverage figures from grcov, not from `llvm-cov report`. grcov reads the same Clang profiles, applies the project's in-source exclusion markers (passed as its `--excl-*` options), and reports **lines, functions and branches**. It reports neither statements nor regions; say so in the report rather than estimating them. Use `llvm-cov show` only to locate uncovered lines and branches.
+- Otherwise, use llvm-cov directly:
   1. Configure a separate build directory with Clang and `-fprofile-instr-generate -fcoverage-mapping` for both compile and link flags.
   2. Run the tests with `LLVM_PROFILE_FILE='<dir>/profiles/%p-%m.profraw'` so each process writes its own profile.
   3. Merge the profiles: `llvm-profdata merge -sparse <dir>/profiles/*.profraw -o <dir>/coverage.profdata`.
@@ -25,4 +27,4 @@ Read this when the project contains a `CMakeLists.txt`. It covers building, runn
   5. For uncovered lines and branches, use `llvm-cov show ... -show-branches=count -show-line-counts-or-regions` on the files the slice changed.
 - llvm-cov reports **lines, functions, regions and branches**. It has no "statements" metric; regions are the closest equivalent. Report regions and say that statements are not reported, rather than estimating them.
 - Measure coverage for the application sources only (the library's `src/` and `include/` trees, and app sources), never for tests, fetched dependencies or generated files.
-- llvm-cov has no in-source exclusion markers. Exclusions follow the project's documented mechanism, and each one must be reported with its justification.
+- llvm-cov itself has no in-source exclusion markers; tools such as grcov apply them. The marker names and rules are a project convention, documented in the project's `CLAUDE.md`. Report each exclusion with its justification.
