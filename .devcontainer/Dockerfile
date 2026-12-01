@@ -7,9 +7,16 @@ ARG UBUNTU_SNAPSHOT=20261115T000000Z
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# The base image has no CA certificates, and the snapshot archive is served over
+# HTTPS. Bootstrap them from the regular archive first (apt checks package signatures
+# either way); the snapshot install below then replaces them with the snapshot version.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 # GCC 13 and Clang/LLVM 18 are the Ubuntu 24.04 defaults (D-39: GCC 13+, Clang 17+).
 RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
- && apt-get install -y --no-install-recommends --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get install -y --no-install-recommends --allow-downgrades --snapshot "${UBUNTU_SNAPSHOT}" \
       ca-certificates \
       git \
       g++ \
