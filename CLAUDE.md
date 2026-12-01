@@ -17,7 +17,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 | Static analysis | `run-clang-tidy -quiet -p build/clang "$(pwd)/(src\|tests\|include\|apps)/"` (needs a configured `clang` build) |
 | Formatting check | `clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')` |
 | Apply formatting | `clang-format -i $(git ls-files '*.cpp' '*.hpp')` |
-| API docs (fails on any undocumented public item) | `doxygen docs/Doxyfile` (output in `build/docs/html`) |
+| API docs (fails on any undocumented public item) | `mkdir -p build/docs && doxygen docs/Doxyfile` (output in `build/docs/html`; Doxygen won't create missing parent directories) |
 | Coverage gate script's own tests | `python3 -m unittest discover -s tools/coverage` |
 
 Always rebuild before running tests; a stale binary gives false results.

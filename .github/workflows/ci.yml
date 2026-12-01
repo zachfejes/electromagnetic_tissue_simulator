@@ -101,4 +101,4 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: API docs (any warning fails, including undocumented public items)
-        run: doxygen docs/Doxyfile
+        run: mkdir -p build/docs && doxygen docs/Doxyfile
