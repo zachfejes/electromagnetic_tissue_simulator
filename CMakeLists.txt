@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(
+  ets
+  VERSION 0.0.0
+  DESCRIPTION "Electromagnetic simulation library"
+  LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(ETS_BUILD_TESTS "Build the ets test suite" ${PROJECT_IS_TOP_LEVEL})
+option(ETS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(ETS_ENABLE_COVERAGE "Instrument ets targets for Clang source-based coverage" OFF)
+
+list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+include(GNUInstallDirs)
+include(EtsCompilerOptions)
+
+add_subdirectory(src)
+
+if(ETS_BUILD_TESTS)
+  enable_testing()
+  include(EtsTestDependencies)
+  add_subdirectory(tests)
+endif()
+
+include(EtsInstall)

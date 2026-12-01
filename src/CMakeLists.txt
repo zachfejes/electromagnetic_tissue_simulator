@@ -1,0 +1,12 @@
+add_library(ets_core core/Version.cpp)
+add_library(ets::core ALIAS ets_core)
+set_target_properties(ets_core PROPERTIES EXPORT_NAME core)
+
+target_include_directories(
+  ets_core PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+                  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+  PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_compile_features(ets_core PUBLIC cxx_std_20)
+ets_set_compiler_options(ets_core)
+
+configure_file(core/VersionString.hpp.in generated/VersionString.hpp @ONLY)

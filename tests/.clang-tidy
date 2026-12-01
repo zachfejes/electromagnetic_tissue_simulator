@@ -1,0 +1,10 @@
+# Test code: inherit the project rules, minus checks that GoogleTest's macros
+# trigger by design.
+InheritParentConfig: true
+Checks: >
+  -cert-err58-cpp,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -cppcoreguidelines-owning-memory,
+  -cppcoreguidelines-special-member-functions,
+  -misc-use-anonymous-namespace,
+  -readability-function-cognitive-complexity

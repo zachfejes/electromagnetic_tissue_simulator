@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to this project are recorded here. The project follows [Semantic Versioning](https://semver.org) (D-29). Every release has a **Capabilities** section listing the supported element order, physics features and validated benchmarks (NFR-11).
+
+## [Unreleased]
+
+### Added
+
+- Build skeleton: CMake presets for GCC, Clang and coverage, with warnings treated as errors.
+- `ets::core` library, installable as a CMake package (`find_package(ets)`), with `ets::libraryVersion()`.
+- GoogleTest unit tests, clang-tidy and clang-format configuration, Doxygen API docs, and a coverage gate enforcing 100% line and branch coverage.
+
+### Capabilities
+
+- No physics yet.

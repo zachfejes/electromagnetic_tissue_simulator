@@ -1,0 +1,3 @@
+# D-40: LLVM style with a 100-column limit.
+BasedOnStyle: LLVM
+ColumnLimit: 100
