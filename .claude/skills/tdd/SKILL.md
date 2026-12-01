@@ -16,7 +16,6 @@ If no slice is given above, take it from the user's request.
 - Do not begin the cycle until the vertical slice is fully defined (see Before You Start).
 - Do not alter a test during the Green phase.
 - If a test cannot be written first, explain the specific blocker, stop, and ask the user how to proceed. Do not work around it on your own.
-- Do not commit. Leave committing to the user.
 
 ## Language and Framework References
 

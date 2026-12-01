@@ -18,7 +18,8 @@ Read this when the project contains a `CMakeLists.txt`. It covers building, runn
 ## Coverage with Clang Source-Based Coverage
 
 - Use the project's coverage preset or command when one exists.
-- If the project uses **grcov**, take coverage figures from grcov, not from `llvm-cov report`. grcov reads the same Clang profiles, applies the project's in-source exclusion markers (passed as its `--excl-*` options), and reports **lines, functions and branches**. It reports neither statements nor regions; say so in the report rather than estimating them. Use `llvm-cov show` only to locate uncovered lines and branches.
+- If the project has a coverage gate script that applies exclusions, take the coverage figures from it, and use `llvm-cov show` only to locate uncovered lines and branches.
+- Do not use grcov for branch coverage of Clang source-based data: grcov 0.10.8 reports every branch as taken, so a 100% branch figure from it means nothing.
 - Otherwise, use llvm-cov directly:
   1. Configure a separate build directory with Clang and `-fprofile-instr-generate -fcoverage-mapping` for both compile and link flags.
   2. Run the tests with `LLVM_PROFILE_FILE='<dir>/profiles/%p-%m.profraw'` so each process writes its own profile.
@@ -27,4 +28,4 @@ Read this when the project contains a `CMakeLists.txt`. It covers building, runn
   5. For uncovered lines and branches, use `llvm-cov show ... -show-branches=count -show-line-counts-or-regions` on the files the slice changed.
 - llvm-cov reports **lines, functions, regions and branches**. It has no "statements" metric; regions are the closest equivalent. Report regions and say that statements are not reported, rather than estimating them.
 - Measure coverage for the application sources only (the library's `src/` and `include/` trees, and app sources), never for tests, fetched dependencies or generated files.
-- llvm-cov itself has no in-source exclusion markers; tools such as grcov apply them. The marker names and rules are a project convention, documented in the project's `CLAUDE.md`. Report each exclusion with its justification.
+- llvm-cov itself has no in-source exclusion markers; a project script applies them to llvm-cov's exported data. The marker names and rules are a project convention, documented in the project's `CLAUDE.md`. Report each exclusion with its justification.
