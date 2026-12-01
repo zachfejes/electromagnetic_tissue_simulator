@@ -209,6 +209,8 @@ Services:
 ## Environments
 
 - **CI**: GitHub Actions running in a pinned Docker image with GCC 13+, Clang 17+, clang-tidy, clang-format and llvm-cov (D-39).
+  - The image is built from `.devcontainer/Dockerfile`: Ubuntu 24.04 pinned by digest, with packages pinned to a dated Ubuntu archive snapshot, so a rebuild installs exactly the same versions.
+  - `.github/workflows/ci-image.yml` builds it on PRs that change it, and on `main` publishes it to `ghcr.io/zachfejes/ets-ci`, tagged with the commit and `latest`. CI workflows reference it by digest, so a new image takes effect only when a PR updates that digest.
 - **Local development**: the same image as a dev container, so builds, lint and coverage match CI.
 - **Rigorous tests**: a workflow (`.github/workflows/rigorous.yml`) with a job named `rigorous` runs full refinement studies and performance benchmarks (D-38, D-50, D-51). It starts in two ways:
   - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch), or by asking Claude to start it.
