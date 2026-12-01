@@ -9,6 +9,7 @@ All notable changes to this project are recorded here. The project follows [Sema
 - Build skeleton: CMake presets for GCC, Clang and coverage, with warnings treated as errors.
 - `ets::core` library, installable as a CMake package (`find_package(ets)`), with `ets::libraryVersion()`.
 - GoogleTest unit tests, clang-tidy and clang-format configuration, Doxygen API docs, and a coverage gate enforcing 100% line and branch coverage.
+- Pinned CI image and dev container, and a CI workflow running the six per-push checks: `build-gcc`, `build-clang`, `unit-tests`, `coverage`, `lint`, `docs`.
 
 ### Capabilities
 

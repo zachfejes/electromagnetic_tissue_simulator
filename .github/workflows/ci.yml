@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:@CI_IMAGE_DIGEST@
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:@CI_IMAGE_DIGEST@
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:@CI_IMAGE_DIGEST@
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:@CI_IMAGE_DIGEST@
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:@CI_IMAGE_DIGEST@
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,7 +96,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:@CI_IMAGE_DIGEST@
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
