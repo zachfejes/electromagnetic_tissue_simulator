@@ -1,0 +1,74 @@
+# ets: project instructions
+
+`PROJECT.md` is the source of truth for scope, requirements (FR-/NFR-), decisions (D-) and milestones. Read it before starting a change. Use the `/tdd` skill for any change to application code and the `/testing` skill for any test work.
+
+## Commands
+
+All commands run from the repository root. Builds use CMake presets (`CMakePresets.json`); each preset builds in `build/<preset>/`.
+
+| Task | Command |
+|---|---|
+| Configure and build (GCC) | `cmake --preset gcc && cmake --build --preset gcc` |
+| Configure and build (Clang) | `cmake --preset clang && cmake --build --preset clang` |
+| Run all tests | `ctest --preset clang` (or `gcc`) |
+| Run one test executable, filtered | `./build/clang/tests/ets_unit_tests --gtest_filter='LibraryVersion.*'` |
+| Run tests by CTest name or label | `ctest --preset clang -R '<regex>'`, `ctest --preset clang -L unit` |
+| Coverage gate (100% lines and branches) | `tools/coverage/run_coverage.sh` |
+| Static analysis | `run-clang-tidy -quiet -p build/clang "$(pwd)/(src\|tests\|include\|apps)/"` (needs a configured `clang` build) |
+| Formatting check | `clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')` |
+| Apply formatting | `clang-format -i $(git ls-files '*.cpp' '*.hpp')` |
+| API docs (fails on any undocumented public item) | `doxygen docs/Doxyfile` (output in `build/docs/html`) |
+| Coverage gate script's own tests | `python3 -m unittest discover -s tools/coverage` |
+
+Always rebuild before running tests; a stale binary gives false results.
+
+Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat warnings as errors, matching CI.
+
+## Layout
+
+```
+include/ets/<library>/   public headers (installed)
+src/<library>/           implementation, plus generated-file templates (*.in)
+tests/unit/<library>/    unit tests, one <ClassName>Test.cpp per source file
+cmake/                   CMake modules (compiler options, dependencies, install)
+docs/                    Doxygen config and documentation pages
+tools/                   project tooling (coverage gate)
+```
+
+Libraries: `ets::core` (target `ets_core`) so far; `ets::physics` and `ets::solvers` come with the milestones that need them.
+
+## Conventions
+
+- C++20. SI units throughout, documented on every parameter and return value (NFR-9).
+- Naming (D-40, D-41), enforced by clang-tidy:
+  - types, enum values, template parameters: `PascalCase`;
+  - functions, variables, parameters, and `const` local variables: `camelCase`;
+  - private and protected members: `camelCase` with a trailing underscore (`value_`);
+  - `constexpr` variables and global, static or class constants: `SCREAMING_CASE`;
+  - namespaces: lowercase; macros: avoided, otherwise `SCREAMING_CASE` with an `ETS_` prefix.
+- One main class per file, named after it (`TetrahedralMesh.hpp` / `TetrahedralMesh.cpp`). Keep files brief.
+- Public functions throw exceptions for invalid input; internal code uses debug assertions (D-36).
+- Every public item has Doxygen documentation. Physics code states the equations it implements (LaTeX, `@f$ ... @f$` or `@f[ ... @f]`) and how the code relates to them (NFR-5).
+- Every new source file must be added to its CMake target.
+
+## Coverage exclusions (D-7)
+
+Exclusions are rare and need a reason. Mark them in the source:
+
+```cpp
+// ETS_COVERAGE_EXCLUDE_LINE: <reason>        excludes the line it is on
+// ETS_COVERAGE_EXCLUDE_START: <reason>       excludes every line up to and
+// ETS_COVERAGE_EXCLUDE_STOP                  including the STOP line
+```
+
+`tools/coverage/coverage_gate.py` applies them to llvm-cov's data. It fails on a missing reason, unpaired START/STOP, a stale marker (everything it excludes is already covered), or anything below 100% line or branch coverage. A `}` or other line left outside a block marker still counts, so wrap the whole construct.
+
+## Dependencies
+
+Only libraries listed under **Approved dependencies** in `PROJECT.md` may be used. Propose any new one (what it is, why, license, alternatives) and wait for approval (D-6). Pins are full commit hashes or exact versions.
+
+## Workflow
+
+- Never push to `main`. One short-lived branch per change (`feat/`, `fix/`, `docs/`, `chore/`), merged by squash through a PR (D-31).
+- Every PR must pass the required CI checks (see `PROJECT.md`, Engineering workflow).
+- Record new decisions in `PROJECT.md` in the same PR.
