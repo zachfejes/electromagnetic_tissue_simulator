@@ -1,0 +1,104 @@
+# Per-push merge gates (NFR-6, D-7, D-8, D-9, D-43). Every job runs in the pinned
+# build image (D-39), referenced by digest. Each job name is a required check.
+# The digest is repeated per job because `container.image` can't read workflow `env`.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-gcc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure
+        run: cmake --preset gcc
+      - name: Build (warnings are errors)
+        run: cmake --build --preset gcc
+
+  build-clang:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure
+        run: cmake --preset clang
+      - name: Build (warnings are errors)
+        run: cmake --build --preset clang
+
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test with GCC
+        run: cmake --preset gcc && cmake --build --preset gcc && ctest --preset gcc
+      - name: Test with Clang
+        run: cmake --preset clang && cmake --build --preset clang && ctest --preset clang
+      - name: Test the coverage gate script
+        run: python3 -m unittest discover -s tools/coverage -v
+
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Coverage gate (100% lines and branches)
+        run: tools/coverage/run_coverage.sh --badge-json build/coverage/badge.json
+      - name: Keep the badge data
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-badge
+          path: build/coverage/badge.json
+          if-no-files-found: ignore
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Formatting (clang-format)
+        run: clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')
+      - name: Configure for analysis
+        run: cmake --preset clang
+      - name: Static analysis (clang-tidy)
+        run: run-clang-tidy -quiet -p build/clang "$(pwd)/(src|tests|include|apps)/"
+
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: API docs (any warning fails, including undocumented public items)
+        run: mkdir -p build/docs && doxygen docs/Doxyfile

@@ -1,5 +1,5 @@
 # API documentation (D-23, D-30, D-43). Run from the repository root:
-#   doxygen docs/Doxyfile
+#   mkdir -p build/docs && doxygen docs/Doxyfile
 # Any warning, including an undocumented public item, fails the run.
 PROJECT_NAME           = "ets"
 PROJECT_BRIEF          = "Electromagnetic simulation library"
