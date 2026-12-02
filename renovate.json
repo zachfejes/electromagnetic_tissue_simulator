@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "description": "Dependency update PRs (D-44). Every update must pass all merge gates; new libraries still need approval (D-6).",
+  "minimumReleaseAge": "14 days",
+  "schedule": ["before 6am on monday"],
+  "timezone": "Etc/UTC",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Keep the CI image digest identical in every job of every workflow.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/zachfejes/ets-ci"],
+      "groupName": "CI image"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "GoogleTest version and commit in cmake/EtsTestDependencies.cmake",
+      "managerFilePatterns": ["/^cmake/EtsTestDependencies\\.cmake$/"],
+      "matchStrings": [
+        "set\\(ETS_GOOGLETEST_VERSION (?<currentValue>[0-9.]+)\\)\\s+set\\(ETS_GOOGLETEST_COMMIT (?<currentDigest>[0-9a-f]{40})\\)"
+      ],
+      "datasourceTemplate": "git-tags",
+      "depNameTemplate": "googletest",
+      "packageNameTemplate": "https://github.com/google/googletest",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ]
+}

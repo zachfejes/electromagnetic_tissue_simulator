@@ -1,0 +1,46 @@
+# Nightly dispatcher for the rigorous tests (D-50). GitHub runs scheduled workflows
+# only from the default branch, so this job lists every branch and starts
+# rigorous.yml for each branch whose head commit has no finished `rigorous` result
+# yet. Branches already tested, whether they passed or failed, are skipped.
+name: Rigorous tests (nightly dispatch)
+
+on:
+  schedule:
+    - cron: "17 7 * * *" # 07:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Start rigorous runs for changed branches
+        run: |
+          set -euo pipefail
+          started=0
+          page=1
+          while :; do
+            branches=$(gh api "repos/${REPO}/branches?per_page=100&page=${page}" --jq '.[] | "\(.name) \(.commit.sha)"')
+            [ -z "${branches}" ] && break
+            while read -r name sha; do
+              done_runs=$(gh api "repos/${REPO}/commits/${sha}/check-runs?check_name=rigorous&status=completed" \
+                --jq '[.check_runs[] | select(.conclusion == "success" or .conclusion == "failure")] | length')
+              if [ "${done_runs}" -gt 0 ]; then
+                echo "skip  ${name} (${sha:0:7}): already tested"
+              else
+                echo "start ${name} (${sha:0:7})"
+                gh api -X POST "repos/${REPO}/actions/workflows/rigorous.yml/dispatches" -f ref="${name}"
+                started=$((started + 1))
+              fi
+            done <<< "${branches}"
+            page=$((page + 1))
+          done
+          echo "Started ${started} rigorous run(s)." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,32 @@
+# Rigorous tests (D-38, D-50, D-51, D-52): full mesh-refinement studies and
+# performance benchmarks, labelled `rigorous` in CTest. The `rigorous` job is a
+# required check for merging to main. Start it for any branch from the Actions tab
+# (Run workflow), or let the nightly dispatcher (rigorous-nightly.yml) start it.
+name: Rigorous tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: rigorous-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rigorous:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: cmake --preset clang && cmake --build --preset clang
+      - name: Run the rigorous tests
+        # No rigorous tests exist until the first physics milestones, so an empty
+        # selection passes for now.
+        run: ctest --preset clang -L rigorous --no-tests=ignore
