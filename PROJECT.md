@@ -212,12 +212,12 @@ Services:
   - The image is built from `.devcontainer/Dockerfile`: Ubuntu 24.04 pinned by digest, with packages pinned to a dated Ubuntu archive snapshot, so a rebuild installs exactly the same versions.
   - `.github/workflows/ci-image.yml` builds it on PRs that change it, and on `main` publishes it to `ghcr.io/zachfejes/ets-ci`, tagged with the commit and `latest`. CI workflows reference it by digest, so a new image takes effect only when a PR updates that digest.
 - **Local development**: the same image as a dev container, so builds, lint and coverage match CI.
-- **Rigorous tests**: a workflow (`.github/workflows/rigorous.yml`) with a job named `rigorous` runs full refinement studies and performance benchmarks (D-38, D-50, D-51). It starts in two ways:
+- **Rigorous tests**: a workflow (`.github/workflows/rigorous.yml`) with a job named `rigorous` runs the CTest tests labelled `rigorous`: full refinement studies and performance benchmarks (D-38, D-50, D-51). It starts in two ways:
   - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch), or by asking Claude to start it.
-  - **Nightly**: GitHub only runs scheduled workflows from the default branch, so the scheduled run on `main` lists all branches and starts a rigorous run for each branch whose head commit has no rigorous result yet. If none has changed, nothing runs.
+  - **Nightly**: GitHub only runs scheduled workflows from the default branch, so a separate dispatcher (`.github/workflows/rigorous-nightly.yml`, 07:17 UTC) lists all branches and starts a rigorous run for each branch whose head commit has no passed or failed `rigorous` result yet. If none has changed, nothing runs.
   - The result is attached to the tested commit, so the PR's required `rigorous` check picks it up.
   - Time limit: 60 minutes (D-52).
-- **Docs**: Doxygen output published to GitHub Pages from `main` (D-30).
+- **Docs**: `.github/workflows/pages.yml` publishes the Doxygen output and the coverage badge data (`badges/coverage.json`) to GitHub Pages on every push to `main` (D-30, D-49).
 
 ## Engineering workflow
 
@@ -265,6 +265,8 @@ Badges are added in milestone 0, once the workflows exist.
 ### Dependency updates
 
 - Renovate opens a PR for each new version of a pinned dependency, the Docker image or a GitHub Action (D-44). Update PRs pass the same gates as any other change.
+- `renovate.json`: updates run weekly, only for releases at least 14 days old; GoogleTest's version and commit are updated together; the CI image digest is updated in every workflow at once.
+- The Ubuntu archive snapshot date in `.devcontainer/Dockerfile` has no Renovate source, so it is bumped by hand.
 - Any new library still needs explicit approval (D-6).
 
 ## Code style & conventions
