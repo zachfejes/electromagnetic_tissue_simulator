@@ -161,6 +161,8 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-69 | Against axis-aligned blind spots (D-65): (a) the box generator can rotate and translate the box; (b) it can move interior nodes randomly by up to 20% of a cell, with a fixed seed, keeping every element positively oriented; (c) reader and writer tests also use Gmsh-made unstructured meshes (D-66); (d) physics validation from milestone 3 uses curved Gmsh geometries. | Each covers a different blind spot: (a) axis-aligned faces, (b) identical element shapes, (c) real Gmsh output, (d) curved boundaries. The fixed seed keeps (b) reproducible. |
 | D-70 | The mesh data model is defined explicitly under [Mesh data model](#mesh-data-model): plain data structs plus one immutable class, `TetrahedralMesh`, that holds the invariants. Gmsh node and element tags are used only in error messages while reading. | Explicit types before any code; one place owns validity. |
 | D-71 | `TetrahedralMesh`'s constructor checks every mesh-wide invariant (indices in range, element/region kinds, unique region names, positive orientation, shape) and throws `MeshValidationError`. The reader keeps only file-specific checks (format errors, elements in several groups). | Every mesh that exists is valid, however it was built, so later stages never re-check; the generator is held to the same rules; the checks are tested once. |
+| D-72 | Milestone 1 is built as seven test-first slices, one PR each, in order: (1) mesh types and `TetrahedralMesh` invariants; (2) box generator (layers and faces, then rotation and translation, then perturbation); (3) ASCII `.msh` reader; (4) mesh–scenario check; (5) ASCII `.vtu` writer; (6) binary `.msh` reader; (7) binary `.vtu` writer. | Each slice depends only on earlier ones; the generator gives the reader tests a mesh that is correct by construction; ASCII before binary (D-53, D-59). |
+| D-73 | Binary `.vtu` output uses 64-bit array byte counts (`header_type="UInt64"`). | 32-bit counts cap each array at 4 GB; ParaView reads both. |
 
 ## Physics & modelling
 
@@ -404,7 +406,14 @@ Badges are added in milestone 0, once the workflows exist.
 Each milestone is a set of PRs, each one test-first.
 
 0. **Foundations.** Add C++ references to the `tdd` and `testing` skills; a project `CLAUDE.md` with the build, test and coverage commands and the coverage exclusion marker convention (D-7); CMake skeleton; CI with all six per-push gates; rigorous-test workflow, nightly and on demand (D-50, D-51); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the seven required checks and the up-to-date requirement. No physics.
-1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes.
+1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes. Requirements FR-11 to FR-14 and NFR-12; built in seven slices (D-72):
+   1. Mesh types and `TetrahedralMesh` invariants.
+   2. Box generator: layers and named faces, then rotation and translation, then node perturbation.
+   3. ASCII `.msh` reader.
+   4. Mesh–scenario check.
+   5. ASCII `.vtu` writer.
+   6. Binary `.msh` reader.
+   7. Binary `.vtu` writer.
 2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table.
 3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.**
 4. **Steady current flow.** Conduction in conductors; resistance.
