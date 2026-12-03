@@ -38,7 +38,7 @@ Requirements are numbered so tests, issues and PRs can refer to them. Each will 
   - **FR-11.2** with 4-node tetrahedra as volume elements and 3-node triangles as surface elements; point and line elements are ignored; any other element type is rejected with an error naming it (D-54);
   - **FR-11.3** requiring the `$MeshFormat`, `$PhysicalNames`, `$Entities`, `$Nodes` and `$Elements` sections, skipping sections it doesn't recognise, and rejecting partitioned meshes and periodic links (D-55);
   - **FR-11.4** multiplying every coordinate by a length scale given by the caller (default 1.0, meaning the file is in metres), so all stored coordinates are in metres (D-56);
-  - **FR-11.5** rejecting any tetrahedron with negative volume, and any with zero or near-zero volume (D-57);
+  - **FR-11.5** rejecting any tetrahedron with negative volume, and any with zero or near-zero volume, judged by shape: volume divided by the cube of the root-mean-square edge length below 10⁻⁸ (D-57, D-68);
   - **FR-11.6** reporting malformed files with the file path and the line number (ASCII) or byte offset (binary), and rule violations with the group or element concerned (D-58);
   - **FR-11.7** enforcing the group rules: every physical group is named; names are unique across volumes and surfaces; every tetrahedron belongs to exactly one volume group; no triangle belongs to more than one surface group; triangles in no surface group are ignored (D-63).
 - **FR-12. Results output.** The library writes meshes and fields to VTK XML UnstructuredGrid files (`.vtu`) readable by ParaView (D-26, D-59):
@@ -48,7 +48,7 @@ Requirements are numbered so tests, issues and PRs can refer to them. Each will 
   - **FR-12.4** in ASCII encoding, with every value written with enough digits to read back exactly, and in binary encoding (base64, inline);
   - **FR-12.5** rejecting a field whose value count doesn't match its location and component count, and overwriting an existing output file (D-67).
 - **FR-13. Mesh–scenario check.** Given the material names and the terminal and boundary names a simulation uses, the library reports, in one error, every name the mesh lacks and every mesh group nothing uses (D-35, D-64).
-- **FR-14. Built-in mesh generator.** The library generates tetrahedral meshes of an axis-aligned box: a chosen number of cells per axis, each cube split into 6 positively oriented tetrahedra, optional named layers along one axis, and the six faces as named surface groups `xmin` … `zmax` (D-42, D-65).
+- **FR-14. Built-in mesh generator.** The library generates tetrahedral meshes of an axis-aligned box: a chosen number of cells per axis, each cube split into 6 positively oriented tetrahedra, optional named layers along one axis, and the six faces as named surface groups `xmin` … `zmax` (D-42, D-65). It can also rotate and translate the box, and move interior nodes randomly by up to 20% of a cell with a fixed seed, without creating inside-out elements (D-69).
 
 **Non-functional requirements**
 
@@ -157,6 +157,10 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-65 | The box generator (FR-14) is public `ets::core` API. Tests must not rely only on axis-aligned, structured meshes: they also use meshes that are rotated, distorted or unstructured, so regular grids can't hide general errors. | Layered boxes cover early physics tests and give meshes correct by construction; axis-aligned structured grids are a special case that can mask bugs (for example, in orientation or in the handling of general element shapes). |
 | D-66 | ASCII reader tests use small hand-written `.msh` files in `tests/fixtures/mesh/`, one per error case. Binary tests use a few tiny Gmsh-generated files, committed with the `.geo` script and Gmsh version that produced them. | Each error case is obvious; Gmsh stays out of the CI image until milestone 3 needs it (D-47). |
 | D-67 | The `.vtu` writer takes the mesh and a list of fields (name, point or cell location, 1 or 3 components, values); it checks every field's size and throws on a mismatch, and overwrites an existing file. | Catches the most common output bug, a field attached to the wrong location. |
+| D-68 | "Near-zero volume" is judged by shape, not size: the quality `q = V / L_rms³` (volume over the cube of the root-mean-square edge length) is scale-independent, 0.118 for a regular tetrahedron. Elements with `q < 1e-8` are rejected. | A size cutoff wrongly rejects tiny well-shaped elements (a regular 10 µm tetrahedron has V ≈ 1.2 × 10⁻¹⁶ m³) and accepts large flat ones. Element matrices grow roughly as 1/q, so `q = 1e-8` uses about 8 of a double's 16 significant digits; below that, results become unreliable. Valid slivers (`q ≈ 1e-4`) still load. |
+| D-69 | Against axis-aligned blind spots (D-65): (a) the box generator can rotate and translate the box; (b) it can move interior nodes randomly by up to 20% of a cell, with a fixed seed, keeping every element positively oriented; (c) reader and writer tests also use Gmsh-made unstructured meshes (D-66); (d) physics validation from milestone 3 uses curved Gmsh geometries. | Each covers a different blind spot: (a) axis-aligned faces, (b) identical element shapes, (c) real Gmsh output, (d) curved boundaries. The fixed seed keeps (b) reproducible. |
+| D-70 | The mesh data model is defined explicitly under [Mesh data model](#mesh-data-model): plain data structs plus one immutable class, `TetrahedralMesh`, that holds the invariants. Gmsh node and element tags are used only in error messages while reading. | Explicit types before any code; one place owns validity. |
+| D-71 | `TetrahedralMesh`'s constructor checks every mesh-wide invariant (indices in range, element/region kinds, unique region names, positive orientation, shape) and throws `MeshValidationError`. The reader keeps only file-specific checks (format errors, elements in several groups). | Every mesh that exists is valid, however it was built, so later stages never re-check; the generator is held to the same rules; the checks are tested once. |
 
 ## Physics & modelling
 
@@ -188,6 +192,63 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 
 - **Curved surfaces are represented by triangles, not by lines or points.** Gmsh writes point elements at geometry corners and line elements along geometry edges, alongside the triangles and tetrahedra. A curved surface, such as a wire's cylindrical face, is meshed as many triangles whose corners lie on the true surface; the tetrahedra fill the volume behind it. Ignoring points and lines (D-54) therefore loses no surface or volume: it drops only the outlines of the geometry, which v1 doesn't use. With first-order elements, each triangle is flat, so curved surfaces are faceted however the mesh is read; refinement shrinks that error, and curved higher-order elements remove most of it later (D-15).
 - **One exception to revisit:** a coil described as a wire path (FR-5.3) could come from a mesh as line elements in a named 1-D physical group. Whether wire paths come from the mesh or from the scenario is decided with milestone 5; the reader may then need to keep named line groups.
+
+### Mesh data model
+
+Defined explicitly before implementation (D-62, D-70). One public type per header (D-41), all in `ets::core`, namespace `ets`. Coordinates are in metres (NFR-9).
+
+```cpp
+using NodeIndex   = std::uint32_t;   // 0 … N−1, contiguous
+using RegionIndex = std::uint32_t;   // index into TetrahedralMesh::regions()
+
+struct Vector3 { double x; double y; double z; };
+
+enum class RegionKind { Volume, Surface };
+
+struct Region {
+  std::string name;              // unique across volumes and surfaces
+  RegionKind kind;
+  std::optional<int> gmshTag;    // physical group tag from the .msh file; empty for generated meshes
+};
+
+struct Tetrahedron { std::array<NodeIndex, 4> nodes; RegionIndex region; };  // positively oriented
+struct Triangle    { std::array<NodeIndex, 3> nodes; RegionIndex region; };  // a boundary or interface facet
+
+class TetrahedralMesh {          // immutable; every instance satisfies the invariants below
+public:
+  TetrahedralMesh(std::vector<Vector3> nodes, std::vector<Tetrahedron> tetrahedra,
+                  std::vector<Triangle> boundaryTriangles, std::vector<Region> regions);
+  std::span<const Vector3>     nodes() const noexcept;
+  std::span<const Tetrahedron> tetrahedra() const noexcept;
+  std::span<const Triangle>    boundaryTriangles() const noexcept;
+  std::span<const Region>      regions() const noexcept;
+  std::optional<RegionIndex>   findRegion(std::string_view name) const;
+};
+```
+
+**Invariants checked by the constructor (D-71)**, each failure a `MeshValidationError`:
+
+- every node index is less than the node count, and every region index less than the region count;
+- every tetrahedron's region is a `Volume` region, and every triangle's region a `Surface` region;
+- region names are non-empty and unique;
+- every tetrahedron has positive volume and shape quality `q = V / L_rms³ ≥ 1e-8` (D-68).
+
+**Other public API in `ets::core`:**
+
+| Item | Purpose |
+|---|---|
+| `class Error : public std::runtime_error` | Base of every ets exception (D-58). |
+| `class MeshFormatError : public Error` | Malformed `.msh` file; message includes the path and line number or byte offset. |
+| `class MeshValidationError : public Error` | A mesh that breaks a rule; message names the group or element. |
+| `TetrahedralMesh readMsh(const std::filesystem::path& path, double lengthScale = 1.0)` | FR-11. |
+| `enum class VtuEncoding { Ascii, Binary }` | FR-12.4. |
+| `enum class FieldLocation { Point, Cell }` | Where a field's values live. |
+| `struct VtuField { std::string name; FieldLocation location; int components; std::vector<double> values; }` | One output array: 1 or 3 components; complex fields are passed as two fields named `<name>_re` and `<name>_im`. |
+| `void writeVtu(const std::filesystem::path& path, const TetrahedralMesh& mesh, std::span<const VtuField> fields, VtuEncoding encoding)` | FR-12. |
+| `void checkMeshAgainstScenario(const TetrahedralMesh& mesh, std::span<const std::string> materialNames, std::span<const std::string> boundaryNames)` | FR-13; throws one `MeshValidationError` listing every mismatch. |
+| `struct BoxMeshSpec` / `TetrahedralMesh generateBoxMesh(const BoxMeshSpec& spec)` | FR-14; the spec holds the box corners, cells per axis, optional layers (axis, names, boundaries), optional rotation and translation, and optional node perturbation (fraction and seed). |
+
+The exact members of `BoxMeshSpec`, `VtuField` and the error classes are fixed in their slices and recorded here when they are.
 
 ### Mesh read speed
 
