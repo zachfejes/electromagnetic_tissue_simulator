@@ -39,12 +39,16 @@ Requirements are numbered so tests, issues and PRs can refer to them. Each will 
   - **FR-11.3** requiring the `$MeshFormat`, `$PhysicalNames`, `$Entities`, `$Nodes` and `$Elements` sections, skipping sections it doesn't recognise, and rejecting partitioned meshes and periodic links (D-55);
   - **FR-11.4** multiplying every coordinate by a length scale given by the caller (default 1.0, meaning the file is in metres), so all stored coordinates are in metres (D-56);
   - **FR-11.5** rejecting any tetrahedron with negative volume, and any with zero or near-zero volume (D-57);
-  - **FR-11.6** reporting malformed files with the file path and the line number (ASCII) or byte offset (binary), and rule violations with the group or element concerned (D-58).
+  - **FR-11.6** reporting malformed files with the file path and the line number (ASCII) or byte offset (binary), and rule violations with the group or element concerned (D-58);
+  - **FR-11.7** enforcing the group rules: every physical group is named; names are unique across volumes and surfaces; every tetrahedron belongs to exactly one volume group; no triangle belongs to more than one surface group; triangles in no surface group are ignored (D-63).
 - **FR-12. Results output.** The library writes meshes and fields to VTK XML UnstructuredGrid files (`.vtu`) readable by ParaView (D-26, D-59):
   - **FR-12.1** point data and cell data, each a scalar or a 3-vector, stored as 64-bit floating point (`Float64`, C++ `double`);
   - **FR-12.2** each cell's region, written as an index into a list of region names stored in the file;
   - **FR-12.3** complex fields as two arrays, `<name>_re` and `<name>_im`;
-  - **FR-12.4** in ASCII encoding, with every value written with enough digits to read back exactly, and in binary encoding (base64, inline).
+  - **FR-12.4** in ASCII encoding, with every value written with enough digits to read back exactly, and in binary encoding (base64, inline);
+  - **FR-12.5** rejecting a field whose value count doesn't match its location and component count, and overwriting an existing output file (D-67).
+- **FR-13. Mesh–scenario check.** Given the material names and the terminal and boundary names a simulation uses, the library reports, in one error, every name the mesh lacks and every mesh group nothing uses (D-35, D-64).
+- **FR-14. Built-in mesh generator.** The library generates tetrahedral meshes of an axis-aligned box: a chosen number of cells per axis, each cube split into 6 positively oriented tetrahedra, optional named layers along one axis, and the six faces as named surface groups `xmin` … `zmax` (D-42, D-65).
 
 **Non-functional requirements**
 
@@ -147,6 +151,12 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-59 | `.vtu` output: XML UnstructuredGrid; point and cell data as `Float64`; an automatic region-index cell array with the region names stored in the file; complex fields as `_re`/`_im` pairs; ASCII first, then binary (base64 inline). ASCII values are written with 17 significant digits (`std::numeric_limits<double>::max_digits10`). | ParaView reads it directly. `Float64` is the same IEEE double used in the solver, and 17 digits makes the ASCII round trip exact, so writing results adds no rounding error. |
 | D-60 | The mesh data structure, `.msh` reader, `.vtu` writer and mesh generator live in `ets::core`. | Matches the Architecture section; a separate I/O library would add a target without a real boundary. |
 | D-61 | Mesh read speed target: 2 s per million tetrahedra (binary) and 10 s per million (ASCII), on a standard GitHub-hosted Linux runner (NFR-12). | See [Mesh read speed](#mesh-read-speed). |
+| D-62 | The in-memory mesh stores nodes renumbered `0…N−1` (coordinates in metres), tetrahedra and boundary triangles as node indices plus a region index, and a region table (name, dimension, original Gmsh tag). Indices are 32-bit unsigned; a file exceeding that range is rejected. Every type is defined explicitly under [Mesh data model](#mesh-data-model). | Contiguous indices are what assembly needs; 32-bit indices halve memory against 64-bit with a limit far above NFR-10; Gmsh tags let errors point back to the file. |
+| D-63 | Group rules (FR-11.7): unnamed groups, duplicate names (across volumes and surfaces), a tetrahedron in zero or several volume groups, and a triangle in several surface groups are errors; triangles in no surface group are ignored. | Every element has exactly one region, which later stages rely on; a name can never be both a material and a terminal. |
+| D-64 | The mesh–scenario check (FR-13) takes plain lists of material names and terminal/boundary names and reports every mismatch in one error. | Fix a mesh in one pass, not one error at a time; milestone 7 passes in the names read from the scenario file. |
+| D-65 | The box generator (FR-14) is public `ets::core` API. Tests must not rely only on axis-aligned, structured meshes: they also use meshes that are rotated, distorted or unstructured, so regular grids can't hide general errors. | Layered boxes cover early physics tests and give meshes correct by construction; axis-aligned structured grids are a special case that can mask bugs (for example, in orientation or in the handling of general element shapes). |
+| D-66 | ASCII reader tests use small hand-written `.msh` files in `tests/fixtures/mesh/`, one per error case. Binary tests use a few tiny Gmsh-generated files, committed with the `.geo` script and Gmsh version that produced them. | Each error case is obvious; Gmsh stays out of the CI image until milestone 3 needs it (D-47). |
+| D-67 | The `.vtu` writer takes the mesh and a list of fields (name, point or cell location, 1 or 3 components, values); it checks every field's size and throws on a mismatch, and overwrites an existing file. | Catches the most common output bug, a field attached to the wrong location. |
 
 ## Physics & modelling
 
