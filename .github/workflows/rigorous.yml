@@ -1,10 +1,17 @@
-# Rigorous tests (D-38, D-50, D-51, D-52): full mesh-refinement studies and
+# Rigorous tests (D-38, D-50, D-51, D-52, D-74): full mesh-refinement studies and
 # performance benchmarks, labelled `rigorous` in CTest. The `rigorous` job is a
-# required check for merging to main. Start it for any branch from the Actions tab
-# (Run workflow), or let the nightly dispatcher (rigorous-nightly.yml) start it.
+# required check for merging to main.
+#
+# On a PR it runs only while the PR has the `run-rigorous` label; without the
+# label it fails at once. It must fail rather than be skipped, because GitHub
+# counts a skipped required job as passing. Runs started from the Actions tab or
+# by the nightly dispatcher don't count toward a PR's required check, but test
+# main and branches without a PR.
 name: Rigorous tests
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +19,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: rigorous-${{ github.ref }}
+  group: rigorous-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,6 +30,11 @@ jobs:
       image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
+      - name: Require the run-rigorous label on PRs
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-rigorous')
+        run: |
+          echo "::error::Add the run-rigorous label to this PR to run the rigorous tests."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build
         run: cmake --preset clang && cmake --build --preset clang

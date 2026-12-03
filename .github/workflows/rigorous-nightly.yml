@@ -1,7 +1,8 @@
 # Nightly dispatcher for the rigorous tests (D-50). GitHub runs scheduled workflows
 # only from the default branch, so this job lists every branch and starts
-# rigorous.yml for each branch whose head commit has no finished `rigorous` result
-# yet. Branches already tested, whether they passed or failed, are skipped.
+# rigorous.yml for each branch whose head commit hasn't been rigorously tested yet:
+# no run started here or from the Actions tab that passed or failed, and no PR run
+# that passed. (A failed PR run may only mean the run-rigorous label was missing.)
 name: Rigorous tests (nightly dispatch)
 
 on:
@@ -11,7 +12,6 @@ on:
 
 permissions:
   actions: write
-  checks: read
   contents: read
 
 jobs:
@@ -31,8 +31,8 @@ jobs:
             branches=$(gh api "repos/${REPO}/branches?per_page=100&page=${page}" --jq '.[] | "\(.name) \(.commit.sha)"')
             [ -z "${branches}" ] && break
             while read -r name sha; do
-              done_runs=$(gh api "repos/${REPO}/commits/${sha}/check-runs?check_name=rigorous&status=completed" \
-                --jq '[.check_runs[] | select(.conclusion == "success" or .conclusion == "failure")] | length')
+              done_runs=$(gh api "repos/${REPO}/actions/workflows/rigorous.yml/runs?head_sha=${sha}&status=completed&per_page=100" \
+                --jq '[.workflow_runs[] | select((.event == "workflow_dispatch" and (.conclusion == "success" or .conclusion == "failure")) or (.event == "pull_request" and .conclusion == "success"))] | length')
               if [ "${done_runs}" -gt 0 ]; then
                 echo "skip  ${name} (${sha:0:7}): already tested"
               else
