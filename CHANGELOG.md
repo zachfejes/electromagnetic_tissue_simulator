@@ -12,6 +12,8 @@ All notable changes to this project are recorded here. The project follows [Sema
 - Pinned CI image and dev container, and a CI workflow running the six per-push checks: `build-gcc`, `build-clang`, `unit-tests`, `coverage`, `lint`, `docs`.
 - Rigorous-test workflow (`rigorous` check), runnable on demand and dispatched nightly for changed branches; GitHub Pages publishing of API docs and coverage badge data; README status badges; Renovate configuration.
 
+- Mesh data model in `ets::core`: `Vector3`, `Region`, `Tetrahedron`, `Triangle`, and `TetrahedralMesh`, which checks every mesh invariant on construction and throws `MeshValidationError` (with a reason code, the item and its index) for the first one broken. `ets::Error` is the base of all library exceptions.
+
 ### Capabilities
 
 - No physics yet.

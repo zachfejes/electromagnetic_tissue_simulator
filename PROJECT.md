@@ -164,6 +164,10 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-72 | Milestone 1 is built as seven test-first slices, one PR each, in order: (1) mesh types and `TetrahedralMesh` invariants; (2) box generator (layers and faces, then rotation and translation, then perturbation); (3) ASCII `.msh` reader; (4) mesh–scenario check; (5) ASCII `.vtu` writer; (6) binary `.msh` reader; (7) binary `.vtu` writer. | Each slice depends only on earlier ones; the generator gives the reader tests a mesh that is correct by construction; ASCII before binary (D-53, D-59). |
 | D-73 | Binary `.vtu` output uses 64-bit array byte counts (`header_type="UInt64"`). | 32-bit counts cap each array at 4 GB; ParaView reads both. |
 | D-74 | On PRs, `rigorous` runs from the PR itself while the PR has the `run-rigorous` label, re-running on each push; without the label the job fails at once. Renovate adds the label to its own PRs. Runs started from the Actions tab or nightly test `main` and branches without a PR. Supersedes the on-demand mechanism in D-51. | Milestone 0 check: GitHub doesn't count a run started by hand toward a PR's required check, only runs triggered by the PR. The job fails rather than skips without the label, because a skipped required job counts as passing. |
+| D-75 | `MeshFormatError` is added in slice 3 with the reader that throws it; slice 1 adds `Error` and `MeshValidationError`. Amends D-72. | Nothing throws `MeshFormatError` before the reader exists, and code called only from tests must not be merged (`tdd` skill). |
+| D-76 | Further mesh invariants: every coordinate is finite; the mesh has at least one tetrahedron; every node is used by at least one tetrahedron; every triangle matches a face of some tetrahedron; every region contains at least one element. Each violation has its own defined error reason. | NaN coordinates would otherwise surface as misleading volume errors; unused nodes make the solver's matrix singular; a triangle off the volume mesh would silently apply a boundary condition to nothing; an empty region is almost always a mistake (D-35). |
+| D-77 | `MeshValidationError` carries a reason code, the kind of item (node, tetrahedron, triangle, region or whole mesh) and its index, plus a message. The constructor reports the first violation, checking in a fixed order (see [Mesh data model](#mesh-data-model)). The `.msh` reader (slice 3) catches it and adds where in the file the item came from: the path, the Gmsh tag, and the line number (ASCII) or byte offset (binary). | Tests check the exact reason (`testing` skill); users get a location in their file to fix. Index checks must come first, because geometry checks on a bad index would read invalid memory. |
+| D-78 | A tetrahedron (a, b, c, d) is positively oriented when (b − a) · ((c − a) × (d − a)) > 0; its volume is one sixth of that value. | Gmsh's convention: its reference tetrahedron (0,0,0), (1,0,0), (0,1,0), (0,0,1) is positive, so correct Gmsh meshes load and others fail loudly (D-57). |
 
 ## Physics & modelling
 
@@ -229,12 +233,24 @@ public:
 };
 ```
 
-**Invariants checked by the constructor (D-71)**, each failure a `MeshValidationError`:
+**Invariants checked by the constructor (D-71, D-76, D-77)**, in this order. The first failure throws a `MeshValidationError` with the reason shown:
 
-- every node index is less than the node count, and every region index less than the region count;
-- every tetrahedron's region is a `Volume` region, and every triangle's region a `Surface` region;
-- region names are non-empty and unique;
-- every tetrahedron has positive volume and shape quality `q = V / L_rms³ ≥ 1e-8` (D-68).
+| # | Invariant | Reason | Item |
+|---|---|---|---|
+| 1 | The mesh has at least one tetrahedron | `NoTetrahedra` | mesh |
+| 2 | Every node index is less than the node count | `NodeIndexOutOfRange` | tetrahedron or triangle |
+| 3 | Every region index is less than the region count | `RegionIndexOutOfRange` | tetrahedron or triangle |
+| 4 | Every tetrahedron's region is a `Volume` region, every triangle's a `Surface` region | `RegionKindMismatch` | tetrahedron or triangle |
+| 5 | Region names are non-empty | `EmptyRegionName` | region |
+| 6 | Region names are unique | `DuplicateRegionName` | region (the second occurrence) |
+| 7 | Every region contains at least one element | `EmptyRegion` | region |
+| 8 | Every coordinate is finite | `NonFiniteCoordinate` | node |
+| 9 | Every node is used by at least one tetrahedron | `UnusedNode` | node |
+| 10 | Every triangle matches a face of some tetrahedron | `TriangleNotOnTetrahedronFace` | triangle |
+| 11 | No tetrahedron is inverted: (b − a) · ((c − a) × (d − a)) is not negative (D-78) | `InvertedTetrahedron` | tetrahedron |
+| 12 | Every tetrahedron has shape quality `q = V / L_rms³ ≥ 1e-8` (D-68) | `DegenerateTetrahedron` | tetrahedron |
+
+Every message starts with the item and its index, for example `tetrahedron 3: is inverted …`, or `mesh: …` for the whole mesh. A zero-volume tetrahedron fails check 12 (its quality is 0), not check 11. Together, checks 11 and 12 require positive volume.
 
 **Other public API in `ets::core`:**
 
@@ -242,7 +258,7 @@ public:
 |---|---|
 | `class Error : public std::runtime_error` | Base of every ets exception (D-58). |
 | `class MeshFormatError : public Error` | Malformed `.msh` file; message includes the path and line number or byte offset. |
-| `class MeshValidationError : public Error` | A mesh that breaks a rule; message names the group or element. |
+| `class MeshValidationError : public Error` | A mesh that breaks a rule. Holds `reason()` (nested `enum class Reason`, one value per invariant above), `item()` (nested `enum class Item { Mesh, Node, Tetrahedron, Triangle, Region }`) and `index()`; the message names the item and what is wrong. The reader adds file locations (D-77). |
 | `TetrahedralMesh readMsh(const std::filesystem::path& path, double lengthScale = 1.0)` | FR-11. |
 | `enum class VtuEncoding { Ascii, Binary }` | FR-12.4. |
 | `enum class FieldLocation { Point, Cell }` | Where a field's values live. |
@@ -409,9 +425,9 @@ Each milestone is a set of PRs, each one test-first.
 
 0. **Foundations.** Add C++ references to the `tdd` and `testing` skills; a project `CLAUDE.md` with the build, test and coverage commands and the coverage exclusion marker convention (D-7); CMake skeleton; CI with all six per-push gates; rigorous-test workflow, nightly and on demand (D-50, D-51); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the seven required checks and the up-to-date requirement. No physics.
 1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes. Requirements FR-11 to FR-14 and NFR-12; built in seven slices (D-72):
-   1. Mesh types and `TetrahedralMesh` invariants.
+   1. ✅ Mesh types and `TetrahedralMesh` invariants (`Error`, `MeshValidationError`; `MeshFormatError` moves to slice 3, D-75).
    2. Box generator: layers and named faces, then rotation and translation, then node perturbation.
-   3. ASCII `.msh` reader.
+   3. ASCII `.msh` reader, with `MeshFormatError`.
    4. Mesh–scenario check.
    5. ASCII `.vtu` writer.
    6. Binary `.msh` reader.
