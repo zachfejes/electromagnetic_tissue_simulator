@@ -5,7 +5,7 @@
   "minimumReleaseAge": "14 days",
   "schedule": ["before 6am on monday"],
   "timezone": "Etc/UTC",
-  "labels": ["dependencies"],
+  "labels": ["dependencies", "run-rigorous"],
   "packageRules": [
     {
       "description": "Keep the CI image digest identical in every job of every workflow.",
