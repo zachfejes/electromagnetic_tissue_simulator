@@ -1,0 +1,66 @@
+#pragma once
+
+/// @file
+/// @brief The error thrown when a mesh breaks one of its invariants.
+
+#include "ets/core/Error.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace ets {
+
+/// @brief Thrown when a mesh breaks one of its invariants (D-71, D-76, D-77).
+///
+/// Besides the message, it identifies which invariant failed and which item
+/// broke it, so callers such as the `.msh` reader can map the item back to a
+/// location in the file it came from.
+class MeshValidationError : public Error {
+public:
+  /// @brief Which invariant failed, one value per check of `TetrahedralMesh`.
+  enum class Reason : std::uint8_t {
+    NoTetrahedra,          ///< The mesh has no tetrahedra.
+    NodeIndexOutOfRange,   ///< An element refers to a node that doesn't exist.
+    RegionIndexOutOfRange, ///< An element refers to a region that doesn't exist.
+    RegionKindMismatch,    ///< A tetrahedron in a surface region, or a triangle in a volume region.
+    EmptyRegionName,       ///< A region has an empty name.
+    DuplicateRegionName,   ///< Two regions share a name.
+    EmptyRegion,           ///< A region contains no elements.
+    NonFiniteCoordinate,   ///< A node coordinate is NaN or infinite.
+    UnusedNode,            ///< A node is used by no tetrahedron.
+    TriangleNotOnTetrahedronFace, ///< A triangle matches no face of any tetrahedron.
+    InvertedTetrahedron,          ///< A tetrahedron has negative volume.
+    DegenerateTetrahedron,        ///< A tetrahedron is flat or nearly flat.
+  };
+
+  /// @brief The kind of item that broke the invariant.
+  enum class Item : std::uint8_t {
+    Mesh,        ///< The mesh as a whole.
+    Node,        ///< A node.
+    Tetrahedron, ///< A tetrahedron.
+    Triangle,    ///< A boundary triangle.
+    Region,      ///< A region.
+  };
+
+  /// @brief Creates the error.
+  /// @param reason Which invariant failed.
+  /// @param item The kind of item that broke it.
+  /// @param index The item's index in its list (0 for `Item::Mesh`).
+  /// @param message A description naming the item and what is wrong.
+  MeshValidationError(Reason reason, Item item, std::size_t index, const std::string &message);
+
+  /// @return Which invariant failed.
+  [[nodiscard]] Reason reason() const noexcept;
+  /// @return The kind of item that broke the invariant.
+  [[nodiscard]] Item item() const noexcept;
+  /// @return The item's index in its list (0 for `Item::Mesh`).
+  [[nodiscard]] std::size_t index() const noexcept;
+
+private:
+  Reason reason_;
+  Item item_;
+  std::size_t index_;
+};
+
+} // namespace ets

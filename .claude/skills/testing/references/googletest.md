@@ -32,10 +32,11 @@ Read this when the project uses GoogleTest: `find_package(GTest`, `GTest::` targ
       ::testing::Values(InvalidConductivityCase{"Negative", -1.0},
                         InvalidConductivityCase{"NotANumber", std::numeric_limits<double>::quiet_NaN()},
                         InvalidConductivityCase{"Infinite", std::numeric_limits<double>::infinity()}),
-      [](const auto& info) { return info.param.name; });
+      [](const auto& paramInfo) { return paramInfo.param.name; });
   ```
 
 - Case names must be valid identifiers (letters and digits only).
+- Don't name the name-generator lambda's parameter `info`: `INSTANTIATE_TEST_SUITE_P` already has a parameter called `info`, and GCC's `-Wshadow` turns that into an error.
 
 ## Assertions
 
