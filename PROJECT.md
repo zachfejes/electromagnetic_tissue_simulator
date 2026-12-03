@@ -26,13 +26,25 @@ Requirements are numbered so tests, issues and PRs can refer to them. Each will 
 - **FR-6. Material boundaries.** Fields are modelled correctly across boundaries between different materials.
 - **FR-7. Conductor geometry.** Users can specify the 3D geometry of a simulation:
   - **FR-7.1** by building it in code from primitives (e.g. wires, loops, boxes, cylinders) and combinations of them;
-  - **FR-7.2** by importing an existing mesh.
+  - **FR-7.2** by importing an existing mesh (see FR-11).
 - **FR-8. Variable material properties.** A material's electrical and magnetic properties can vary with frequency and with temperature:
   - **FR-8.1** materials can be isotropic or anisotropic (a property tensor), and are linear;
   - **FR-8.2** dependence on frequency and temperature can be given as a formula or as tabulated data with interpolation;
   - **FR-8.3** temperature is an input, either a single value or a value per region; it is not computed.
 - **FR-9. Command-line simulator.** A command-line tool reads a scenario file (geometry, materials, sources, frequencies) and writes field results in a standard format viewable in ParaView (e.g. VTK).
 - **FR-10. Derived quantities.** Besides E, B, H and current density J, the library computes resistance, inductance, capacitance, impedance across a frequency sweep, and power loss density.
+- **FR-11. Mesh import.** The library reads Gmsh `.msh` version 4.1 files (D-21):
+  - **FR-11.1** in ASCII and in binary encoding (D-53);
+  - **FR-11.2** with 4-node tetrahedra as volume elements and 3-node triangles as surface elements; point and line elements are ignored; any other element type is rejected with an error naming it (D-54);
+  - **FR-11.3** requiring the `$MeshFormat`, `$PhysicalNames`, `$Entities`, `$Nodes` and `$Elements` sections, skipping sections it doesn't recognise, and rejecting partitioned meshes and periodic links (D-55);
+  - **FR-11.4** multiplying every coordinate by a length scale given by the caller (default 1.0, meaning the file is in metres), so all stored coordinates are in metres (D-56);
+  - **FR-11.5** rejecting any tetrahedron with negative volume, and any with zero or near-zero volume (D-57);
+  - **FR-11.6** reporting malformed files with the file path and the line number (ASCII) or byte offset (binary), and rule violations with the group or element concerned (D-58).
+- **FR-12. Results output.** The library writes meshes and fields to VTK XML UnstructuredGrid files (`.vtu`) readable by ParaView (D-26, D-59):
+  - **FR-12.1** point data and cell data, each a scalar or a 3-vector, stored as 64-bit floating point (`Float64`, C++ `double`);
+  - **FR-12.2** each cell's region, written as an index into a list of region names stored in the file;
+  - **FR-12.3** complex fields as two arrays, `<name>_re` and `<name>_im`;
+  - **FR-12.4** in ASCII encoding, with every value written with enough digits to read back exactly, and in binary encoding (base64, inline).
 
 **Non-functional requirements**
 
@@ -53,6 +65,7 @@ Requirements are numbered so tests, issues and PRs can refer to them. Each will 
 - **NFR-9. Units.** The API uses SI units throughout, stored as `double`, with the unit documented on every parameter and return value.
 - **NFR-10. Problem size.** v1 handles problems of up to about one million unknowns on a single workstation, solved in minutes using multiple CPU threads. A benchmark suite tracks performance over time.
 - **NFR-11. Capabilities in release notes.** Every release states the element order(s) it supports, along with its other solver capabilities.
+- **NFR-12. Mesh read speed.** Reading a mesh takes at most 2 s per million tetrahedra in binary and 10 s per million in ASCII, on a standard GitHub-hosted Linux runner (D-61). Measured by the benchmark suite from milestone 8.
 
 ### Out of scope
 
@@ -125,6 +138,15 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-50 | The nightly run tests only branches whose head commit has not already passed or failed a rigorous run. If no branch has changed, the run is skipped. | Re-testing unchanged code wastes compute. |
 | D-51 | The rigorous tests are a required check (`rigorous`) for merging to `main`, and can be started on demand for any branch, not only nightly. | Accuracy at full refinement is proven before merge; on-demand runs mean a PR waits only for the tests, not for the next night. |
 | D-52 | The `rigorous` job has a 60-minute time limit. A study or benchmark that would push it past the limit is split up or moved to a less frequent run. | Every PR waits for this check, so the wait must not creep up as physics is added. |
+| D-53 | The `.msh` reader accepts ASCII and binary 4.1 files; ASCII is implemented first. | Binary is several times faster to read at scale (NFR-10); ASCII keeps small fixtures readable. |
+| D-54 | Volume elements are 4-node tetrahedra (Gmsh type 4) and surface elements 3-node triangles (type 2). Points (type 15) and lines (type 1) are ignored; every other type is rejected. | Matches first-order elements (D-15). Rejecting, not skipping, means a mesh saved at the wrong order can't silently lose elements. Ignoring lines and points loses no surface information (see Numerical methods). |
+| D-55 | Unknown `.msh` sections are skipped; partitioned meshes and periodic links are rejected. Support for further sections is added when a feature that needs them comes into scope. | Skipping is what the format intends; partitioning and periodicity need handling v1 doesn't have, so they must fail loudly. |
+| D-56 | The reader multiplies coordinates by a caller-supplied length scale (default 1.0 = metres); everything stored is SI. | `.msh` files carry no units, and CAD and Blender often work in millimetres; one explicit conversion at the boundary prevents factor-of-1000 errors (NFR-9). |
+| D-57 | A tetrahedron with negative volume is an error, not reordered; so is one with zero or near-zero volume. | Fail loudly: an inside-out element means something upstream is wrong, and degenerate elements break the finite element calculation. |
+| D-58 | Errors are exceptions deriving from `ets::Error` (a `std::runtime_error`): `MeshFormatError` (file path plus line number or byte offset) and `MeshValidationError` (group or element concerned). | Tests can check the exact type; users get the location they need to fix their mesh. |
+| D-59 | `.vtu` output: XML UnstructuredGrid; point and cell data as `Float64`; an automatic region-index cell array with the region names stored in the file; complex fields as `_re`/`_im` pairs; ASCII first, then binary (base64 inline). ASCII values are written with 17 significant digits (`std::numeric_limits<double>::max_digits10`). | ParaView reads it directly. `Float64` is the same IEEE double used in the solver, and 17 digits makes the ASCII round trip exact, so writing results adds no rounding error. |
+| D-60 | The mesh data structure, `.msh` reader, `.vtu` writer and mesh generator live in `ets::core`. | Matches the Architecture section; a separate I/O library would add a target without a real boundary. |
+| D-61 | Mesh read speed target: 2 s per million tetrahedra (binary) and 10 s per million (ASCII), on a standard GitHub-hosted Linux runner (NFR-12). | See [Mesh read speed](#mesh-read-speed). |
 
 ## Physics & modelling
 
@@ -151,6 +173,21 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
   - **AMS** (Auxiliary-space Maxwell Solver), for curl–curl problems on first-order edge elements (magnetostatics, eddy currents). Generic multigrid fails here because of the huge gradient null space (the freedom the gauge removes). AMS splits the error into a gradient part and a remaining part, maps each onto auxiliary nodal problems that BoomerAMG solves well, and needs only the discrete gradient matrix (edges to nodes) and the node coordinates. It handles non-conducting regions and ungauged systems.
   - Costs: a compiled C library (can be built without MPI), and matrices must be converted to hypre's format. Proposed for approval only if milestone 5–8 benchmarks justify it (D-32, D-48).
 - **Why a volume mesh is always needed.** Scripted geometry and STEP files describe surfaces exactly, but the unknown fields exist throughout the volumes (inside conductors and in the surrounding media). FEM breaks each volume into tetrahedra and integrates over each one with numerical quadrature. The exact surfaces define where material regions meet, and the mesher places element faces on them. First-order tetrahedra approximate curved surfaces with flat facets; this geometric error shrinks as the mesh is refined, and higher-order (curved) elements remove most of it later.
+
+### Mesh representation
+
+- **Curved surfaces are represented by triangles, not by lines or points.** Gmsh writes point elements at geometry corners and line elements along geometry edges, alongside the triangles and tetrahedra. A curved surface, such as a wire's cylindrical face, is meshed as many triangles whose corners lie on the true surface; the tetrahedra fill the volume behind it. Ignoring points and lines (D-54) therefore loses no surface or volume: it drops only the outlines of the geometry, which v1 doesn't use. With first-order elements, each triangle is flat, so curved surfaces are faceted however the mesh is read; refinement shrinks that error, and curved higher-order elements remove most of it later (D-15).
+- **One exception to revisit:** a coil described as a wire path (FR-5.3) could come from a mesh as line elements in a named 1-D physical group. Whether wire paths come from the mesh or from the scenario is decided with milestone 5; the reader may then need to keep named line groups.
+
+### Mesh read speed
+
+Justification for NFR-12 (D-61):
+
+- **Problem size.** NFR-10 targets about one million unknowns. With first-order elements, a tetrahedral mesh has about 5–6 tetrahedra per node and about 1.2 edges per tetrahedron. One million unknowns is therefore about 0.85 million tetrahedra for edge-element problems (magnetics), and about 5–6 million for node-based problems (electrostatics). The largest meshes to read are about 6 million tetrahedra.
+- **File size.** Measured with Gmsh 4.15 in milestone 0 (a coil above a plate): 334,853 tetrahedra took 14.2 MB in ASCII and 15.3 MB in binary, so about 45 MB per million tetrahedra in either encoding.
+- **Budget.** Solving a million unknowns is expected to take minutes (D-22). Reading the mesh should be a small fraction of that: under about 5% of a 3–5 minute solve is 10–15 s for the largest (6 million) mesh. 2 s per million tetrahedra gives 12 s for that mesh in binary.
+- **Feasibility.** Binary reading is mostly copying fixed-size records (45 MB per million tetrahedra), which a single pass can do far faster than 2 s even from an ordinary SSD; the margin covers checks such as volume signs and group membership. ASCII needs every number parsed from text; a single-pass parser using `std::from_chars` typically runs at 100 MB/s or more, so 45 MB per million takes well under 10 s. ASCII is meant for small meshes and fixtures, so its looser target is acceptable.
+- **Why a runner, not "a workstation".** A GitHub-hosted runner is a fixed, reproducible machine (4 vCPUs at the time of writing), so the benchmark can check the target in CI. A typical workstation is faster.
 
 ### Validation & verification
 
