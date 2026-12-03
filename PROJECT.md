@@ -123,8 +123,9 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-48 | D-33 (tree–cotree gauge) is the default, but is re-checked with benchmarks at milestone 5 against leaving A ungauged with a consistent right-hand side and the AMS preconditioner. | The ungauged route often converges faster; decide with numbers. |
 | D-49 | Branches must be up to date with `main` before merging (required in the ruleset). The README shows status badges for CI, the rigorous tests, coverage and docs. | Checks always reflect the code as it will be on `main`; results are visible at a glance. |
 | D-50 | The nightly run tests only branches whose head commit has not already passed or failed a rigorous run. If no branch has changed, the run is skipped. | Re-testing unchanged code wastes compute. |
-| D-51 | The rigorous tests are a required check (`rigorous`) for merging to `main`, and can be started on demand for any branch, not only nightly. | Accuracy at full refinement is proven before merge; on-demand runs mean a PR waits only for the tests, not for the next night. |
+| D-51 | The rigorous tests are a required check (`rigorous`) for merging to `main`, and can be started on demand for any branch, not only nightly (on PRs, by label: D-74). | Accuracy at full refinement is proven before merge; on-demand runs mean a PR waits only for the tests, not for the next night. |
 | D-52 | The `rigorous` job has a 60-minute time limit. A study or benchmark that would push it past the limit is split up or moved to a less frequent run. | Every PR waits for this check, so the wait must not creep up as physics is added. |
+| D-74 | On PRs, `rigorous` runs from the PR itself while the PR has the `run-rigorous` label, re-running on each push; without the label the job fails at once. Renovate adds the label to its own PRs. Runs started from the Actions tab or nightly test `main` and branches without a PR. Supersedes the on-demand mechanism in D-51. | Milestone 0 check: GitHub doesn't count a run started by hand toward a PR's required check, only runs triggered by the PR. The job fails rather than skips without the label, because a skipped required job counts as passing. |
 
 ## Physics & modelling
 
@@ -213,9 +214,10 @@ Services:
   - `.github/workflows/ci-image.yml` builds it on PRs that change it, and on `main` publishes it to `ghcr.io/zachfejes/ets-ci`, tagged with the commit and `latest`. CI workflows reference it by digest, so a new image takes effect only when a PR updates that digest.
 - **Local development**: the same image as a dev container, so builds, lint and coverage match CI.
 - **Rigorous tests**: a workflow (`.github/workflows/rigorous.yml`) with a job named `rigorous` runs the CTest tests labelled `rigorous`: full refinement studies and performance benchmarks (D-38, D-50, D-51). It starts in two ways:
-  - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch), or by asking Claude to start it.
+  - **On a PR**, by adding the `run-rigorous` label (D-74). The run is triggered by the PR, re-runs on every push while the label stays, and is what satisfies the PR's required check. Without the label the job fails at once with a message saying to add it.
+  - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch). These runs don't count toward a PR's required check.
   - **Nightly**: GitHub only runs scheduled workflows from the default branch, so a separate dispatcher (`.github/workflows/rigorous-nightly.yml`, 07:17 UTC) lists all branches and starts a rigorous run for each branch whose head commit has no passed or failed `rigorous` result yet. If none has changed, nothing runs.
-  - The result is attached to the tested commit, so the PR's required `rigorous` check picks it up.
+  - The nightly run skips commits already tested: a passed or failed run started by hand or nightly, or a passed PR run.
   - Time limit: 60 minutes (D-52).
 - **Docs**: `.github/workflows/pages.yml` publishes the Doxygen output and the coverage badge data (`badges/coverage.json`) to GitHub Pages on every push to `main` (D-30, D-49).
 
@@ -237,7 +239,7 @@ Every pull request to `main` must pass these checks before it can merge (NFR-6).
 | `coverage` | Runs the tests with Clang source-based coverage; the coverage gate script applies exclusion markers and reports totals (D-7) | Line or branch coverage is below 100%, a marker has no reason, or a marker excludes code the tests reach |
 | `lint` | Runs clang-tidy and checks formatting with clang-format (D-9) | Any issue is reported |
 | `docs` | Runs Doxygen with warnings as errors (D-43) | Any public item is undocumented, or any other Doxygen warning |
-| `rigorous` | Full mesh-refinement studies and performance benchmarks, from `rigorous.yml`; runs nightly and on demand, not on every push (D-51) | Any refinement study misses its tolerance or convergence rate, or a benchmark regresses past its threshold |
+| `rigorous` | Full mesh-refinement studies and performance benchmarks, from `rigorous.yml`; runs on PRs while labelled `run-rigorous`, plus nightly and on demand (D-51, D-74) | Any refinement study misses its tolerance or convergence rate, or a benchmark regresses past its threshold |
 
 - The coverage threshold is enforced inside the workflow, not by the ruleset. The ruleset only sees whether the `coverage` check passed.
 - Tests use GoogleTest. Unit and validation tests both run on every PR and count toward coverage (D-38).
@@ -247,7 +249,7 @@ Every pull request to `main` must pass these checks before it can merge (NFR-6).
   - Restrict deletions and block force pushes.
   - Require status checks to pass: `build-gcc`, `build-clang`, `unit-tests`, `coverage`, `lint`, `docs`, `rigorous`. Each job must have run at least once before GitHub offers it as a required check.
   - Because branches must be up to date (D-49), merging one PR means other open PRs must update and run `rigorous` again before they can merge.
-  - To confirm in milestone 0: that a `rigorous` result from an on-demand run satisfies the required check on the PR's head commit.
+  - Checked after milestone 0: a `rigorous` result from a run started by hand does **not** satisfy a PR's required check; only runs triggered by the PR do (D-74).
   - Require branches to be up to date before merging (D-49).
   - Optional: require code scanning results (CodeQL). Needs a CodeQL workflow, and GitHub Advanced Security on a private repo.
 
