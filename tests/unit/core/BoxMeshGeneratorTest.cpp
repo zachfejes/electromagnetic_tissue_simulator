@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <functional>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -46,6 +47,7 @@ ets::BoxMeshSpec validSpec() {
       .layers = {{.name = "copper", .thickness = 0.4, .cells = 2}},
       .crossSectionSize = {0.3, 0.2},
       .crossSectionCells = {1, 1},
+      .transform = std::nullopt,
   };
 }
 
@@ -214,6 +216,7 @@ protected:
                    {.name = "air", .thickness = 0.6, .cells = 3}},
         .crossSectionSize = {0.2, 0.3},
         .crossSectionCells = {1, 2},
+        .transform = std::nullopt,
     };
   }
 };
@@ -325,66 +328,240 @@ TEST_P(BoxMeshGeneratorRejectedSpec, ThrowsInvalidArgumentErrorNamingTheField) {
 }
 
 constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
+// A deliberately out-of-range value, to test that it's rejected.
+// NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+constexpr auto OUT_OF_RANGE_AXIS = static_cast<ets::Axis>(3);
 constexpr double INFINITE = std::numeric_limits<double>::infinity();
 
-INSTANTIATE_TEST_SUITE_P(
-    BoxMeshGenerator, BoxMeshGeneratorRejectedSpec,
-    ::testing::Values(
-        InvalidSpecCase{"NoLayers", [](ets::BoxMeshSpec &spec) { spec.layers.clear(); }, "layers"},
-        InvalidSpecCase{"EmptyLayerName", [](ets::BoxMeshSpec &spec) { spec.layers[0].name = ""; },
-                        "layers[0].name"},
-        InvalidSpecCase{"DuplicateLayerName",
-                        [](ets::BoxMeshSpec &spec) {
-                          spec.layers.push_back({.name = "copper", .thickness = 0.1, .cells = 1});
-                        },
-                        "layers[1].name"},
-        InvalidSpecCase{"LayerNamedLikeAFace",
-                        [](ets::BoxMeshSpec &spec) { spec.layers[0].name = "zmin"; },
-                        "layers[0].name"},
-        InvalidSpecCase{"ZeroThickness",
-                        [](ets::BoxMeshSpec &spec) { spec.layers[0].thickness = 0.0; },
-                        "layers[0].thickness"},
-        InvalidSpecCase{"NegativeThickness",
-                        [](ets::BoxMeshSpec &spec) { spec.layers[0].thickness = -0.1; },
-                        "layers[0].thickness"},
-        InvalidSpecCase{"NotANumberThickness",
-                        [](ets::BoxMeshSpec &spec) { spec.layers[0].thickness = NOT_A_NUMBER; },
-                        "layers[0].thickness"},
-        InvalidSpecCase{"InfiniteThickness",
-                        [](ets::BoxMeshSpec &spec) { spec.layers[0].thickness = INFINITE; },
-                        "layers[0].thickness"},
-        InvalidSpecCase{"ZeroLayerCells", [](ets::BoxMeshSpec &spec) { spec.layers[0].cells = 0; },
-                        "layers[0].cells"},
-        InvalidSpecCase{"ZeroCrossSectionSize",
-                        [](ets::BoxMeshSpec &spec) { spec.crossSectionSize[1] = 0.0; },
-                        "crossSectionSize[1]"},
-        InvalidSpecCase{"NotANumberCrossSectionSize",
-                        [](ets::BoxMeshSpec &spec) { spec.crossSectionSize[0] = NOT_A_NUMBER; },
-                        "crossSectionSize[0]"},
-        InvalidSpecCase{"ZeroCrossSectionCells",
-                        [](ets::BoxMeshSpec &spec) { spec.crossSectionCells[0] = 0; },
-                        "crossSectionCells[0]"},
-        InvalidSpecCase{"NotANumberMinCornerX",
-                        [](ets::BoxMeshSpec &spec) { spec.minCorner.x = NOT_A_NUMBER; },
-                        "minCorner"},
-        InvalidSpecCase{"InfiniteMinCornerZ",
-                        [](ets::BoxMeshSpec &spec) { spec.minCorner.z = INFINITE; }, "minCorner"},
-        InvalidSpecCase{"InfiniteMinCorner",
-                        [](ets::BoxMeshSpec &spec) { spec.minCorner.y = -INFINITE; }, "minCorner"},
-        InvalidSpecCase{"LayerAxisOutOfRange",
-                        [](ets::BoxMeshSpec &spec) {
-                          // A deliberately out-of-range value, to test that it's rejected.
-                          // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
-                          spec.layerAxis = static_cast<ets::Axis>(3);
-                        },
-                        "layerAxis"},
-        // 2001 x 2001 x 1101 nodes is more than a 32-bit node index can address.
-        InvalidSpecCase{"TooManyNodes",
-                        [](ets::BoxMeshSpec &spec) {
-                          spec.crossSectionCells = {2000, 2000};
-                          spec.layers[0].cells = 1100;
-                        },
-                        "too many nodes"}),
-    [](const auto &paramInfo) { return paramInfo.param.name; });
+INSTANTIATE_TEST_SUITE_P(BoxMeshGenerator, BoxMeshGeneratorRejectedSpec,
+                         ::testing::Values(InvalidSpecCase{"NoLayers",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers.clear();
+                                                           },
+                                                           "layers"},
+                                           InvalidSpecCase{"EmptyLayerName",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].name = "";
+                                                           },
+                                                           "layers[0].name"},
+                                           InvalidSpecCase{"DuplicateLayerName",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers.push_back(
+                                                                 {.name = "copper",
+                                                                  .thickness = 0.1,
+                                                                  .cells = 1});
+                                                           },
+                                                           "layers[1].name"},
+                                           InvalidSpecCase{"LayerNamedLikeAFace",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].name = "zmin";
+                                                           },
+                                                           "layers[0].name"},
+                                           InvalidSpecCase{"ZeroThickness",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].thickness = 0.0;
+                                                           },
+                                                           "layers[0].thickness"},
+                                           InvalidSpecCase{"NegativeThickness",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].thickness = -0.1;
+                                                           },
+                                                           "layers[0].thickness"},
+                                           InvalidSpecCase{"NotANumberThickness",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].thickness =
+                                                                 NOT_A_NUMBER;
+                                                           },
+                                                           "layers[0].thickness"},
+                                           InvalidSpecCase{"InfiniteThickness",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].thickness = INFINITE;
+                                                           },
+                                                           "layers[0].thickness"},
+                                           InvalidSpecCase{"ZeroLayerCells",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layers[0].cells = 0;
+                                                           },
+                                                           "layers[0].cells"},
+                                           InvalidSpecCase{"ZeroCrossSectionSize",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.crossSectionSize[1] = 0.0;
+                                                           },
+                                                           "crossSectionSize[1]"},
+                                           InvalidSpecCase{"NotANumberCrossSectionSize",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.crossSectionSize[0] =
+                                                                 NOT_A_NUMBER;
+                                                           },
+                                                           "crossSectionSize[0]"},
+                                           InvalidSpecCase{"ZeroCrossSectionCells",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.crossSectionCells[0] = 0;
+                                                           },
+                                                           "crossSectionCells[0]"},
+                                           InvalidSpecCase{"NotANumberMinCornerX",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.minCorner.x = NOT_A_NUMBER;
+                                                           },
+                                                           "minCorner"},
+                                           InvalidSpecCase{"InfiniteMinCornerZ",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.minCorner.z = INFINITE;
+                                                           },
+                                                           "minCorner"},
+                                           InvalidSpecCase{"InfiniteMinCorner",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.minCorner.y = -INFINITE;
+                                                           },
+                                                           "minCorner"},
+                                           InvalidSpecCase{"ZeroRotationAxis",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.transform = ets::BoxTransform{
+                                                                 .rotationAxis = {0.0, 0.0, 0.0},
+                                                                 .rotationAngle = 1.0,
+                                                                 .translation = {0.0, 0.0, 0.0}};
+                                                           },
+                                                           "transform.rotationAxis"},
+                                           InvalidSpecCase{
+                                               "NotANumberRotationAxis",
+                                               [](ets::BoxMeshSpec &spec) {
+                                                 spec.transform = ets::BoxTransform{
+                                                     .rotationAxis = {0.0, NOT_A_NUMBER, 1.0},
+                                                     .rotationAngle = 1.0,
+                                                     .translation = {0.0, 0.0, 0.0}};
+                                               },
+                                               "transform.rotationAxis"},
+                                           InvalidSpecCase{"InfiniteRotationAngle",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.transform = ets::BoxTransform{
+                                                                 .rotationAxis = {0.0, 0.0, 1.0},
+                                                                 .rotationAngle = INFINITE,
+                                                                 .translation = {0.0, 0.0, 0.0}};
+                                                           },
+                                                           "transform.rotationAngle"},
+                                           InvalidSpecCase{"NotANumberTranslation",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.transform = ets::BoxTransform{
+                                                                 .rotationAxis = {0.0, 0.0, 1.0},
+                                                                 .rotationAngle = 1.0,
+                                                                 .translation = {0.0, 0.0,
+                                                                                 NOT_A_NUMBER}};
+                                                           },
+                                                           "transform.translation"},
+                                           InvalidSpecCase{"LayerAxisOutOfRange",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.layerAxis = OUT_OF_RANGE_AXIS;
+                                                           },
+                                                           "layerAxis"},
+                                           // 2001 x 2001 x 1101 nodes is more than a 32-bit node
+                                           // index can address.
+                                           InvalidSpecCase{"TooManyNodes",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.crossSectionCells = {2000, 2000};
+                                                             spec.layers[0].cells = 1100;
+                                                           },
+                                                           "too many nodes"}),
+                         [](const auto &paramInfo) { return paramInfo.param.name; });
+
+// The valid spec spans x in [1.0, 1.3], y in [2.0, 2.2], z in [3.0, 3.4] m.
+ets::BoxMeshSpec transformedSpec(ets::Vector3 axis, double angle, ets::Vector3 translation) {
+  ets::BoxMeshSpec spec = validSpec();
+  spec.transform =
+      ets::BoxTransform{.rotationAxis = axis, .rotationAngle = angle, .translation = translation};
+  return spec;
+}
+
+constexpr double QUARTER_TURN = std::numbers::pi / 2.0;
+
+struct Bounds {
+  ets::Vector3 min;
+  ets::Vector3 max;
+};
+
+void expectBounds(const ets::TetrahedralMesh &mesh, const Bounds &expected) {
+  for (const ets::Axis axis : {ets::Axis::X, ets::Axis::Y, ets::Axis::Z}) {
+    const auto [lowest, highest] =
+        std::ranges::minmax(mesh.nodes() | std::views::transform([axis](const ets::Vector3 &node) {
+                              return coordinate(node, axis);
+                            }));
+    EXPECT_NEAR(lowest, coordinate(expected.min, axis), POSITION_TOLERANCE);
+    EXPECT_NEAR(highest, coordinate(expected.max, axis), POSITION_TOLERANCE);
+  }
+}
+
+TEST(BoxMeshGeneratorTransform, TranslatesEveryNode) {
+  const ets::TetrahedralMesh mesh =
+      ets::generateBoxMesh(transformedSpec({0.0, 0.0, 1.0}, 0.0, {10.0, -20.0, 0.5}));
+
+  expectBounds(mesh, {.min = {11.0, -18.0, 3.5}, .max = {11.3, -17.8, 3.9}});
+}
+
+TEST(BoxMeshGeneratorTransform, RotatesAQuarterTurnAboutZ) {
+  // (x, y, z) -> (-y, x, z)
+  const ets::TetrahedralMesh mesh =
+      ets::generateBoxMesh(transformedSpec({0.0, 0.0, 1.0}, QUARTER_TURN, {0.0, 0.0, 0.0}));
+
+  expectBounds(mesh, {.min = {-2.2, 1.0, 3.0}, .max = {-2.0, 1.3, 3.4}});
+}
+
+TEST(BoxMeshGeneratorTransform, RotatesAQuarterTurnAboutY) {
+  // (x, y, z) -> (z, y, -x)
+  const ets::TetrahedralMesh mesh =
+      ets::generateBoxMesh(transformedSpec({0.0, 1.0, 0.0}, QUARTER_TURN, {0.0, 0.0, 0.0}));
+
+  expectBounds(mesh, {.min = {3.0, 2.0, -1.3}, .max = {3.4, 2.2, -1.0}});
+}
+
+TEST(BoxMeshGeneratorTransform, RotatesBeforeTranslating) {
+  // Rotate first: (1, 2, 3) -> (-2, 1, 3), then translate by (10, 0, 0).
+  const ets::TetrahedralMesh mesh =
+      ets::generateBoxMesh(transformedSpec({0.0, 0.0, 1.0}, QUARTER_TURN, {10.0, 0.0, 0.0}));
+
+  expectBounds(mesh, {.min = {7.8, 1.0, 3.0}, .max = {8.0, 1.3, 3.4}});
+}
+
+TEST(BoxMeshGeneratorTransform, RotatesAboutAnUnnormalisedDiagonalAxis) {
+  // A third of a turn about (1, 1, 1) cycles the axes: (x, y, z) -> (z, x, y).
+  // The axis is given with length 2 * sqrt(3) to check it is normalised.
+  constexpr double THIRD_TURN = 2.0 * std::numbers::pi / 3.0;
+  const ets::TetrahedralMesh mesh =
+      ets::generateBoxMesh(transformedSpec({2.0, 2.0, 2.0}, THIRD_TURN, {0.0, 0.0, 0.0}));
+
+  expectBounds(mesh, {.min = {3.0, 1.0, 2.0}, .max = {3.4, 1.3, 2.2}});
+}
+
+TEST(BoxMeshGeneratorTransform, TiltsFacesOffTheCoordinatePlanes) {
+  // An eighth of a turn about x moves the ymin face (y = 2) onto the plane
+  // n . p = 2 with n = (0, cos 45, sin 45): rotation keeps the plane's distance
+  // from the origin. Its triangles are no longer axis-aligned (D-65).
+  constexpr double EIGHTH_TURN = std::numbers::pi / 4.0;
+  const double cosine = std::cos(EIGHTH_TURN);
+  const double sine = std::sin(EIGHTH_TURN);
+  constexpr double EXPECTED_PLANE_DISTANCE = 2.0;
+  constexpr double EXPECTED_VOLUME = 0.024;
+
+  const ets::TetrahedralMesh mesh =
+      ets::generateBoxMesh(transformedSpec({1.0, 0.0, 0.0}, EIGHTH_TURN, {0.0, 0.0, 0.0}));
+
+  const std::optional<ets::RegionIndex> region = mesh.findRegion("ymin");
+  ASSERT_TRUE(region.has_value());
+  // value_or is safe here: the assertion above has already returned if empty.
+  const ets::RegionIndex faceRegion = region.value_or(0);
+  for (const ets::Triangle &triangle : mesh.boundaryTriangles()) {
+    if (triangle.region != faceRegion) {
+      continue;
+    }
+    for (const ets::NodeIndex node : triangle.nodes) {
+      const ets::Vector3 &point = mesh.nodes()[node];
+      EXPECT_NEAR((cosine * point.y) + (sine * point.z), EXPECTED_PLANE_DISTANCE,
+                  POSITION_TOLERANCE);
+    }
+  }
+  double totalVolume = 0.0;
+  for (const ets::Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+    totalVolume += tetrahedronVolume(mesh, tetrahedron);
+  }
+  EXPECT_NEAR(totalVolume, EXPECTED_VOLUME, EXPECTED_VOLUME * SUM_RELATIVE_TOLERANCE);
+}
 
 } // namespace
