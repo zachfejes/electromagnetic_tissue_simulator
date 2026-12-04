@@ -1,4 +1,4 @@
-add_library(ets_core core/MeshValidationError.cpp core/TetrahedralMesh.cpp core/Version.cpp)
+add_library(ets_core core/BoxMeshGenerator.cpp core/MeshValidationError.cpp core/TetrahedralMesh.cpp core/Version.cpp)
 add_library(ets::core ALIAS ets_core)
 set_target_properties(ets_core PROPERTIES EXPORT_NAME core)
 
