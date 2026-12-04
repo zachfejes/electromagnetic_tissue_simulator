@@ -189,6 +189,28 @@ std::vector<Triangle> buildFaceTriangles(const Grid &grid, const NodeNumbering &
   return triangles;
 }
 
+// Rotates each node about the origin, then translates it (D-81), using
+// Rodrigues' formula: R p = p cos(t) + (k x p) sin(t) + k (k . p)(1 - cos(t)).
+void applyTransform(std::vector<Vector3> &nodes, const BoxTransform &transform) {
+  const Vector3 &axis = transform.rotationAxis;
+  const double length = std::sqrt((axis.x * axis.x) + (axis.y * axis.y) + (axis.z * axis.z));
+  const Vector3 unit{axis.x / length, axis.y / length, axis.z / length};
+  const double cosine = std::cos(transform.rotationAngle);
+  const double sine = std::sin(transform.rotationAngle);
+  for (Vector3 &node : nodes) {
+    const double along = (unit.x * node.x) + (unit.y * node.y) + (unit.z * node.z);
+    const Vector3 cross{(unit.y * node.z) - (unit.z * node.y),
+                        (unit.z * node.x) - (unit.x * node.z),
+                        (unit.x * node.y) - (unit.y * node.x)};
+    node = {(node.x * cosine) + (cross.x * sine) + (unit.x * along * (1.0 - cosine)) +
+                transform.translation.x,
+            (node.y * cosine) + (cross.y * sine) + (unit.y * along * (1.0 - cosine)) +
+                transform.translation.y,
+            (node.z * cosine) + (cross.z * sine) + (unit.z * along * (1.0 - cosine)) +
+                transform.translation.z};
+  }
+}
+
 std::vector<Region> buildRegions(const BoxMeshSpec &spec) {
   std::vector<Region> regions;
   regions.reserve(spec.layers.size() + FACE_NAMES.size());
@@ -203,6 +225,10 @@ std::vector<Region> buildRegions(const BoxMeshSpec &spec) {
 
 [[noreturn]] void rejectField(const std::string &field, const std::string &problem) {
   throw InvalidArgumentError("BoxMeshSpec." + field + ": " + problem);
+}
+
+bool isFinite(const Vector3 &vector) {
+  return std::isfinite(vector.x) && std::isfinite(vector.y) && std::isfinite(vector.z);
 }
 
 void requirePositiveFinite(double value, const std::string &field) {
@@ -239,15 +265,30 @@ void validateLayers(const std::vector<BoxLayer> &layers) {
   }
 }
 
+void validateTransform(const BoxTransform &transform) {
+  const Vector3 &axis = transform.rotationAxis;
+  if (!isFinite(axis) || (axis.x == 0.0 && axis.y == 0.0 && axis.z == 0.0)) {
+    rejectField("transform.rotationAxis", "must be a non-zero vector with finite components");
+  }
+  if (!std::isfinite(transform.rotationAngle)) {
+    rejectField("transform.rotationAngle", "must be a finite angle in radians");
+  }
+  if (!isFinite(transform.translation)) {
+    rejectField("transform.translation", "must have finite components");
+  }
+}
+
 void validateSpec(const BoxMeshSpec &spec) {
   if (static_cast<std::size_t>(spec.layerAxis) >= AXIS_COUNT) {
     rejectField("layerAxis", "must be Axis::X, Axis::Y or Axis::Z");
   }
-  if (!std::isfinite(spec.minCorner.x) || !std::isfinite(spec.minCorner.y) ||
-      !std::isfinite(spec.minCorner.z)) {
+  if (!isFinite(spec.minCorner)) {
     rejectField("minCorner", "must have finite coordinates");
   }
   validateLayers(spec.layers);
+  if (spec.transform.has_value()) {
+    validateTransform(*spec.transform);
+  }
   for (std::size_t side = 0; side < 2; ++side) {
     requirePositiveFinite(spec.crossSectionSize.at(side),
                           "crossSectionSize[" + std::to_string(side) + "]");
@@ -273,7 +314,11 @@ TetrahedralMesh generateBoxMesh(const BoxMeshSpec &spec) {
   validateSpec(spec);
   const Grid grid = buildGrid(spec);
   const NodeNumbering numbering(grid);
-  return {buildNodes(grid), buildTetrahedra(grid, numbering),
+  std::vector<Vector3> nodes = buildNodes(grid);
+  if (spec.transform.has_value()) {
+    applyTransform(nodes, *spec.transform);
+  }
+  return {std::move(nodes), buildTetrahedra(grid, numbering),
           buildFaceTriangles(grid, numbering, static_cast<RegionIndex>(spec.layers.size())),
           buildRegions(spec)};
 }

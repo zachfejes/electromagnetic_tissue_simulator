@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,22 @@ struct BoxLayer {
   std::uint32_t cells; ///< Number of cells across the layer; at least 1.
 };
 
+/// @brief A rigid transform applied to a generated box: a rotation about the
+/// origin followed by a translation (D-81).
+///
+/// Each node position @f$\mathbf{p}@f$ becomes @f$\mathbf{p}' = R\,\mathbf{p} + \mathbf{t}@f$,
+/// where @f$R@f$ rotates by `rotationAngle` about the unit vector
+/// @f$\hat{\mathbf{k}}@f$ along `rotationAxis` (Rodrigues' rotation formula):
+/// @f[ R\,\mathbf{p} = \mathbf{p}\cos\theta + (\hat{\mathbf{k}} \times \mathbf{p})\sin\theta
+///     + \hat{\mathbf{k}}\,(\hat{\mathbf{k}} \cdot \mathbf{p})(1 - \cos\theta). @f]
+/// A positive angle turns by the right-hand rule about the axis. Face names
+/// (`xmin` …) refer to the faces before the transform.
+struct BoxTransform {
+  Vector3 rotationAxis; ///< Rotation axis; any non-zero, finite length.
+  double rotationAngle; ///< Rotation angle @f$\theta@f$, in radians.
+  Vector3 translation;  ///< Translation @f$\mathbf{t}@f$ applied after the rotation, in metres.
+};
+
 /// @brief Specification of a tetrahedral box mesh made of flat layers (FR-14).
 ///
 /// The box starts at `minCorner`. Its layers are stacked along `layerAxis`, so its
@@ -38,6 +55,7 @@ struct BoxMeshSpec {
   std::vector<BoxLayer> layers;                   ///< At least one layer, from `minCorner` upwards.
   std::array<double, 2> crossSectionSize;         ///< Sizes along the other two axes, in metres.
   std::array<std::uint32_t, 2> crossSectionCells; ///< Cell counts along the other two axes.
+  std::optional<BoxTransform> transform;          ///< Optional rotation and translation (D-81).
 };
 
 } // namespace ets

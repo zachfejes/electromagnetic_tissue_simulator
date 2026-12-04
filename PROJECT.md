@@ -275,7 +275,7 @@ Every message starts with the item and its index, for example `tetrahedron 3: is
 | `class InvalidArgumentError : public Error` | An invalid argument to a library function; the message names the field (D-83). |
 | `enum class Axis { X, Y, Z }` | A coordinate axis. |
 | `struct BoxLayer { std::string name; double thickness; std::uint32_t cells; }` | One layer of a generated box (D-79). |
-| `struct BoxMeshSpec` / `TetrahedralMesh generateBoxMesh(const BoxMeshSpec& spec)` | FR-14. Slice 2a members: `Vector3 minCorner` (m); `Axis layerAxis`; `std::vector<BoxLayer> layers` (at least one, stacked from `minCorner`); `std::array<double, 2> crossSectionSize` and `std::array<std::uint32_t, 2> crossSectionCells` for the other two axes, in x, y, z order (for `layerAxis = Z`: x then y). Rotation and translation (2b) and perturbation (2c) are added in their PRs. |
+| `struct BoxMeshSpec` / `TetrahedralMesh generateBoxMesh(const BoxMeshSpec& spec)` | FR-14. Slice 2a members: `Vector3 minCorner` (m); `Axis layerAxis`; `std::vector<BoxLayer> layers` (at least one, stacked from `minCorner`); `std::array<double, 2> crossSectionSize` and `std::array<std::uint32_t, 2> crossSectionCells` for the other two axes, in x, y, z order (for `layerAxis = Z`: x then y). Slice 2b adds `std::optional<BoxTransform> transform`, with `BoxTransform { Vector3 rotationAxis; double rotationAngle; Vector3 translation; }`: the axis need not be unit length but must be non-zero and finite; the angle is in radians, positive by the right-hand rule about the axis; p′ = R p + t (D-81). Perturbation (2c) is added in its PR. |
 
 The exact members of `BoxMeshSpec`, `VtuField` and the error classes are fixed in their slices and recorded here when they are.
 
@@ -437,7 +437,7 @@ Each milestone is a set of PRs, each one test-first.
 0. **Foundations.** Add C++ references to the `tdd` and `testing` skills; a project `CLAUDE.md` with the build, test and coverage commands and the coverage exclusion marker convention (D-7); CMake skeleton; CI with all six per-push gates; rigorous-test workflow, nightly and on demand (D-50, D-51); README status badges (D-49); pinned Docker image and dev container; ruleset updated with the seven required checks and the up-to-date requirement. No physics.
 1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes. Requirements FR-11 to FR-14 and NFR-12; built in seven slices (D-72):
    1. ✅ Mesh types and `TetrahedralMesh` invariants (`Error`, `MeshValidationError`; `MeshFormatError` moves to slice 3, D-75).
-   2. Box generator, in three PRs (D-84): 2a layers and named faces ✅; 2b rotation and translation; 2c node perturbation.
+   2. Box generator, in three PRs (D-84): 2a layers and named faces ✅; 2b rotation and translation ✅; 2c node perturbation.
    3. ASCII `.msh` reader, with `MeshFormatError`.
    4. Mesh–scenario check.
    5. ASCII `.vtu` writer.
