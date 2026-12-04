@@ -3,6 +3,8 @@
 # rigorous.yml for each branch whose head commit hasn't been rigorously tested yet:
 # no run started here or from the Actions tab that passed or failed, and no PR run
 # that passed. (A failed PR run may only mean the run-rigorous label was missing.)
+# If a branch's run can't be started, the others are still started, and the job
+# then fails, naming that branch.
 name: Rigorous tests (nightly dispatch)
 
 on:
@@ -26,6 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           started=0
+          failed=()
           page=1
           while :; do
             branches=$(gh api "repos/${REPO}/branches?per_page=100&page=${page}" --jq '.[] | "\(.name) \(.commit.sha)"')
@@ -35,12 +38,25 @@ jobs:
                 --jq '[.workflow_runs[] | select((.event == "workflow_dispatch" and (.conclusion == "success" or .conclusion == "failure")) or (.event == "pull_request" and .conclusion == "success"))] | length')
               if [ "${done_runs}" -gt 0 ]; then
                 echo "skip  ${name} (${sha:0:7}): already tested"
-              else
+              elif output=$(gh api -X POST "repos/${REPO}/actions/workflows/rigorous.yml/dispatches" -f ref="${name}" 2>&1); then
                 echo "start ${name} (${sha:0:7})"
-                gh api -X POST "repos/${REPO}/actions/workflows/rigorous.yml/dispatches" -f ref="${name}"
                 started=$((started + 1))
+              else
+                # Keep going so one bad branch can't stop the others, including main,
+                # from being tested; the branch still fails the run at the end.
+                echo "::error title=Rigorous tests not started on ${name}::${output}"
+                failed+=("${name}")
               fi
             done <<< "${branches}"
             page=$((page + 1))
           done
-          echo "Started ${started} rigorous run(s)." | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Started ${started} rigorous run(s)."
+            if [ "${#failed[@]}" -gt 0 ]; then
+              echo ""
+              echo "Could not start rigorous runs on ${#failed[@]} branch(es); a branch without"
+              echo "\`.github/workflows/rigorous.yml\` (for example, one created before it existed) can't run them:"
+              printf -- '- `%s`\n' "${failed[@]}"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "${#failed[@]}" -eq 0 ]

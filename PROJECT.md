@@ -344,6 +344,7 @@ Services:
   - **On demand**, for any branch: from the Actions tab (**Run workflow**, then choose the branch). These runs don't count toward a PR's required check.
   - **Nightly**: GitHub only runs scheduled workflows from the default branch, so a separate dispatcher (`.github/workflows/rigorous-nightly.yml`, 07:17 UTC) lists all branches and starts a rigorous run for each branch whose head commit has no passed or failed `rigorous` result yet. If none has changed, nothing runs.
   - The nightly run skips commits already tested: a passed or failed run started by hand or nightly, or a passed PR run.
+  - If a branch's run can't be started (for example, a branch created before `rigorous.yml` existed), the dispatcher still starts every other branch's run, then fails, naming that branch.
   - Time limit: 60 minutes (D-52).
 - **Docs**: `.github/workflows/pages.yml` publishes the Doxygen output and the coverage badge data (`badges/coverage.json`) to GitHub Pages on every push to `main` (D-30, D-49).
 
