@@ -16,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <numbers>
@@ -48,6 +49,7 @@ ets::BoxMeshSpec validSpec() {
       .crossSectionSize = {0.3, 0.2},
       .crossSectionCells = {1, 1},
       .transform = std::nullopt,
+      .perturbation = std::nullopt,
   };
 }
 
@@ -217,6 +219,7 @@ protected:
         .crossSectionSize = {0.2, 0.3},
         .crossSectionCells = {1, 2},
         .transform = std::nullopt,
+        .perturbation = std::nullopt,
     };
   }
 };
@@ -448,6 +451,28 @@ INSTANTIATE_TEST_SUITE_P(BoxMeshGenerator, BoxMeshGeneratorRejectedSpec,
                                                                                  NOT_A_NUMBER}};
                                                            },
                                                            "transform.translation"},
+                                           InvalidSpecCase{"NegativePerturbationFraction",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.perturbation =
+                                                                 ets::BoxPerturbation{
+                                                                     .fraction = -0.1, .seed = 1};
+                                                           },
+                                                           "perturbation.fraction"},
+                                           InvalidSpecCase{"PerturbationFractionAboveTheLimit",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.perturbation =
+                                                                 ets::BoxPerturbation{
+                                                                     .fraction = 0.25, .seed = 1};
+                                                           },
+                                                           "perturbation.fraction"},
+                                           InvalidSpecCase{"NotANumberPerturbationFraction",
+                                                           [](ets::BoxMeshSpec &spec) {
+                                                             spec.perturbation =
+                                                                 ets::BoxPerturbation{
+                                                                     .fraction = NOT_A_NUMBER,
+                                                                     .seed = 1};
+                                                           },
+                                                           "perturbation.fraction"},
                                            InvalidSpecCase{"LayerAxisOutOfRange",
                                                            [](ets::BoxMeshSpec &spec) {
                                                              spec.layerAxis = OUT_OF_RANGE_AXIS;
@@ -562,6 +587,242 @@ TEST(BoxMeshGeneratorTransform, TiltsFacesOffTheCoordinatePlanes) {
     totalVolume += tetrahedronVolume(mesh, tetrahedron);
   }
   EXPECT_NEAR(totalVolume, EXPECTED_VOLUME, EXPECTED_VOLUME * SUM_RELATIVE_TOLERANCE);
+}
+
+// A 0.4 m cube of 4 x 4 x 4 cells of 0.1 m, in two layers meeting at z = 0.2 m:
+// 125 nodes, 27 of them interior, 9 of those on the interface between layers.
+ets::BoxMeshSpec cubeSpec(std::optional<ets::BoxPerturbation> perturbation) {
+  return ets::BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "lower", .thickness = 0.2, .cells = 2},
+                 {.name = "upper", .thickness = 0.2, .cells = 2}},
+      .crossSectionSize = {0.4, 0.4},
+      .crossSectionCells = {4, 4},
+      .transform = std::nullopt,
+      .perturbation = perturbation,
+  };
+}
+
+constexpr double MAXIMUM_FRACTION = 0.2;
+constexpr double CELL_EDGE = 0.1;
+constexpr double INTERFACE_Z = 0.2;
+constexpr std::uint64_t TEST_SEED = 7;
+
+double distance(const ets::Vector3 &from, const ets::Vector3 &to) {
+  const double dx = to.x - from.x;
+  const double dy = to.y - from.y;
+  const double dz = to.z - from.z;
+  return std::sqrt((dx * dx) + (dy * dy) + (dz * dz));
+}
+
+bool onBoundary(const ets::Vector3 &node) {
+  const auto atEdge = [](double value) { return value == 0.0 || value == 0.4; };
+  return atEdge(node.x) || atEdge(node.y) || atEdge(node.z);
+}
+
+TEST(BoxMeshGeneratorPerturbation, MovesEveryInteriorNodeAndNoBoundaryNode) {
+  constexpr std::size_t EXPECTED_MOVED_NODES = 27;
+  constexpr std::size_t EXPECTED_FIXED_NODES = 98;
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(cubeSpec(std::nullopt));
+
+  const ets::TetrahedralMesh perturbed = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = TEST_SEED}));
+
+  ASSERT_EQ(perturbed.nodes().size(), original.nodes().size());
+  std::size_t moved = 0;
+  std::size_t fixed = 0;
+  for (std::size_t node = 0; node < original.nodes().size(); ++node) {
+    const bool boundary = onBoundary(original.nodes()[node]);
+    const double shift = distance(original.nodes()[node], perturbed.nodes()[node]);
+    if (boundary) {
+      ++fixed;
+      EXPECT_EQ(shift, 0.0) << "boundary node " << node << " moved";
+    } else if (shift > 0.0) {
+      ++moved;
+    }
+  }
+  EXPECT_EQ(moved, EXPECTED_MOVED_NODES);
+  EXPECT_EQ(fixed, EXPECTED_FIXED_NODES);
+}
+
+TEST(BoxMeshGeneratorPerturbation, KeepsEveryDisplacementWithinTheLimit) {
+  // At most 0.2 x 0.1 m; the largest of 27 random moves should use more than
+  // half of that range, so the limit isn't met by moving almost nothing.
+  constexpr double LIMIT = MAXIMUM_FRACTION * CELL_EDGE;
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(cubeSpec(std::nullopt));
+
+  const ets::TetrahedralMesh perturbed = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = TEST_SEED}));
+
+  double largest = 0.0;
+  for (std::size_t node = 0; node < original.nodes().size(); ++node) {
+    const double shift = distance(original.nodes()[node], perturbed.nodes()[node]);
+    EXPECT_LE(shift, LIMIT * (1.0 + 1e-12));
+    largest = std::max(largest, shift);
+  }
+  EXPECT_GT(largest, LIMIT / 2.0);
+}
+
+TEST(BoxMeshGeneratorPerturbation, MovesInterfaceNodesOnlyWithinTheInterface) {
+  constexpr std::size_t EXPECTED_MOVED_INTERFACE_NODES = 9;
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(cubeSpec(std::nullopt));
+
+  const ets::TetrahedralMesh perturbed = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = TEST_SEED}));
+
+  std::size_t movedInPlane = 0;
+  for (std::size_t node = 0; node < original.nodes().size(); ++node) {
+    const ets::Vector3 &before = original.nodes()[node];
+    if (before.z != INTERFACE_Z || onBoundary(before)) {
+      continue;
+    }
+    const ets::Vector3 &after = perturbed.nodes()[node];
+    EXPECT_EQ(after.z, INTERFACE_Z) << "interface node " << node << " left the interface";
+    if (after.x != before.x || after.y != before.y) {
+      ++movedInPlane;
+    }
+  }
+  EXPECT_EQ(movedInPlane, EXPECTED_MOVED_INTERFACE_NODES);
+}
+
+TEST(BoxMeshGeneratorPerturbation, GivesTheSameMeshForTheSameSeed) {
+  const ets::BoxPerturbation perturbation{.fraction = MAXIMUM_FRACTION, .seed = TEST_SEED};
+
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(cubeSpec(std::nullopt));
+
+  const ets::TetrahedralMesh first = ets::generateBoxMesh(cubeSpec(perturbation));
+  const ets::TetrahedralMesh second = ets::generateBoxMesh(cubeSpec(perturbation));
+
+  ASSERT_EQ(first.nodes().size(), second.nodes().size());
+  std::size_t moved = 0;
+  for (std::size_t node = 0; node < first.nodes().size(); ++node) {
+    EXPECT_EQ(distance(first.nodes()[node], second.nodes()[node]), 0.0);
+    if (distance(original.nodes()[node], first.nodes()[node]) > 0.0) {
+      ++moved;
+    }
+  }
+  EXPECT_EQ(moved, 27U);
+}
+
+TEST(BoxMeshGeneratorPerturbation, GivesADifferentMeshForADifferentSeed) {
+  constexpr std::uint64_t OTHER_SEED = 8;
+
+  const ets::TetrahedralMesh first = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = TEST_SEED}));
+  const ets::TetrahedralMesh second = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = OTHER_SEED}));
+
+  std::size_t differing = 0;
+  for (std::size_t node = 0; node < first.nodes().size(); ++node) {
+    if (distance(first.nodes()[node], second.nodes()[node]) > 0.0) {
+      ++differing;
+    }
+  }
+  EXPECT_EQ(differing, 27U);
+}
+
+TEST(BoxMeshGeneratorPerturbation, MovesNothingForAZeroFractionButSomethingForASmallOne) {
+  constexpr double SMALL_FRACTION = 0.01;
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(cubeSpec(std::nullopt));
+
+  const ets::TetrahedralMesh zero =
+      ets::generateBoxMesh(cubeSpec(ets::BoxPerturbation{.fraction = 0.0, .seed = TEST_SEED}));
+  const ets::TetrahedralMesh small = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = SMALL_FRACTION, .seed = TEST_SEED}));
+
+  std::size_t movedBySmall = 0;
+  for (std::size_t node = 0; node < original.nodes().size(); ++node) {
+    EXPECT_EQ(distance(original.nodes()[node], zero.nodes()[node]), 0.0);
+    if (distance(original.nodes()[node], small.nodes()[node]) > 0.0) {
+      ++movedBySmall;
+    }
+  }
+  EXPECT_EQ(movedBySmall, 27U);
+}
+
+TEST(BoxMeshGeneratorPerturbation, ReproducesARecordedPositionForAFixedSeed) {
+  // A recorded value, not derived: it pins down D-82's promise that a seed gives
+  // the same mesh on every platform. Node 31 is the first interior node,
+  // unperturbed at (0.1, 0.1, 0.1). Recorded with GCC 13 and Clang 18, which
+  // agree to the last bit. If this changes, meshes from old seeds have changed.
+  constexpr std::uint64_t RECORDED_SEED = 42;
+  constexpr std::size_t FIRST_INTERIOR_NODE = 31;
+  constexpr double EXPECTED_X = 0.11020622131818156;
+  constexpr double EXPECTED_Y = 0.1055612557541879;
+  constexpr double EXPECTED_Z = 0.11008580802992107;
+
+  const ets::TetrahedralMesh mesh = ets::generateBoxMesh(
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = RECORDED_SEED}));
+
+  // Exact comparison on purpose: the promise is bit-identical meshes, and a
+  // last-bit change (for example, a different double conversion) breaks it.
+  const ets::Vector3 &node = mesh.nodes()[FIRST_INTERIOR_NODE];
+  EXPECT_EQ(node.x, EXPECTED_X);
+  EXPECT_EQ(node.y, EXPECTED_Y);
+  EXPECT_EQ(node.z, EXPECTED_Z);
+}
+
+TEST(BoxMeshGeneratorPerturbation, PerturbsInTheBoxFrameBeforeTheTransform) {
+  // A quarter turn about x maps (x, y, z) to (x, -z, y), so the interface
+  // z = 0.2 becomes y = -0.2. Interface nodes stay on it only if they were
+  // perturbed in the box's own frame, before the rotation.
+  constexpr double ROTATED_INTERFACE_Y = -0.2;
+  ets::BoxMeshSpec spec =
+      cubeSpec(ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = TEST_SEED});
+  spec.transform = ets::BoxTransform{.rotationAxis = {1.0, 0.0, 0.0},
+                                     .rotationAngle = QUARTER_TURN,
+                                     .translation = {0.0, 0.0, 0.0}};
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(cubeSpec(std::nullopt));
+
+  const ets::TetrahedralMesh rotated = ets::generateBoxMesh(spec);
+
+  std::size_t movedInPlane = 0;
+  for (std::size_t node = 0; node < original.nodes().size(); ++node) {
+    const ets::Vector3 &before = original.nodes()[node];
+    if (before.z != INTERFACE_Z || onBoundary(before)) {
+      continue;
+    }
+    const ets::Vector3 &after = rotated.nodes()[node];
+    EXPECT_NEAR(after.y, ROTATED_INTERFACE_Y, POSITION_TOLERANCE);
+    // Unperturbed, the rotation would put this node at (x, -0.2, y).
+    if (std::abs(after.x - before.x) > POSITION_TOLERANCE ||
+        std::abs(after.z - before.y) > POSITION_TOLERANCE) {
+      ++movedInPlane;
+    }
+  }
+  EXPECT_EQ(movedInPlane, 9U);
+}
+
+TEST(BoxMeshGeneratorPerturbation, KeepsStretchedCellsValidAndTheVolumeUnchangedForManySeeds) {
+  // Cells 10 mm thick and 333 mm wide: the smallest edge sets the limit, so
+  // elements can't invert. Boundary nodes don't move, so the volume is fixed.
+  constexpr std::uint64_t SEED_COUNT = 100;
+  constexpr double EXPECTED_VOLUME = 0.01; // 1 m x 1 m x 0.01 m
+  ets::BoxMeshSpec spec = cubeSpec(std::nullopt);
+  spec.layers = {{.name = "thin", .thickness = 0.01, .cells = 2}};
+  spec.crossSectionSize = {1.0, 1.0};
+  spec.crossSectionCells = {3, 3};
+
+  const ets::TetrahedralMesh original = ets::generateBoxMesh(spec);
+  for (std::uint64_t seed = 0; seed < SEED_COUNT; ++seed) {
+    spec.perturbation = ets::BoxPerturbation{.fraction = MAXIMUM_FRACTION, .seed = seed};
+    const ets::TetrahedralMesh mesh = ets::generateBoxMesh(spec);
+    // 2 x 2 x 1 interior nodes, all moved.
+    std::size_t moved = 0;
+    for (std::size_t node = 0; node < original.nodes().size(); ++node) {
+      if (distance(original.nodes()[node], mesh.nodes()[node]) > 0.0) {
+        ++moved;
+      }
+    }
+    EXPECT_EQ(moved, 4U) << "seed " << seed;
+    double totalVolume = 0.0;
+    for (const ets::Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+      totalVolume += tetrahedronVolume(mesh, tetrahedron);
+    }
+    EXPECT_NEAR(totalVolume, EXPECTED_VOLUME, EXPECTED_VOLUME * SUM_RELATIVE_TOLERANCE)
+        << "seed " << seed;
+  }
 }
 
 } // namespace

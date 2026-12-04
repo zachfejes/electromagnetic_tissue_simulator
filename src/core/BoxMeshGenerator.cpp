@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <random>
 #include <set>
 #include <string>
 #include <string_view>
@@ -27,6 +28,9 @@ namespace {
 
 constexpr std::size_t AXIS_COUNT = 3;
 
+// The largest perturbation fraction that can't invert an element (D-82).
+constexpr double MAXIMUM_PERTURBATION_FRACTION = 0.2;
+
 // Face region names, in region order (D-85).
 constexpr std::array<const char *, 6> FACE_NAMES{"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"};
 
@@ -36,6 +40,8 @@ struct Grid {
   std::array<std::vector<double>, AXIS_COUNT> planes;
   std::vector<RegionIndex> cellLayer;
   std::size_t layerAxis = 0;
+  // Plane indices along the layer axis where one layer meets the next.
+  std::vector<std::size_t> interfacePlanes;
 };
 
 // The two axes other than the layer axis, in increasing order.
@@ -68,6 +74,9 @@ Grid buildGrid(const BoxMeshSpec &spec) {
       grid.cellLayer.push_back(static_cast<RegionIndex>(layer));
     }
     layerStart = layerPlanes.back();
+    if (layer + 1 < spec.layers.size()) {
+      grid.interfacePlanes.push_back(layerPlanes.size() - 1);
+    }
   }
 
   const std::array<std::size_t, 2> others = crossAxes(grid.layerAxis);
@@ -189,6 +198,75 @@ std::vector<Triangle> buildFaceTriangles(const Grid &grid, const NodeNumbering &
   return triangles;
 }
 
+// The largest displacement allowed for a perturbation: the fraction times the
+// smallest cell edge along any axis (D-82).
+double smallestCellEdge(const Grid &grid) {
+  double smallest = std::numeric_limits<double>::infinity();
+  for (const std::vector<double> &planes : grid.planes) {
+    for (std::size_t plane = 1; plane < planes.size(); ++plane) {
+      smallest = std::min(smallest, planes[plane] - planes[plane - 1]);
+    }
+  }
+  return smallest;
+}
+
+// A uniform double in [0, 1) from the top 53 bits of one 64-bit output. Our own
+// conversion, because std::uniform_real_distribution may differ between
+// standard libraries, and the same seed must give the same mesh everywhere.
+double uniformUnit(std::mt19937_64 &engine) {
+  constexpr int DISCARDED_BITS = 11;
+  constexpr double SCALE = 0x1.0p-53;
+  return static_cast<double>(engine() >> DISCARDED_BITS) * SCALE;
+}
+
+// A vector drawn uniformly from the unit ball, by rejection from the cube.
+Vector3 randomInUnitBall(std::mt19937_64 &engine) {
+  while (true) {
+    const Vector3 candidate{(2.0 * uniformUnit(engine)) - 1.0, (2.0 * uniformUnit(engine)) - 1.0,
+                            (2.0 * uniformUnit(engine)) - 1.0};
+    if ((candidate.x * candidate.x) + (candidate.y * candidate.y) + (candidate.z * candidate.z) <=
+        1.0) {
+      return candidate;
+    }
+  }
+}
+
+// Moves each interior node by a random vector of length at most
+// fraction x the smallest cell edge; nodes on a layer interface keep their
+// coordinate along the layer axis (D-82). Nodes are visited in index order.
+void applyPerturbation(std::vector<Vector3> &nodes, const Grid &grid,
+                       const BoxPerturbation &perturbation) {
+  const double radius = perturbation.fraction * smallestCellEdge(grid);
+  std::mt19937_64 engine(perturbation.seed);
+  const std::array<std::size_t, AXIS_COUNT> sizes{grid.planes[0].size(), grid.planes[1].size(),
+                                                  grid.planes[2].size()};
+  std::size_t node = 0;
+  for (std::size_t k = 0; k < sizes[2]; ++k) {
+    for (std::size_t j = 0; j < sizes[1]; ++j) {
+      for (std::size_t i = 0; i < sizes[0]; ++i, ++node) {
+        const std::array<std::size_t, AXIS_COUNT> index{i, j, k};
+        bool interior = true;
+        for (std::size_t axis = 0; axis < AXIS_COUNT; ++axis) {
+          interior = interior && index.at(axis) > 0 && index.at(axis) + 1 < sizes.at(axis);
+        }
+        if (!interior) {
+          continue;
+        }
+        Vector3 shift = randomInUnitBall(engine);
+        if (std::ranges::find(grid.interfacePlanes, index.at(grid.layerAxis)) !=
+            grid.interfacePlanes.end()) {
+          std::array<double, AXIS_COUNT> components{shift.x, shift.y, shift.z};
+          components.at(grid.layerAxis) = 0.0;
+          shift = {components[0], components[1], components[2]};
+        }
+        nodes[node].x += radius * shift.x;
+        nodes[node].y += radius * shift.y;
+        nodes[node].z += radius * shift.z;
+      }
+    }
+  }
+}
+
 // Rotates each node about the origin, then translates it (D-81), using
 // Rodrigues' formula: R p = p cos(t) + (k x p) sin(t) + k (k . p)(1 - cos(t)).
 void applyTransform(std::vector<Vector3> &nodes, const BoxTransform &transform) {
@@ -289,6 +367,12 @@ void validateSpec(const BoxMeshSpec &spec) {
   if (spec.transform.has_value()) {
     validateTransform(*spec.transform);
   }
+  if (spec.perturbation.has_value()) {
+    const double fraction = spec.perturbation->fraction;
+    if (!std::isfinite(fraction) || fraction < 0.0 || fraction > MAXIMUM_PERTURBATION_FRACTION) {
+      rejectField("perturbation.fraction", "must be between 0 and 0.2");
+    }
+  }
   for (std::size_t side = 0; side < 2; ++side) {
     requirePositiveFinite(spec.crossSectionSize.at(side),
                           "crossSectionSize[" + std::to_string(side) + "]");
@@ -315,6 +399,9 @@ TetrahedralMesh generateBoxMesh(const BoxMeshSpec &spec) {
   const Grid grid = buildGrid(spec);
   const NodeNumbering numbering(grid);
   std::vector<Vector3> nodes = buildNodes(grid);
+  if (spec.perturbation.has_value()) {
+    applyPerturbation(nodes, grid, *spec.perturbation);
+  }
   if (spec.transform.has_value()) {
     applyTransform(nodes, *spec.transform);
   }
