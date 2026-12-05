@@ -43,6 +43,20 @@ struct BoxTransform {
   Vector3 translation;  ///< Translation @f$\mathbf{t}@f$ applied after the rotation, in metres.
 };
 
+/// @brief Random displacement of a generated box's interior nodes (D-69, D-82).
+///
+/// Before any transform is applied, each interior node moves by a random vector
+/// of length at most `fraction` times the smallest cell edge of the box. Nodes on
+/// the outer faces don't move, and nodes on an interface between layers move only
+/// within that interface, so faces and material boundaries stay flat. With
+/// `fraction` at most 0.2 no element can invert: the smallest corner-to-face height
+/// of the cube-split tetrahedra is about 0.707 of a cell edge. The same `seed`
+/// always gives the same mesh, on every platform.
+struct BoxPerturbation {
+  double fraction;    ///< Largest displacement, as a fraction of the smallest cell edge; 0 to 0.2.
+  std::uint64_t seed; ///< Seed for the random sequence.
+};
+
 /// @brief Specification of a tetrahedral box mesh made of flat layers (FR-14).
 ///
 /// The box starts at `minCorner`. Its layers are stacked along `layerAxis`, so its
@@ -56,6 +70,7 @@ struct BoxMeshSpec {
   std::array<double, 2> crossSectionSize;         ///< Sizes along the other two axes, in metres.
   std::array<std::uint32_t, 2> crossSectionCells; ///< Cell counts along the other two axes.
   std::optional<BoxTransform> transform;          ///< Optional rotation and translation (D-81).
+  std::optional<BoxPerturbation> perturbation;    ///< Optional random node displacement (D-82).
 };
 
 } // namespace ets

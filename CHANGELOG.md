@@ -15,6 +15,7 @@ All notable changes to this project are recorded here. The project follows [Sema
 - Mesh data model in `ets::core`: `Vector3`, `Region`, `Tetrahedron`, `Triangle`, and `TetrahedralMesh`, which checks every mesh invariant on construction and throws `MeshValidationError` (with a reason code, the item and its index) for the first one broken. `ets::Error` is the base of all library exceptions.
 - Box mesh generator `generateBoxMesh(BoxMeshSpec)`: flat layers along a chosen axis (each with a name, thickness and cell count), 6 Kuhn tetrahedra per cell, and the six outer faces as surface regions `xmin` … `zmax`. Invalid specifications throw `InvalidArgumentError`.
 - Box mesh generator: optional rigid transform (`BoxTransform`), a rotation about an axis followed by a translation, for meshes that aren't aligned with the coordinate axes.
+- Box mesh generator: optional reproducible perturbation of interior nodes (`BoxPerturbation`, fraction up to 0.2 of the smallest cell edge, seeded), for meshes with irregular element shapes. Faces and layer interfaces stay flat.
 
 ### Capabilities
 
