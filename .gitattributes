@@ -1,0 +1,2 @@
+# Test fixtures must stay byte-for-byte (one deliberately uses CRLF line endings).
+tests/fixtures/** -text
