@@ -175,6 +175,12 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-83 | Invalid inputs to library functions throw `ets::InvalidArgumentError` (deriving from `ets::Error`), whose message names the offending field. | An input error is not a mesh error; one general type serves every later API and keeps all errors under `ets::Error` (D-58). |
 | D-84 | Slice 2 is built as three PRs: 2a layers and faces; 2b rotation and translation; 2c perturbation. Amends D-72. | Each part is reviewable on its own; 2a gives later slices a working generator sooner. |
 | D-85 | Each cell is split into the 6 tetrahedra of the Kuhn (Freudenthal) decomposition, which all share the cell's main diagonal; each outer face cell is split into the 2 triangles that match those tetrahedra's faces. Regions are ordered: layers (in stacking order), then `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax`. | The Kuhn decomposition matches between neighbouring cells, so the mesh is conforming; matching triangles satisfy the mesh's face check (D-76). A fixed region order makes results reproducible. |
+| D-86 | When the mesh constructor rejects a mesh read from a file, the reader re-throws the same `MeshValidationError` (same reason, item and index) with an optional `fileLocation()`: the path, the Gmsh tag of the node, element or physical group, and its line number. `MeshFormatError` carries the same `FileLocation`. The group rules the reader checks itself (D-63) get their own reasons: `UngroupedTetrahedron`, `ElementInSeveralGroups`, `UnnamedGroup`. | Callers keep the exact reason; users get a location in their file, e.g. `mesh.msh, line 214 (Gmsh element 1873): tetrahedron 1872: is inverted`. |
+| D-87 | Physical groups on points and lines are ignored, like their elements (D-54); the naming and membership rules apply only to volume and surface groups. | CAD exports often carry such groups; failing on data we deliberately ignore would reject valid files. Wire-path coils may revisit this at milestone 5. |
+| D-88 | A file that can't be opened, read or written throws `ets::FileError` (deriving from `ets::Error`) naming the path and the system's reason. | A missing file is not a format problem; the `.vtu` writer needs the same error. |
+| D-89 | The ASCII reader accepts Windows line endings (CRLF) and trailing whitespace. | Common in files edited or exported on Windows; they change no values. |
+| D-90 | Until slice 6, a binary `.msh` file throws `MeshFormatError` saying binary isn't supported yet. | Fails clearly instead of misreading bytes as text. |
+| D-91 | Node and element tags may be any unique positive integers, not necessarily contiguous or ordered; duplicate tags are errors. Nodes are renumbered in ascending tag order, and nodes no tetrahedron uses (for example, ones only in ignored point or line elements) are dropped. | Gmsh leaves gaps after operations such as removing entities; the format allows them. Ascending order makes the numbering independent of block order. |
 
 ## Physics & modelling
 
@@ -264,8 +270,10 @@ Every message starts with the item and its index, for example `tetrahedron 3: is
 | Item | Purpose |
 |---|---|
 | `class Error : public std::runtime_error` | Base of every ets exception (D-58). |
-| `class MeshFormatError : public Error` | Malformed `.msh` file; message includes the path and line number or byte offset. |
-| `class MeshValidationError : public Error` | A mesh that breaks a rule. Holds `reason()` (nested `enum class Reason`, one value per invariant above), `item()` (nested `enum class Item { Mesh, Node, Tetrahedron, Triangle, Region }`) and `index()`; the message names the item and what is wrong. The reader adds file locations (D-77). |
+| `class MeshFormatError : public Error` | Malformed `.msh` file. `fileLocation()` returns the `FileLocation`; the message starts with the file name and line, e.g. `mesh.msh, line 12: …` (D-58, D-86). |
+| `struct FileLocation { std::filesystem::path path; std::optional<std::uint64_t> line; std::optional<std::uint64_t> gmshTag; }` | Where in an input file something was found (D-86). |
+| `class FileError : public Error` | A file that can't be opened, read or written; the message names the path and the system's reason (D-88). |
+| `class MeshValidationError : public Error` | A mesh that breaks a rule. Holds `reason()` (nested `enum class Reason`, one value per invariant above), `item()` (nested `enum class Item { Mesh, Node, Tetrahedron, Triangle, Region }`) and `index()`; the message names the item and what is wrong. For a mesh read from a file, `fileLocation()` gives the path, line and Gmsh tag, and the message starts with them (D-77, D-86). Three reasons are raised only by the reader: `UngroupedTetrahedron`, `ElementInSeveralGroups`, `UnnamedGroup` (D-86). |
 | `TetrahedralMesh readMsh(const std::filesystem::path& path, double lengthScale = 1.0)` | FR-11. |
 | `enum class VtuEncoding { Ascii, Binary }` | FR-12.4. |
 | `enum class FieldLocation { Point, Cell }` | Where a field's values live. |
@@ -438,7 +446,7 @@ Each milestone is a set of PRs, each one test-first.
 1. **Mesh in, results out.** Read `.msh` v4.1 with physical groups; validate meshes against scenarios (D-35); write `.vtu`; tiny mesh generator for test shapes. Requirements FR-11 to FR-14 and NFR-12; built in seven slices (D-72):
    1. ✅ Mesh types and `TetrahedralMesh` invariants (`Error`, `MeshValidationError`; `MeshFormatError` moves to slice 3, D-75).
    2. Box generator, in three PRs (D-84): 2a layers and named faces ✅; 2b rotation and translation ✅; 2c node perturbation ✅.
-   3. ASCII `.msh` reader, with `MeshFormatError`.
+   3. ✅ ASCII `.msh` reader, with `MeshFormatError`.
    4. Mesh–scenario check.
    5. ASCII `.vtu` writer.
    6. Binary `.msh` reader.
@@ -456,6 +464,7 @@ Releases: 0.x at milestone boundaries; 1.0 when FR-1 to FR-10 are implemented an
 ## Open questions
 
 - **Add C++ references to the `tdd` and `testing` skills.** Both skills are now in `.claude/skills/`. Their core guidance is language-independent, but their reference files cover only TypeScript, Jest and Angular. Add references for C++, GoogleTest, and CMake/CTest/llvm-cov (with matching rows in each skill's lookup table) in a standalone PR before any code is written (NFR-4).
+- **End-to-end rendering test (after slice 5).** Generate a box, write it to `.vtu`, render it with headless ParaView (`pvpython`/`pvbatch`, a separate program, never linked) inside the pinned CI image, and compare the screenshot to a stored reference image with a small tolerance, using VTK's image comparison (`vtkImageDifference`) bundled with ParaView. Runs in the `rigorous` suite. To decide then: approval of ParaView (BSD-3-Clause) under D-6; whether it goes in the main CI image or a separate image for the `rigorous` job, given its size (several hundred MB); how reference images are updated deliberately. Gmsh can't read `.vtu`, so ParaView, not Gmsh, renders it. Xvfb, a separate Mesa install and a separate image-comparison tool are not needed if ParaView's headless (OSMesa) build is used; to confirm when built.
 - **How Gmsh is used.** Gmsh is GPL-2.0-or-later. Linking its API into the library would make the combined work GPL, which conflicts with Apache-2.0 (D-12). Using Gmsh only as a separate tool, with the library reading `.msh` files itself, avoids linking.
 
 ## Future ideas
