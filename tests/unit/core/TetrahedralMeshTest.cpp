@@ -246,6 +246,8 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(
         BadNameCase{"LoneContinuationByte", "a\x80", "is not valid UTF-8 at byte 1"},
         BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"},
+        BadNameCase{"OverlongTwoByteFromC0", "\xC0\xAF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"OverlongTwoByteFromC1", "\xC1\xBF", "is not valid UTF-8 at byte 0"},
         BadNameCase{"SecondByteBelowRange", "\xC3(", "is not valid UTF-8 at byte 0"},
         BadNameCase{"SecondByteAboveRange", "\xC3\xC0", "is not valid UTF-8 at byte 0"},
         BadNameCase{"TruncatedAtTheEnd", "ab\xC3", "is not valid UTF-8 at byte 2"},
