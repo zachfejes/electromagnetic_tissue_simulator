@@ -1,7 +1,19 @@
-add_executable(ets_unit_tests unit/core/BoxMeshGeneratorTest.cpp unit/core/MeshScenarioCheckTest.cpp unit/core/MeshValidationErrorTest.cpp unit/core/MshReaderTest.cpp unit/core/TetrahedralMeshTest.cpp
-               unit/core/VersionTest.cpp)
 configure_file(TestFixtures.hpp.in generated/TestFixtures.hpp @ONLY)
-target_include_directories(ets_unit_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(ets_unit_tests PRIVATE ets::core GTest::gtest_main GTest::gmock)
+
+# Test-only helpers shared by the unit and integration tests.
+add_library(ets_test_support STATIC support/VtuTestReader.cpp)
+target_include_directories(ets_test_support PUBLIC support ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(ets_test_support PUBLIC GTest::gtest)
+ets_set_compiler_options(ets_test_support)
+
+add_executable(ets_unit_tests unit/core/BoxMeshGeneratorTest.cpp unit/core/MeshScenarioCheckTest.cpp unit/core/MeshValidationErrorTest.cpp unit/core/MshReaderTest.cpp unit/core/TetrahedralMeshTest.cpp
+               unit/core/VersionTest.cpp unit/core/VtuWriterTest.cpp)
+target_link_libraries(ets_unit_tests PRIVATE ets::core ets_test_support GTest::gtest_main GTest::gmock)
 ets_set_compiler_options(ets_unit_tests)
 gtest_discover_tests(ets_unit_tests PROPERTIES LABELS unit)
+
+add_executable(ets_integration_tests integration/MeshToVtuTest.cpp)
+target_link_libraries(ets_integration_tests PRIVATE ets::core ets_test_support GTest::gtest_main
+                                                    GTest::gmock)
+ets_set_compiler_options(ets_integration_tests)
+gtest_discover_tests(ets_integration_tests PROPERTIES LABELS integration)

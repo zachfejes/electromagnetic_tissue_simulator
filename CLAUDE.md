@@ -23,7 +23,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 
 Always rebuild before running tests; a stale binary gives false results.
 
-CTest labels: `unit` (fast unit tests), `validation` (analytical benchmarks on coarse meshes, every PR), `rigorous` (full refinement studies and benchmarks; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
+CTest labels: `unit` (fast unit tests), `integration` (end-to-end chains such as `.msh` → `.vtu`, every PR, D-111), `validation` (analytical benchmarks on coarse meshes, every PR), `rigorous` (full refinement studies and benchmarks; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
 
 Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat warnings as errors, matching CI.
 
@@ -33,6 +33,9 @@ Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat wa
 include/ets/<library>/   public headers (installed)
 src/<library>/           implementation, plus generated-file templates (*.in)
 tests/unit/<library>/    unit tests, one <ClassName>Test.cpp per source file
+tests/integration/       end-to-end tests chaining several parts of the library
+tests/support/           test-only helpers shared by the test executables
+tests/fixtures/          test input files, and reviewed expected output files
 cmake/                   CMake modules (compiler options, dependencies, install)
 docs/                    Doxygen config and documentation pages
 tools/                   project tooling (coverage gate)
