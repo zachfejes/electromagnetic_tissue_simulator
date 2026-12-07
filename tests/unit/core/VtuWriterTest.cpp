@@ -2,6 +2,7 @@
 
 #include "ScratchDirectory.hpp"
 #include "VtuTestReader.hpp"
+#include "ets/core/FieldLocation.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
@@ -130,6 +131,17 @@ TEST(VtuWriterRegions, StoresMultiByteUtf8NamesByteForByte) {
 
   EXPECT_THAT(ets::test::stringsOf(ets::test::arrayNamed(file.fieldData, "region_names")),
               ElementsAre("K\xC3\xBCpfer", "Luft\xE2\x82\xAC"));
+}
+
+TEST(VtuWriterFields, WritesAPointScalarFieldAsPointData) {
+  const std::vector<ets::VtuField> fields{
+      {"potential", ets::FieldLocation::Point, 1, {0.0, 1.5, -2.0, 4.0, 8.0}}};
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+
+  const ets::test::VtuArray &potential = ets::test::arrayNamed(file.pointData, "potential");
+  EXPECT_THAT(potential.attributes, Contains(Pair("type", "Float64")));
+  EXPECT_THAT(ets::test::doublesOf(potential), ElementsAre(0.0, 1.5, -2.0, 4.0, 8.0));
 }
 
 } // namespace

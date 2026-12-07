@@ -49,7 +49,7 @@ std::vector<std::string_view> volumeNames(const TetrahedralMesh &mesh) {
 } // namespace
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
-              std::span<const VtuField> /*fields*/, VtuEncoding /*encoding*/) {
+              std::span<const VtuField> fields, VtuEncoding /*encoding*/) {
   std::ofstream out(path);
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
@@ -63,8 +63,15 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
     out << "0 ";
   }
   out << "</Array></FieldData><Piece NumberOfPoints=\"" << mesh.nodes().size()
-      << "\" NumberOfCells=\"" << mesh.tetrahedra().size()
-      << "\"><CellData><DataArray type=\"UInt32\" Name=\"region\">";
+      << "\" NumberOfCells=\"" << mesh.tetrahedra().size() << "\"><PointData>";
+  for (const VtuField &field : fields) {
+    out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\">";
+    for (const double value : field.values) {
+      out << value << ' ';
+    }
+    out << "</DataArray>";
+  }
+  out << "</PointData><CellData><DataArray type=\"UInt32\" Name=\"region\">";
   const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
     out << numbers[tetrahedron.region] << ' ';
