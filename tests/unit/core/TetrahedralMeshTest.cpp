@@ -185,6 +185,31 @@ TEST(TetrahedralMeshRejectedRegions, RejectsAnEmptyRegionName) {
   expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
 }
 
+struct NameCase {
+  std::string name;
+  std::string text;
+};
+
+class TetrahedralMeshAcceptedRegionName : public ::testing::TestWithParam<NameCase> {};
+
+TEST_P(TetrahedralMeshAcceptedRegionName, StoresTheName) {
+  const NameCase &accepted = GetParam();
+  MeshParts parts = validParts();
+  parts.regions[1].name = accepted.text;
+
+  const ets::TetrahedralMesh mesh = build(std::move(parts));
+
+  EXPECT_EQ(mesh.regions()[1].name, accepted.text);
+}
+
+// Valid UTF-8 names without control characters, including the code points on
+// each side of every rule (D-100).
+INSTANTIATE_TEST_SUITE_P(TetrahedralMesh, TetrahedralMeshAcceptedRegionName,
+                         ::testing::Values(NameCase{"Accented", "Kupfer \xC3\xA4"},
+                                           NameCase{"NoBreakSpace", "\xC2\xA0"},
+                                           NameCase{"LargestTwoByte", "\xDF\xBF"}),
+                         [](const auto &paramInfo) { return paramInfo.param.name; });
+
 // Expects a mesh whose region 1 has the given name to be rejected for the
 // given reason, with the detail (such as "at byte 2") in the message. The
 // lambda copies the parts, since GoogleTest calls it again to explain a failure.
@@ -219,7 +244,9 @@ TEST_P(TetrahedralMeshInvalidUtf8RegionName, RejectsTheNameNamingTheByte) {
 INSTANTIATE_TEST_SUITE_P(
     TetrahedralMesh, TetrahedralMeshInvalidUtf8RegionName,
     ::testing::Values(BadNameCase{"LoneContinuationByte", "a\x80", "is not valid UTF-8 at byte 1"},
-                      BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"}),
+                      BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"},
+                      BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF",
+                                  "is not valid UTF-8 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion) {

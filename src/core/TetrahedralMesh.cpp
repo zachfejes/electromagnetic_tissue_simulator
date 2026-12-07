@@ -83,8 +83,13 @@ void checkRegionKinds(std::span<const Element> elements, Item item, std::span<co
 
 // The byte offset of the first byte in the name that isn't valid UTF-8.
 std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
-  for (std::size_t offset = 0; offset < name.size(); ++offset) {
-    if (static_cast<unsigned char>(name[offset]) >= 0x80) {
+  for (std::size_t offset = 0; offset < name.size();) {
+    const auto lead = static_cast<unsigned char>(name[offset]);
+    if (lead < 0x80) {
+      offset += 1;
+    } else if (lead >= 0xC0 && lead <= 0xDF) {
+      offset += 2;
+    } else {
       return offset;
     }
   }
