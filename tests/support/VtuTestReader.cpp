@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <map>
 #include <sstream>
@@ -123,12 +124,11 @@ std::vector<std::string> tokensOf(const VtuArray &array) {
   return tokens;
 }
 
-template <typename Number> Number parseNumber(const std::string &token) {
+template <typename Number> Number parseNumber(std::string_view token) {
   Number value{};
-  const char *end = token.data() + token.size();
-  const auto [stop, error] = std::from_chars(token.data(), end, value);
-  if (error != std::errc{} || stop != end) {
-    fail("not a number: \"" + token + "\"");
+  const auto [stop, error] = std::from_chars(token.data(), token.data() + token.size(), value);
+  if (error != std::errc{} || stop != token.data() + token.size()) {
+    fail("not a number: \"" + std::string(token) + "\"");
   }
   return value;
 }

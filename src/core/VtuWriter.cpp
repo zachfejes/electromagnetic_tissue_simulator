@@ -125,7 +125,7 @@ void writeRegionNames(std::ostream &out, const TetrahedralMesh &mesh) {
   const std::vector<std::string_view> names = volumeNames(mesh);
   out << "    <FieldData>\n";
   writeArray(out, FIELD_DATA_ARRAY_INDENT, "Array",
-             "type=\"String\" Name=\"region_names\" NumberOfTuples=\"" +
+             R"(type="String" Name="region_names" NumberOfTuples=")" +
                  std::to_string(names.size()) + "\"",
              names.size(), [&](std::size_t tuple) {
                for (const char character : names[tuple]) {
@@ -144,7 +144,7 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
     }
     const auto components = static_cast<std::size_t>(field.components);
     writeArray(out, DATA_ARRAY_INDENT, "DataArray",
-               "type=\"Float64\" Name=\"" + xmlEscaped(field.name) + "\" NumberOfComponents=\"" +
+               R"(type="Float64" Name=")" + xmlEscaped(field.name) + R"(" NumberOfComponents=")" +
                    std::to_string(components) + "\"",
                field.values.size() / components, [&](std::size_t tuple) {
                  writeJoined(
@@ -169,7 +169,7 @@ void writeCellData(std::ostream &out, const TetrahedralMesh &mesh,
   const std::span<const Tetrahedron> tetrahedra = mesh.tetrahedra();
   out << "      <CellData>\n";
   writeArray(out, DATA_ARRAY_INDENT, "DataArray",
-             "type=\"UInt32\" Name=\"" + std::string(detail::VTU_REGION_ARRAY_NAME) + "\"",
+             R"(type="UInt32" Name=")" + std::string(detail::VTU_REGION_ARRAY_NAME) + "\"",
              tetrahedra.size(), [&](std::size_t cell) { out << numbers[tetrahedra[cell].region]; });
   writeFields(out, fields, FieldLocation::Cell);
   out << "      </CellData>\n";
@@ -179,7 +179,7 @@ void writeCellData(std::ostream &out, const TetrahedralMesh &mesh,
 void writePoints(std::ostream &out, const TetrahedralMesh &mesh) {
   const std::span<const Vector3> nodes = mesh.nodes();
   out << "      <Points>\n";
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"Float64\" NumberOfComponents=\"3\"",
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="Float64" NumberOfComponents="3")",
              nodes.size(), [&](std::size_t node) {
                writeJoined(out, std::array{nodes[node].x, nodes[node].y, nodes[node].z},
                            detail::shortestText);
@@ -192,14 +192,14 @@ void writeCells(std::ostream &out, const TetrahedralMesh &mesh) {
   const std::span<const Tetrahedron> tetrahedra = mesh.tetrahedra();
   const auto asIs = [](auto value) { return value; };
   out << "      <Cells>\n";
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"Int64\" Name=\"connectivity\"",
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="Int64" Name="connectivity")",
              tetrahedra.size(),
              [&](std::size_t cell) { writeJoined(out, tetrahedra[cell].nodes, asIs); });
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"Int64\" Name=\"offsets\"",
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="Int64" Name="offsets")",
              tetrahedra.size(),
              [&](std::size_t cell) { out << (cell + 1) * NODES_PER_TETRAHEDRON; });
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"UInt8\" Name=\"types\"",
-             tetrahedra.size(), [&](std::size_t /*cell*/) { out << VTK_TETRA; });
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="UInt8" Name="types")", tetrahedra.size(),
+             [&](std::size_t /*cell*/) { out << VTK_TETRA; });
   out << "      </Cells>\n";
 }
 

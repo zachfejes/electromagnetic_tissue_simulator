@@ -8,9 +8,6 @@
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
-#include "ets/core/Tetrahedron.hpp"
-#include "ets/core/Triangle.hpp"
-#include "ets/core/Vector3.hpp"
 #include "ets/core/VtuEncoding.hpp"
 #include "ets/core/VtuField.hpp"
 
@@ -22,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
