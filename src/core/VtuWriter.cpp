@@ -46,6 +46,13 @@ std::string doubleText(double value) {
   return {text.data(), result.ptr};
 }
 
+/// Throws FileError naming the path and the system's reason (D-88), for example
+/// `cannot write .vtu file "out.vtu": No space left on device`.
+[[noreturn]] void rejectFile(const std::string &action, const std::filesystem::path &path) {
+  throw FileError("cannot " + action + " .vtu file \"" + path.string() +
+                  "\": " + std::generic_category().message(errno));
+}
+
 /// Throws InvalidArgumentError naming one member of one field, such as `fields[2].name`.
 [[noreturn]] void rejectField(std::size_t index, const std::string &member,
                               const std::string &problem) {
@@ -175,8 +182,7 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   checkFields(fields, mesh);
   std::ofstream out(path);
   if (!out) {
-    throw FileError("cannot open .vtu file \"" + path.string() +
-                    "\": " + std::generic_category().message(errno));
+    rejectFile("open", path);
   }
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
@@ -221,6 +227,10 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
     out << VTK_TETRA << ' ';
   }
   out << "</DataArray></Cells></Piece></UnstructuredGrid></VTKFile>\n";
+  out.close();
+  if (!out) {
+    rejectFile("write", path);
+  }
 }
 
 } // namespace ets

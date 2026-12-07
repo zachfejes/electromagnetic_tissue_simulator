@@ -539,4 +539,16 @@ TEST(VtuWriterFile, ThrowsFileErrorNamingThePathWhenItCannotBeOpened) {
                         HasSubstr("No such file or directory"))));
 }
 
+TEST(VtuWriterFile, ThrowsFileErrorNamingThePathWhenWritingFails) {
+  // Writing to /dev/full always fails with "No space left on device", like a full disk.
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+  std::filesystem::create_symlink("/dev/full", path);
+
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS); },
+              ThrowsMessage<ets::FileError>(
+                  AllOf(HasSubstr("cannot write .vtu file \"" + path.string() + "\""),
+                        HasSubstr("No space left on device"))));
+}
+
 } // namespace
