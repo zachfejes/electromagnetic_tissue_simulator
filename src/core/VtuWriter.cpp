@@ -40,6 +40,9 @@ constexpr std::size_t MAX_DOUBLE_TEXT = 32;
 void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) {
   for (std::size_t index = 0; index < fields.size(); ++index) {
     const VtuField &field = fields[index];
+    if (field.name.empty()) {
+      rejectField(index, "name", "must not be empty");
+    }
     if (field.components != 1 && field.components != 3) {
       rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
     }

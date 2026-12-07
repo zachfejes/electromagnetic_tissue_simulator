@@ -359,4 +359,10 @@ INSTANTIATE_TEST_SUITE_P(
                           "has 0 values, but 5 nodes with 1 component need 5"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
+TEST(VtuWriterRejectedName, ThrowsInvalidArgumentErrorForAnEmptyName) {
+  const ets::VtuField field{"", ets::FieldLocation::Cell, 1, {1.0, 2.0}};
+
+  expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].name: must not be empty");
+}
+
 } // namespace
