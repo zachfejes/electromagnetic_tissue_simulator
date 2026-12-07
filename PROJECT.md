@@ -471,7 +471,7 @@ Each milestone is a set of PRs, each one test-first.
    2. Box generator, in three PRs (D-84): 2a layers and named faces ✅; 2b rotation and translation ✅; 2c node perturbation ✅.
    3. ✅ ASCII `.msh` reader, with `MeshFormatError`.
    4. ✅ Mesh–scenario check (`checkMeshAgainstScenario`, `ScenarioMismatchError`).
-   5. ASCII `.vtu` writer.
+   5. ✅ ASCII `.vtu` writer (`writeVtu`), with end-to-end tests under the `integration` label (D-102 to D-111).
    6. Binary `.msh` reader.
    7. Binary `.vtu` writer.
 2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table.
