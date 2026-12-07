@@ -47,7 +47,7 @@ Requirements are numbered so tests, issues and PRs can refer to them. Each will 
   - **FR-12.3** complex fields as two arrays, `<name>_re` and `<name>_im`;
   - **FR-12.4** in ASCII encoding, with every value written with enough digits to read back exactly, and in binary encoding (base64, inline);
   - **FR-12.5** rejecting a field whose value count doesn't match its location and component count, and overwriting an existing output file (D-67).
-- **FR-13. Mesh–scenario check.** Given the material names and the terminal and boundary names a simulation uses, the library reports, in one error, every name the mesh lacks and every mesh group nothing uses (D-35, D-64).
+- **FR-13. Mesh–scenario check.** Given the material names and the terminal and boundary names a simulation uses, the library reports, in one `ScenarioMismatchError`, every name the mesh lacks, every name that matches a region of the wrong kind, and every mesh region nothing uses, surfaces included (D-35, D-64, D-92 to D-97).
 - **FR-14. Built-in mesh generator.** The library generates tetrahedral meshes of an axis-aligned box made of one or more flat layers stacked along a chosen axis; each layer has a name, thickness and cell count, and becomes a volume region. Each cell is split into 6 positively oriented tetrahedra, and the six outer faces are named surface groups `xmin` … `zmax` (D-42, D-65, D-79, D-80, D-85). It can also rotate and translate the box (D-81), and move interior nodes randomly with a fixed seed without creating inside-out elements (D-69, D-82). Invalid specifications throw `InvalidArgumentError` (D-83).
 
 **Non-functional requirements**
@@ -181,6 +181,12 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-89 | The ASCII reader accepts Windows line endings (CRLF) and trailing whitespace. | Common in files edited or exported on Windows; they change no values. |
 | D-90 | Until slice 6, a binary `.msh` file throws `MeshFormatError` saying binary isn't supported yet. | Fails clearly instead of misreading bytes as text. |
 | D-91 | Node and element tags may be any unique positive integers, not necessarily contiguous or ordered; duplicate tags are errors. Nodes are renumbered in ascending tag order, and nodes no tetrahedron uses (for example, ones only in ignored point or line elements) are dropped. | Gmsh leaves gaps after operations such as removing entities; the format allows them. Ascending order makes the numbering independent of block order. |
+| D-92 | Mesh–scenario mismatches throw `ScenarioMismatchError` (deriving from `ets::Error`), with structured lists `missingMaterials()`, `missingBoundaries()`, `wrongKind()` and `unusedRegions()`, and a message listing them all. Replaces the `MeshValidationError` named for FR-13 earlier. | The mesh itself is valid; two inputs disagree. A separate type lets callers tell the cases apart, and the lists let tests and tools check exact names. |
+| D-93 | A material name matching a surface region, or a boundary name matching a volume region, is reported as "wrong kind", not as missing. | "`copper` is a surface, not a volume" is clearer than "`copper` is missing" when the name exists. |
+| D-94 | A name listed twice in the scenario (within or across the material and boundary lists) throws `InvalidArgumentError`. | Almost always a copy-paste slip; de-duplicating silently would hide it. |
+| D-95 | Every region, volume or surface, must be named by the scenario; surfaces with no real condition are listed explicitly (for example as natural boundaries, once scenarios exist in milestone 7). | Follows D-35 and "nothing silently assumed": a forgotten terminal can't go unnoticed. |
+| D-96 | Names match exactly and case-sensitively; the message suggests a region whose name differs only in case ("did you mean `Copper`?"). | Mixed case is the most common mismatch between CAD exports and hand-written scenarios. |
+| D-97 | Missing and wrong-kind names are reported in scenario order; unused regions in mesh region order. | Stable, reproducible output that maps directly back to each input. |
 | D-98 | The slice revert check also runs against an opposite stub (one that always throws, reports or changes its input) when a slice has tests whose correct outcome is that nothing happens; every new test must fail against at least one of the two stubs (`tdd` skill). | A do-nothing stub cannot fail such a test, as in slice 4's acceptance test, so it alone doesn't show the test can fail. |
 
 ## Physics & modelling
@@ -280,7 +286,8 @@ Every message starts with the item and its index, for example `tetrahedron 3: is
 | `enum class FieldLocation { Point, Cell }` | Where a field's values live. |
 | `struct VtuField { std::string name; FieldLocation location; int components; std::vector<double> values; }` | One output array: 1 or 3 components; complex fields are passed as two fields named `<name>_re` and `<name>_im`. |
 | `void writeVtu(const std::filesystem::path& path, const TetrahedralMesh& mesh, std::span<const VtuField> fields, VtuEncoding encoding)` | FR-12. |
-| `void checkMeshAgainstScenario(const TetrahedralMesh& mesh, std::span<const std::string> materialNames, std::span<const std::string> boundaryNames)` | FR-13; throws one `MeshValidationError` listing every mismatch. |
+| `void checkMeshAgainstScenario(const TetrahedralMesh& mesh, std::span<const std::string> materialNames, std::span<const std::string> boundaryNames)` | FR-13; throws one `ScenarioMismatchError` listing every mismatch (D-92 to D-97), or `InvalidArgumentError` for a name listed twice. |
+| `class ScenarioMismatchError : public Error` | `missingMaterials()`, `missingBoundaries()`, `wrongKind()`, `unusedRegions()`: each a `const std::vector<std::string>&` (D-92). |
 | `class InvalidArgumentError : public Error` | An invalid argument to a library function; the message names the field (D-83). |
 | `enum class Axis { X, Y, Z }` | A coordinate axis. |
 | `struct BoxLayer { std::string name; double thickness; std::uint32_t cells; }` | One layer of a generated box (D-79). |
@@ -448,7 +455,7 @@ Each milestone is a set of PRs, each one test-first.
    1. ✅ Mesh types and `TetrahedralMesh` invariants (`Error`, `MeshValidationError`; `MeshFormatError` moves to slice 3, D-75).
    2. Box generator, in three PRs (D-84): 2a layers and named faces ✅; 2b rotation and translation ✅; 2c node perturbation ✅.
    3. ✅ ASCII `.msh` reader, with `MeshFormatError`.
-   4. Mesh–scenario check.
+   4. ✅ Mesh–scenario check (`checkMeshAgainstScenario`, `ScenarioMismatchError`).
    5. ASCII `.vtu` writer.
    6. Binary `.msh` reader.
    7. Binary `.vtu` writer.
