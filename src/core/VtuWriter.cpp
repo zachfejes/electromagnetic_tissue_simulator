@@ -13,6 +13,12 @@
 #include <span>
 
 namespace ets {
+namespace {
+
+constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
+constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
+
+} // namespace
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
               std::span<const VtuField> /*fields*/, VtuEncoding /*encoding*/) {
@@ -31,7 +37,11 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   }
   out << "</DataArray><DataArray type=\"Int64\" Name=\"offsets\">";
   for (std::size_t cell = 1; cell <= mesh.tetrahedra().size(); ++cell) {
-    out << cell * 4 << ' ';
+    out << cell * NODES_PER_TETRAHEDRON << ' ';
+  }
+  out << "</DataArray><DataArray type=\"UInt8\" Name=\"types\">";
+  for (std::size_t cell = 0; cell < mesh.tetrahedra().size(); ++cell) {
+    out << VTK_TETRA << ' ';
   }
   out << "</DataArray></Cells></Piece></UnstructuredGrid></VTKFile>\n";
 }

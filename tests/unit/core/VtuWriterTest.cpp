@@ -12,6 +12,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <span>
 #include <vector>
@@ -71,6 +72,16 @@ TEST(VtuWriterMesh, WritesTheEndOfEachTetrahedronsConnectivityAsItsOffset) {
   const ets::test::VtuArray &offsets = ets::test::arrayNamed(file.cells, "offsets");
   EXPECT_THAT(offsets.attributes, Contains(Pair("type", "Int64")));
   EXPECT_THAT(ets::test::integersOf(offsets), ElementsAre(4, 8));
+}
+
+TEST(VtuWriterMesh, WritesEveryCellAsAVtkTetrahedron) {
+  constexpr std::int64_t VTK_TETRA = 10;
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+
+  const ets::test::VtuArray &types = ets::test::arrayNamed(file.cells, "types");
+  EXPECT_THAT(types.attributes, Contains(Pair("type", "UInt8")));
+  EXPECT_THAT(ets::test::integersOf(types), ElementsAre(VTK_TETRA, VTK_TETRA));
 }
 
 } // namespace
