@@ -365,4 +365,27 @@ TEST(VtuWriterRejectedName, ThrowsInvalidArgumentErrorForAnEmptyName) {
   expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].name: must not be empty");
 }
 
+struct BadNameTextCase {
+  std::string name;
+  std::string fieldName;
+  std::string problem;
+};
+
+class VtuWriterRejectedNameText : public ::testing::TestWithParam<BadNameTextCase> {};
+
+TEST_P(VtuWriterRejectedNameText, ThrowsInvalidArgumentErrorQuotingTheEscapedName) {
+  const ets::VtuField field{GetParam().fieldName, ets::FieldLocation::Cell, 1, {1.0, 2.0}};
+
+  expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].name: " + GetParam().problem);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterRejectedNameText,
+    ::testing::Values(
+        BadNameTextCase{"InvalidUtf8", "phi\xFF", R"("phi\xFF" is not valid UTF-8 at byte 3)"},
+        BadNameTextCase{"Tab", "phi\t", R"("phi\x09" contains control character U+0009 at byte 3)"},
+        BadNameTextCase{"C1Control", "phi\xC2\x85",
+                        R"("phi\xC2\x85" contains control character U+0085 at byte 3)"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
 } // namespace

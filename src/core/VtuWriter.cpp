@@ -1,5 +1,6 @@
 #include "ets/core/VtuWriter.hpp"
 
+#include "NameText.hpp"
 #include "ets/core/FieldLocation.hpp"
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/MeshIndex.hpp"
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <ostream>
 #include <span>
 #include <string>
@@ -42,6 +44,11 @@ void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) 
     const VtuField &field = fields[index];
     if (field.name.empty()) {
       rejectField(index, "name", "must not be empty");
+    }
+    if (const std::optional<detail::NameTextProblem> problem =
+            detail::findNameTextProblem(field.name)) {
+      rejectField(index, "name",
+                  "\"" + detail::escapedName(field.name) + "\" " + problem->description);
     }
     if (field.components != 1 && field.components != 3) {
       rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
