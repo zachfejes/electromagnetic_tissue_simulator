@@ -84,4 +84,11 @@ TEST(VtuWriterMesh, WritesEveryCellAsAVtkTetrahedron) {
   EXPECT_THAT(ets::test::integersOf(types), ElementsAre(VTK_TETRA, VTK_TETRA));
 }
 
+TEST(VtuWriterMesh, DeclaresTheNumberOfPointsAndCells) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+
+  EXPECT_THAT(file.pieceAttributes,
+              ElementsAre(Pair("NumberOfCells", "2"), Pair("NumberOfPoints", "5")));
+}
+
 } // namespace
