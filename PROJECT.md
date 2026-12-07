@@ -187,6 +187,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-95 | Every region, volume or surface, must be named by the scenario; surfaces with no real condition are listed explicitly (for example as natural boundaries, once scenarios exist in milestone 7). | Follows D-35 and "nothing silently assumed": a forgotten terminal can't go unnoticed. |
 | D-96 | Names match exactly and case-sensitively; the message suggests a region whose name differs only in case ("did you mean `Copper`?"). | Mixed case is the most common mismatch between CAD exports and hand-written scenarios. |
 | D-97 | Missing and wrong-kind names are reported in scenario order; unused regions in mesh region order. | Stable, reproducible output that maps directly back to each input. |
+| D-98 | The slice revert check also runs against an opposite stub (one that always throws, reports or changes its input) when a slice has tests whose correct outcome is that nothing happens; every new test must fail against at least one of the two stubs (`tdd` skill). | A do-nothing stub cannot fail such a test, as in slice 4's acceptance test, so it alone doesn't show the test can fail. |
 | D-99 | PRs are merged with a merge commit, not squashed; each commit on a branch should be a meaningful step with a clear message. `git log --first-parent main` shows one line per PR. Amends D-31. | Keeps the full history of each change. The cost is small here: most PRs are one commit, and the extra merge commits from keeping branches up to date are acceptable. |
 
 ## Physics & modelling

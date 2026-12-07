@@ -62,6 +62,7 @@ Repeat Red -> Green -> Refactor for each behavior on the list until every behavi
 3. Run the new or affected test and confirm that the failure is caused by missing or incorrect production behavior. Quote the failing output.
    - A syntax error, missing test module, broken test configuration, or unrelated environment failure is not a valid red result; resolve or report that problem first.
    - In typed languages, you may add the minimum stub, signature, or placeholder needed for the test to compile. The test must still fail on its assertion, not on compilation. Keep track of every stub so it can be replaced or removed during Verification.
+   - A do-nothing stub (no throw, no side effect, an empty or default result) already passes a test whose correct outcome is that nothing happens, such as a validator accepting valid input. For such a test, make the stub do the opposite (always throw, always report a problem) and confirm the test fails against it.
 
 ### Green
 
@@ -105,6 +106,7 @@ After every behavior on the list is covered:
 2. Run the full test suite.
 3. **Slice revert check.** Temporarily revert all production code changes for the slice, keeping the test files. In typed languages, revert to the Red-phase stubs rather than removing the code, so that tests fail on assertions rather than compilation. Run the tests and confirm that every new test fails.
    - If a new test passes only because its expected value happens to equal a stub's neutral return value, change that stub's return value for this check and confirm the test fails.
+   - **Opposite stub.** A do-nothing stub cannot fail a test whose correct outcome is that nothing happens, such as a validator accepting valid input or a function leaving its input unchanged. When the slice has such tests, run the check a second time against an opposite stub that always does the thing (always throws, always reports, always changes the input), and confirm each of those tests fails against it. Every new test must fail against at least one of the two stubs; a test that passes against both does not target the implementation.
    - If a new test still passes against the reverted code, it does not target the implementation. Rework it until it fails.
    - Restore all production changes and confirm every test passes again.
 4. Run the `/testing` mutation check across the slice.
@@ -121,7 +123,7 @@ After every behavior on the list is covered:
 - Which tests were added or changed.
 - The behavior each test verifies.
 - Pre-existing failures found in the baseline run.
-- The slice revert check result, including any tests that had to be reworked.
+- The slice revert check result against each stub used (do-nothing and, where needed, opposite), including any tests that had to be reworked.
 - Which focused and full checks passed or failed.
 - Measured line, branch, function, and statement coverage. If the coverage tool does not report a metric, say so rather than estimating it.
 - Any dead code flagged, and whether it was removed.
