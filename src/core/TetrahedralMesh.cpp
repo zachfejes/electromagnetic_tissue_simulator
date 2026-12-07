@@ -81,8 +81,25 @@ void checkRegionKinds(std::span<const Element> elements, Item item, std::span<co
   }
 }
 
+// The byte offset of the first byte in the name that isn't valid UTF-8.
+std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
+  for (std::size_t offset = 0; offset < name.size(); ++offset) {
+    if (static_cast<unsigned char>(name[offset]) >= 0x80) {
+      return offset;
+    }
+  }
+  return std::nullopt;
+}
+
 // Checks 5 and 6.
 void checkRegionNames(std::span<const Region> regions) {
+  for (std::size_t index = 0; index < regions.size(); ++index) {
+    const std::string &name = regions[index].name;
+    if (const std::optional<std::size_t> offset = findInvalidUtf8(name)) {
+      reject(Reason::InvalidUtf8RegionName, Item::Region, index,
+             "name \"" + name + "\" is not valid UTF-8 at byte " + std::to_string(*offset));
+    }
+  }
   for (std::size_t index = 0; index < regions.size(); ++index) {
     if (regions[index].name.empty()) {
       reject(Reason::EmptyRegionName, Item::Region, index, "has an empty name");

@@ -27,6 +27,7 @@ public:
     RegionIndexOutOfRange, ///< An element refers to a region that doesn't exist.
     RegionKindMismatch,    ///< A tetrahedron in a surface region, or a triangle in a volume region.
     EmptyRegionName,       ///< A region has an empty name.
+    InvalidUtf8RegionName, ///< A region name is not valid UTF-8.
     DuplicateRegionName,   ///< Two regions share a name.
     EmptyRegion,           ///< A region contains no elements.
     NonFiniteCoordinate,   ///< A node coordinate is NaN or infinite.

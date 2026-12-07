@@ -184,6 +184,43 @@ TEST(TetrahedralMeshRejectedRegions, RejectsAnEmptyRegionName) {
   expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
 }
 
+// Expects a mesh whose region 1 has the given name to be rejected for the
+// given reason, with the detail (such as "at byte 2") in the message. The
+// lambda copies the parts, since GoogleTest calls it again to explain a failure.
+void expectRegionNameRejected(const std::string &name, Reason expectedReason,
+                              const std::string &expectedDetail) {
+  MeshParts parts = validParts();
+  parts.regions[1].name = name;
+
+  EXPECT_THAT([&parts] { static_cast<void>(build(parts)); },
+              ::testing::Throws<ets::MeshValidationError>(
+                  AllOf(Property(&ets::MeshValidationError::reason, expectedReason),
+                        Property(&ets::MeshValidationError::item, Item::Region),
+                        Property(&ets::MeshValidationError::index, 1U),
+                        Property(&ets::MeshValidationError::what, HasSubstr("region 1: name \"")),
+                        Property(&ets::MeshValidationError::what, HasSubstr(expectedDetail)))));
+}
+
+struct BadNameCase {
+  std::string name;
+  std::string text;
+  std::string expectedDetail;
+};
+
+class TetrahedralMeshInvalidUtf8RegionName : public ::testing::TestWithParam<BadNameCase> {};
+
+TEST_P(TetrahedralMeshInvalidUtf8RegionName, RejectsTheNameNamingTheByte) {
+  const BadNameCase &invalid = GetParam();
+
+  expectRegionNameRejected(invalid.text, Reason::InvalidUtf8RegionName, invalid.expectedDetail);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    TetrahedralMesh, TetrahedralMeshInvalidUtf8RegionName,
+    ::testing::Values(BadNameCase{"LoneContinuationByte", "a\x80", "is not valid UTF-8 at byte 1"},
+                      BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion) {
   MeshParts parts = validParts();
   parts.regions[1].name = "copper";
