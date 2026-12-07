@@ -65,10 +65,11 @@ ets::TetrahedralMesh build(MeshParts parts) {
 
 // Expects construction to throw MeshValidationError identifying the failed
 // invariant and the item that broke it, with the item named in the message
-// (for example "tetrahedron 2").
-void expectRejected(MeshParts parts, Reason expectedReason, Item expectedItem,
+// (for example "tetrahedron 2"). The lambda copies the parts, since
+// GoogleTest calls it again to explain a failure.
+void expectRejected(const MeshParts &parts, Reason expectedReason, Item expectedItem,
                     std::size_t expectedIndex, const std::string &expectedItemLabel) {
-  EXPECT_THAT([&parts] { static_cast<void>(build(std::move(parts))); },
+  EXPECT_THAT([&parts] { static_cast<void>(build(parts)); },
               ::testing::Throws<ets::MeshValidationError>(
                   AllOf(Property(&ets::MeshValidationError::reason, expectedReason),
                         Property(&ets::MeshValidationError::item, expectedItem),
@@ -410,6 +411,14 @@ TEST(TetrahedralMeshCheckOrder, ReportsARegionNameProblemBeforeGeometry) {
   parts.regions[0].name = "";
 
   expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 0, "region 0");
+}
+
+TEST(TetrahedralMeshCheckOrder, ReportsAnEmptyNameBeforeInvalidUtf8) {
+  MeshParts parts = validParts();
+  parts.regions[0].name = "\xFF";
+  parts.regions[1].name = "";
+
+  expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
 }
 
 } // namespace
