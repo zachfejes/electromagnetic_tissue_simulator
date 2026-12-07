@@ -17,6 +17,7 @@
 #include <fstream>
 #include <ostream>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -27,6 +28,33 @@ constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
 constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
 /// Longest shortest-form double, such as -2.2250738585072014e-308 (24 characters), with room.
 constexpr std::size_t MAX_DOUBLE_TEXT = 32;
+
+/// The text with XML's special characters escaped, for use in an attribute value (D-104).
+std::string xmlEscaped(std::string_view text) {
+  std::string escaped;
+  for (const char character : text) {
+    switch (character) {
+    case '&':
+      escaped += "&amp;";
+      break;
+    case '<':
+      escaped += "&lt;";
+      break;
+    case '>':
+      escaped += "&gt;";
+      break;
+    case '"':
+      escaped += "&quot;";
+      break;
+    case '\'':
+      escaped += "&apos;";
+      break;
+    default:
+      escaped += character;
+    }
+  }
+  return escaped;
+}
 
 /// Writes a double in the shortest form that reads back exactly, independent of
 /// the locale (D-106).
@@ -66,8 +94,8 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
     if (field.location != location) {
       continue;
     }
-    out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\" NumberOfComponents=\""
-        << field.components << "\">";
+    out << "<DataArray type=\"Float64\" Name=\"" << xmlEscaped(field.name)
+        << "\" NumberOfComponents=\"" << field.components << "\">";
     for (const double value : field.values) {
       writeDouble(out, value);
       out << ' ';

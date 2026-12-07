@@ -23,6 +23,7 @@ namespace {
 
 using ::testing::Contains;
 using ::testing::ElementsAre;
+using ::testing::HasSubstr;
 using ::testing::IsSupersetOf;
 using ::testing::Pair;
 
@@ -221,6 +222,27 @@ TEST(VtuWriterNumbers, WritesCoordinatesThatReadBackExactly) {
 
   ASSERT_EQ(file.points.size(), 1U);
   EXPECT_EQ(ets::test::bitsOf(ets::test::doublesOf(file.points[0])), expectedBits);
+}
+
+TEST(VtuWriterFields, EscapesXmlSpecialCharactersInFieldNames) {
+  const std::vector<ets::VtuField> fields{
+      {R"(E & "B" <'re'>)", ets::FieldLocation::Cell, 1, {1.0, 2.0}}};
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+
+  EXPECT_THAT(ets::test::namesOf(file.cellData), ElementsAre("region", R"(E & "B" <'re'>)"));
+}
+
+TEST(VtuWriterFields, WritesEachXmlSpecialCharacterAsItsEntity) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+  const std::vector<ets::VtuField> fields{
+      {R"(E & "B" <'re'>)", ets::FieldLocation::Cell, 1, {1.0, 2.0}}};
+
+  ets::writeVtu(path, twoRegionMesh(), fields);
+
+  EXPECT_THAT(ets::test::fileContents(path),
+              HasSubstr("Name=\"E &amp; &quot;B&quot; &lt;&apos;re&apos;&gt;\""));
 }
 
 } // namespace
