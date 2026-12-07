@@ -17,6 +17,7 @@
 
 namespace {
 
+using ::testing::Contains;
 using ::testing::ElementsAre;
 using ::testing::IsSupersetOf;
 using ::testing::Pair;
@@ -48,6 +49,18 @@ TEST(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
   EXPECT_THAT(
       ets::test::doublesOf(file.points[0]),
       ElementsAre(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0));
+}
+
+TEST(VtuWriterMesh, WritesEachTetrahedronsNodesAsItsConnectivity) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+
+  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
+
+  const ets::test::VtuFile file = ets::test::readVtuFile(path);
+  const ets::test::VtuArray &connectivity = ets::test::arrayNamed(file.cells, "connectivity");
+  EXPECT_THAT(connectivity.attributes, Contains(Pair("type", "Int64")));
+  EXPECT_THAT(ets::test::integersOf(connectivity), ElementsAre(0, 1, 2, 3, 1, 2, 3, 4));
 }
 
 } // namespace

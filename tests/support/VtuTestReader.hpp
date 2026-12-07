@@ -36,6 +36,8 @@ VtuFile readVtuFile(const std::filesystem::path &path);
 
 // The array with the given Name attribute; throws if there isn't exactly one.
 const VtuArray &arrayNamed(const std::vector<VtuArray> &arrays, std::string_view name);
+// Not from a temporary file: the reference would dangle at the end of the statement.
+const VtuArray &arrayNamed(std::vector<VtuArray> &&arrays, std::string_view name) = delete;
 
 // The names of the arrays, in order.
 std::vector<std::string> namesOf(const std::vector<VtuArray> &arrays);
