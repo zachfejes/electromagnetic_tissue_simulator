@@ -7,6 +7,7 @@
 #include "ets/core/VtuEncoding.hpp"
 #include "ets/core/VtuField.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <span>
@@ -27,6 +28,10 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
     for (const NodeIndex node : tetrahedron.nodes) {
       out << node << ' ';
     }
+  }
+  out << "</DataArray><DataArray type=\"Int64\" Name=\"offsets\">";
+  for (std::size_t cell = 1; cell <= mesh.tetrahedra().size(); ++cell) {
+    out << cell * 4 << ' ';
   }
   out << "</DataArray></Cells></Piece></UnstructuredGrid></VTKFile>\n";
 }

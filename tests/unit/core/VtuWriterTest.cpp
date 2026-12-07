@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <span>
 #include <vector>
 
 namespace {
@@ -36,13 +37,18 @@ ets::TetrahedralMesh twoRegionMesh() {
 
 const std::vector<ets::VtuField> NO_FIELDS;
 
-TEST(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
+// Writes the mesh and fields to a scratch file and reads the file back.
+ets::test::VtuFile writeAndRead(const ets::TetrahedralMesh &mesh,
+                                std::span<const ets::VtuField> fields) {
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "mesh.vtu";
+  ets::writeVtu(path, mesh, fields);
+  return ets::test::readVtuFile(path);
+}
 
-  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
+TEST(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
 
-  const ets::test::VtuFile file = ets::test::readVtuFile(path);
   ASSERT_EQ(file.points.size(), 1U);
   EXPECT_THAT(file.points[0].attributes,
               IsSupersetOf({Pair("type", "Float64"), Pair("NumberOfComponents", "3")}));
@@ -52,15 +58,19 @@ TEST(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
 }
 
 TEST(VtuWriterMesh, WritesEachTetrahedronsNodesAsItsConnectivity) {
-  const ets::test::ScratchDirectory scratch;
-  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
 
-  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
-
-  const ets::test::VtuFile file = ets::test::readVtuFile(path);
   const ets::test::VtuArray &connectivity = ets::test::arrayNamed(file.cells, "connectivity");
   EXPECT_THAT(connectivity.attributes, Contains(Pair("type", "Int64")));
   EXPECT_THAT(ets::test::integersOf(connectivity), ElementsAre(0, 1, 2, 3, 1, 2, 3, 4));
+}
+
+TEST(VtuWriterMesh, WritesTheEndOfEachTetrahedronsConnectivityAsItsOffset) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+
+  const ets::test::VtuArray &offsets = ets::test::arrayNamed(file.cells, "offsets");
+  EXPECT_THAT(offsets.attributes, Contains(Pair("type", "Int64")));
+  EXPECT_THAT(ets::test::integersOf(offsets), ElementsAre(4, 8));
 }
 
 } // namespace
