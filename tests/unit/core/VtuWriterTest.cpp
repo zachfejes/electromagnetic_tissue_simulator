@@ -144,4 +144,16 @@ TEST(VtuWriterFields, WritesAPointScalarFieldAsPointData) {
   EXPECT_THAT(ets::test::doublesOf(potential), ElementsAre(0.0, 1.5, -2.0, 4.0, 8.0));
 }
 
+TEST(VtuWriterFields, WritesACellScalarFieldAsCellData) {
+  const std::vector<ets::VtuField> fields{
+      {"conductivity", ets::FieldLocation::Cell, 1, {5.8e7, 0.0}}};
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+
+  EXPECT_THAT(ets::test::namesOf(file.pointData), ::testing::IsEmpty());
+  const ets::test::VtuArray &conductivity = ets::test::arrayNamed(file.cellData, "conductivity");
+  EXPECT_THAT(conductivity.attributes, Contains(Pair("type", "Float64")));
+  EXPECT_THAT(ets::test::doublesOf(conductivity), ElementsAre(5.8e7, 0.0));
+}
+
 } // namespace

@@ -1,5 +1,6 @@
 #include "ets/core/VtuWriter.hpp"
 
+#include "ets/core/FieldLocation.hpp"
 #include "ets/core/MeshIndex.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <ostream>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -46,6 +48,20 @@ std::vector<std::string_view> volumeNames(const TetrahedralMesh &mesh) {
   return names;
 }
 
+/// Writes the fields at one location as Float64 data arrays, in list order.
+void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocation location) {
+  for (const VtuField &field : fields) {
+    if (field.location != location) {
+      continue;
+    }
+    out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\">";
+    for (const double value : field.values) {
+      out << value << ' ';
+    }
+    out << "</DataArray>";
+  }
+}
+
 } // namespace
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
@@ -64,19 +80,15 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   }
   out << "</Array></FieldData><Piece NumberOfPoints=\"" << mesh.nodes().size()
       << "\" NumberOfCells=\"" << mesh.tetrahedra().size() << "\"><PointData>";
-  for (const VtuField &field : fields) {
-    out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\">";
-    for (const double value : field.values) {
-      out << value << ' ';
-    }
-    out << "</DataArray>";
-  }
+  writeFields(out, fields, FieldLocation::Point);
   out << "</PointData><CellData><DataArray type=\"UInt32\" Name=\"region\">";
   const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
     out << numbers[tetrahedron.region] << ' ';
   }
-  out << "</DataArray></CellData><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
+  out << "</DataArray>";
+  writeFields(out, fields, FieldLocation::Cell);
+  out << "</CellData><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
   for (const Vector3 &node : mesh.nodes()) {
     out << node.x << ' ' << node.y << ' ' << node.z << ' ';
   }
