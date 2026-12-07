@@ -117,4 +117,19 @@ TEST(VtuWriterRegions, StoresTheVolumeRegionNamesInTheirNumberOrder) {
   EXPECT_THAT(ets::test::stringsOf(names), ElementsAre("copper", "air"));
 }
 
+TEST(VtuWriterRegions, StoresMultiByteUtf8NamesByteForByte) {
+  // "Kupfer" with u-umlaut (C3 BC) and "Luft" with a euro sign (E2 82 AC): bytes above 127.
+  const ets::TetrahedralMesh mesh{
+      {{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 1.0, 1.0}},
+      {{{0, 1, 2, 3}, 0}, {{1, 2, 3, 4}, 1}},
+      {},
+      {{"K\xC3\xBCpfer", ets::RegionKind::Volume, std::nullopt},
+       {"Luft\xE2\x82\xAC", ets::RegionKind::Volume, std::nullopt}}};
+
+  const ets::test::VtuFile file = writeAndRead(mesh, NO_FIELDS);
+
+  EXPECT_THAT(ets::test::stringsOf(ets::test::arrayNamed(file.fieldData, "region_names")),
+              ElementsAre("K\xC3\xBCpfer", "Luft\xE2\x82\xAC"));
+}
+
 } // namespace

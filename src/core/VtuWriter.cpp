@@ -58,7 +58,7 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
       << "\">";
   for (const std::string_view name : names) {
     for (const char character : name) {
-      out << static_cast<int>(character) << ' ';
+      out << static_cast<unsigned>(static_cast<unsigned char>(character)) << ' ';
     }
     out << "0 ";
   }
