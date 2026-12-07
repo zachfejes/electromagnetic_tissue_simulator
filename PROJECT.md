@@ -120,7 +120,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-28 | Dependencies: use an installed copy if found, otherwise download a pinned version with CMake FetchContent. | Consumers can supply their own copies; a fresh clone builds with no setup. |
 | D-29 | Semantic Versioning, with a `CHANGELOG.md` whose every release has a Capabilities section (element order, physics features, validated benchmarks). | Signals breaking changes to library users and satisfies NFR-11. |
 | D-30 | Doxygen docs, with equations rendered by MathJax, are published to GitHub Pages from `main`. | Equations are far easier to read rendered. |
-| D-31 | One short-lived branch per change (`feat/`, `fix/`, `docs/`, `chore/`), merged by squash. | One readable commit per change on `main`. |
+| D-31 | One short-lived branch per change (`feat/`, `fix/`, `docs/`, `chore/`), merged through a PR. Amended by D-99, which replaced squash merging with merge commits. | Small, reviewable changes. |
 | D-32 | v1 starts with Eigen's built-in solvers (direct for small problems; preconditioned CG or BiCGSTAB for larger ones). Benchmarks measure progress toward NFR-10; a dedicated preconditioner (likely hypre's AMS) is proposed for approval only if the numbers call for it. | Start simple and measure before adding a dependency. |
 | D-33 | Magnetostatics and eddy currents use the A–V formulation (A on edges, V on conductor nodes) with a tree–cotree gauge. | Uniform treatment of any geometry, including coils with holes; the gauge keeps the system well-posed. |
 | D-34 | Open space is truncated with an air box and simple boundary conditions on its outer surface; a test shows the error falling as the box grows. | Simple, standard and testable; better open-boundary methods come later. |
@@ -188,6 +188,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-96 | Names match exactly and case-sensitively; the message suggests a region whose name differs only in case ("did you mean `Copper`?"). | Mixed case is the most common mismatch between CAD exports and hand-written scenarios. |
 | D-97 | Missing and wrong-kind names are reported in scenario order; unused regions in mesh region order. | Stable, reproducible output that maps directly back to each input. |
 | D-98 | The slice revert check also runs against an opposite stub (one that always throws, reports or changes its input) when a slice has tests whose correct outcome is that nothing happens; every new test must fail against at least one of the two stubs (`tdd` skill). | A do-nothing stub cannot fail such a test, as in slice 4's acceptance test, so it alone doesn't show the test can fail. |
+| D-99 | PRs are merged with a merge commit, not squashed; each commit on a branch should be a meaningful step with a clear message. `git log --first-parent main` shows one line per PR. Amends D-31. | Keeps the full history of each change. The cost is small here: most PRs are one commit, and the extra merge commits from keeping branches up to date are acceptable. |
 
 ## Physics & modelling
 
@@ -379,7 +380,7 @@ Services:
 ### Branching
 
 - One short-lived branch per change, named `feat/…`, `fix/…`, `docs/…` or `chore/…` (D-31).
-- Every change reaches `main` through a pull request, merged by squash.
+- Every change reaches `main` through a pull request, merged with a merge commit (D-99). `git log --first-parent main` lists one line per PR.
 
 ### CI gates on pull requests
 
