@@ -108,4 +108,13 @@ TEST(VtuWriterRegions, NumbersEachCellsRegionAmongTheVolumeRegionsOnly) {
   EXPECT_THAT(ets::test::integersOf(region), ElementsAre(0, 1));
 }
 
+TEST(VtuWriterRegions, StoresTheVolumeRegionNamesInTheirNumberOrder) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+
+  const ets::test::VtuArray &names = ets::test::arrayNamed(file.fieldData, "region_names");
+  EXPECT_THAT(names.attributes,
+              IsSupersetOf({Pair("type", "String"), Pair("NumberOfTuples", "2")}));
+  EXPECT_THAT(ets::test::stringsOf(names), ElementsAre("copper", "air"));
+}
+
 } // namespace

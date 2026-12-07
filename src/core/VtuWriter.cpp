@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace ets {
@@ -34,15 +35,35 @@ std::vector<std::uint32_t> volumeNumbers(const TetrahedralMesh &mesh) {
   return numbers;
 }
 
+/// The names of the volume regions, in mesh order: name i belongs to volume number i.
+std::vector<std::string_view> volumeNames(const TetrahedralMesh &mesh) {
+  std::vector<std::string_view> names;
+  for (const Region &region : mesh.regions()) {
+    if (region.kind == RegionKind::Volume) {
+      names.emplace_back(region.name);
+    }
+  }
+  return names;
+}
+
 } // namespace
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
               std::span<const VtuField> /*fields*/, VtuEncoding /*encoding*/) {
   std::ofstream out(path);
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
-         "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid><Piece "
-         "NumberOfPoints=\""
-      << mesh.nodes().size() << "\" NumberOfCells=\"" << mesh.tetrahedra().size()
+         "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
+  const std::vector<std::string_view> names = volumeNames(mesh);
+  out << "<FieldData><Array type=\"String\" Name=\"region_names\" NumberOfTuples=\"" << names.size()
+      << "\">";
+  for (const std::string_view name : names) {
+    for (const char character : name) {
+      out << static_cast<int>(character) << ' ';
+    }
+    out << "0 ";
+  }
+  out << "</Array></FieldData><Piece NumberOfPoints=\"" << mesh.nodes().size()
+      << "\" NumberOfCells=\"" << mesh.tetrahedra().size()
       << "\"><CellData><DataArray type=\"UInt32\" Name=\"region\">";
   const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
