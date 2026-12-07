@@ -1,10 +1,9 @@
 #include "ets/core/VtuWriter.hpp"
 
-#include "NameText.hpp"
+#include "DoubleText.hpp"
+#include "VtuArgumentCheck.hpp"
 #include "ets/core/FieldLocation.hpp"
 #include "ets/core/FileError.hpp"
-#include "ets/core/InvalidArgumentError.hpp"
-#include "ets/core/MeshIndex.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
@@ -14,14 +13,10 @@
 
 #include <array>
 #include <cerrno>
-#include <charconv>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <map>
-#include <optional>
 #include <ostream>
 #include <span>
 #include <string>
@@ -33,74 +28,13 @@ namespace ets {
 namespace {
 
 constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
-/// The cell array holding each tetrahedron's volume region number (D-103).
-constexpr std::string_view REGION_ARRAY_NAME = "region";
 constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
-/// Longest shortest-form double, such as -2.2250738585072014e-308 (24 characters), with room.
-constexpr std::size_t MAX_DOUBLE_TEXT = 32;
-
-/// A double in the shortest form that reads back exactly, independent of the locale (D-106).
-std::string doubleText(double value) {
-  std::array<char, MAX_DOUBLE_TEXT> text{};
-  const std::to_chars_result result = std::to_chars(text.data(), text.data() + text.size(), value);
-  return {text.data(), result.ptr};
-}
 
 /// Throws FileError naming the path and the system's reason (D-88), for example
 /// `cannot write .vtu file "out.vtu": No space left on device`.
 [[noreturn]] void rejectFile(const std::string &action, const std::filesystem::path &path) {
   throw FileError("cannot " + action + " .vtu file \"" + path.string() +
                   "\": " + std::generic_category().message(errno));
-}
-
-/// Throws InvalidArgumentError naming one member of one field, such as `fields[2].name`.
-[[noreturn]] void rejectField(std::size_t index, const std::string &member,
-                              const std::string &problem) {
-  throw InvalidArgumentError("fields[" + std::to_string(index) + "]." + member + ": " + problem);
-}
-
-/// Checks every field against the mesh (D-67, D-104, D-105).
-void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) {
-  std::map<std::string_view, std::size_t> firstUses; // field name -> index of its first use
-  for (std::size_t index = 0; index < fields.size(); ++index) {
-    const VtuField &field = fields[index];
-    if (field.name.empty()) {
-      rejectField(index, "name", "must not be empty");
-    }
-    if (const std::optional<detail::NameTextProblem> problem =
-            detail::findNameTextProblem(field.name)) {
-      rejectField(index, "name",
-                  "\"" + detail::escapedName(field.name) + "\" " + problem->description);
-    }
-    if (field.name == REGION_ARRAY_NAME) {
-      rejectField(index, "name", "\"region\" is reserved for the region index array");
-    }
-    if (const auto [earlier, added] = firstUses.emplace(field.name, index); !added) {
-      rejectField(index, "name",
-                  "\"" + field.name + "\" is already used by fields[" +
-                      std::to_string(earlier->second) + "]");
-    }
-    if (field.components != 1 && field.components != 3) {
-      rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
-    }
-    const bool atPoints = field.location == FieldLocation::Point;
-    const std::size_t items = atPoints ? mesh.nodes().size() : mesh.tetrahedra().size();
-    const auto components = static_cast<std::size_t>(field.components);
-    if (field.values.size() != items * components) {
-      rejectField(index, "values",
-                  "has " + std::to_string(field.values.size()) + " values, but " +
-                      std::to_string(items) + (atPoints ? " nodes" : " tetrahedra") + " with " +
-                      std::to_string(components) +
-                      (components == 1 ? " component" : " components") + " need " +
-                      std::to_string(items * components));
-    }
-    for (std::size_t value = 0; value < field.values.size(); ++value) {
-      if (!std::isfinite(field.values[value])) {
-        rejectField(index, "values[" + std::to_string(value) + "]",
-                    "must be finite, not " + doubleText(field.values[value]));
-      }
-    }
-  }
 }
 
 /// The text with XML's special characters escaped, for use in an attribute value (D-104).
@@ -154,79 +88,144 @@ std::vector<std::string_view> volumeNames(const TetrahedralMesh &mesh) {
   return names;
 }
 
+/// Writes one array of an ASCII file (D-108): its start tag, indented by `indent`
+/// spaces, with the given attributes and `format="ascii"`; then each tuple on its own
+/// line, indented two spaces more, written by `writeTuple(tupleIndex)`; then its end tag.
+template <typename WriteTuple>
+void writeArray(std::ostream &out, std::size_t indent, std::string_view element,
+                const std::string &attributes, std::size_t tupleCount,
+                const WriteTuple &writeTuple) {
+  const std::string startIndent(indent, ' ');
+  const std::string tupleIndent(indent + 2, ' ');
+  out << startIndent << '<' << element << ' ' << attributes << " format=\"ascii\">\n";
+  for (std::size_t tuple = 0; tuple < tupleCount; ++tuple) {
+    out << tupleIndent;
+    writeTuple(tuple);
+    out << '\n';
+  }
+  out << startIndent << "</" << element << ">\n";
+}
+
+/// Writes values separated by single spaces.
+template <typename Range, typename Format>
+void writeJoined(std::ostream &out, const Range &values, const Format &format) {
+  std::string_view separator;
+  for (const auto &value : values) {
+    out << separator << format(value);
+    separator = " ";
+  }
+}
+
+constexpr std::size_t DATA_ARRAY_INDENT = 8; ///< Inside <Piece> and one of its sections.
+
+/// Writes the names of the volume regions as `region_names`, in VTK's ASCII string
+/// form: each name's bytes as numbers 0-255, then 0 (D-103).
+void writeRegionNames(std::ostream &out, const TetrahedralMesh &mesh) {
+  constexpr std::size_t FIELD_DATA_ARRAY_INDENT = 6;
+  const std::vector<std::string_view> names = volumeNames(mesh);
+  out << "    <FieldData>\n";
+  writeArray(out, FIELD_DATA_ARRAY_INDENT, "Array",
+             "type=\"String\" Name=\"region_names\" NumberOfTuples=\"" +
+                 std::to_string(names.size()) + "\"",
+             names.size(), [&](std::size_t tuple) {
+               for (const char character : names[tuple]) {
+                 out << static_cast<unsigned>(static_cast<unsigned char>(character)) << ' ';
+               }
+               out << '0';
+             });
+  out << "    </FieldData>\n";
+}
+
 /// Writes the fields at one location as Float64 data arrays, in list order.
 void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocation location) {
   for (const VtuField &field : fields) {
     if (field.location != location) {
       continue;
     }
-    out << "<DataArray type=\"Float64\" Name=\"" << xmlEscaped(field.name)
-        << "\" NumberOfComponents=\"" << field.components << "\">";
-    for (const double value : field.values) {
-      out << doubleText(value) << ' ';
-    }
-    out << "</DataArray>";
+    const auto components = static_cast<std::size_t>(field.components);
+    writeArray(out, DATA_ARRAY_INDENT, "DataArray",
+               "type=\"Float64\" Name=\"" + xmlEscaped(field.name) + "\" NumberOfComponents=\"" +
+                   std::to_string(components) + "\"",
+               field.values.size() / components, [&](std::size_t tuple) {
+                 writeJoined(
+                     out,
+                     std::span<const double>(field.values).subspan(tuple * components, components),
+                     detail::shortestText);
+               });
   }
+}
+
+/// Writes the point data: the point fields.
+void writePointData(std::ostream &out, std::span<const VtuField> fields) {
+  out << "      <PointData>\n";
+  writeFields(out, fields, FieldLocation::Point);
+  out << "      </PointData>\n";
+}
+
+/// Writes the cell data: each tetrahedron's volume region number (D-103), then the cell fields.
+void writeCellData(std::ostream &out, const TetrahedralMesh &mesh,
+                   std::span<const VtuField> fields) {
+  const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
+  const std::span<const Tetrahedron> tetrahedra = mesh.tetrahedra();
+  out << "      <CellData>\n";
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray",
+             "type=\"UInt32\" Name=\"" + std::string(detail::VTU_REGION_ARRAY_NAME) + "\"",
+             tetrahedra.size(), [&](std::size_t cell) { out << numbers[tetrahedra[cell].region]; });
+  writeFields(out, fields, FieldLocation::Cell);
+  out << "      </CellData>\n";
+}
+
+/// Writes the node coordinates, in metres.
+void writePoints(std::ostream &out, const TetrahedralMesh &mesh) {
+  const std::span<const Vector3> nodes = mesh.nodes();
+  out << "      <Points>\n";
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"Float64\" NumberOfComponents=\"3\"",
+             nodes.size(), [&](std::size_t node) {
+               writeJoined(out, std::array{nodes[node].x, nodes[node].y, nodes[node].z},
+                           detail::shortestText);
+             });
+  out << "      </Points>\n";
+}
+
+/// Writes the cells: every tetrahedron's nodes, where each one's nodes end, and its type.
+void writeCells(std::ostream &out, const TetrahedralMesh &mesh) {
+  const std::span<const Tetrahedron> tetrahedra = mesh.tetrahedra();
+  const auto asIs = [](auto value) { return value; };
+  out << "      <Cells>\n";
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"Int64\" Name=\"connectivity\"",
+             tetrahedra.size(),
+             [&](std::size_t cell) { writeJoined(out, tetrahedra[cell].nodes, asIs); });
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"Int64\" Name=\"offsets\"",
+             tetrahedra.size(),
+             [&](std::size_t cell) { out << (cell + 1) * NODES_PER_TETRAHEDRON; });
+  writeArray(out, DATA_ARRAY_INDENT, "DataArray", "type=\"UInt8\" Name=\"types\"",
+             tetrahedra.size(), [&](std::size_t /*cell*/) { out << VTK_TETRA; });
+  out << "      </Cells>\n";
 }
 
 } // namespace
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
               std::span<const VtuField> fields, VtuEncoding encoding) {
-  if (path.extension() != ".vtu") {
-    throw InvalidArgumentError("path \"" + path.string() + "\": must end in \".vtu\"");
-  }
-  if (encoding == VtuEncoding::Binary) {
-    throw InvalidArgumentError("encoding: binary .vtu output is not supported yet");
-  }
-  checkFields(fields, mesh);
+  detail::checkVtuArguments(path, mesh, fields, encoding);
   std::ofstream out(path);
   if (!out) {
     rejectFile("open", path);
   }
-  out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
-         "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
-  const std::vector<std::string_view> names = volumeNames(mesh);
-  out << "<FieldData><Array type=\"String\" Name=\"region_names\" NumberOfTuples=\"" << names.size()
-      << "\">";
-  for (const std::string_view name : names) {
-    for (const char character : name) {
-      out << static_cast<unsigned>(static_cast<unsigned char>(character)) << ' ';
-    }
-    out << "0 ";
-  }
-  out << "</Array></FieldData><Piece NumberOfPoints=\"" << mesh.nodes().size()
-      << "\" NumberOfCells=\"" << mesh.tetrahedra().size() << "\"><PointData>";
-  writeFields(out, fields, FieldLocation::Point);
-  out << "</PointData><CellData><DataArray type=\"UInt32\" Name=\"region\">";
-  const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
-  for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
-    out << numbers[tetrahedron.region] << ' ';
-  }
-  out << "</DataArray>";
-  writeFields(out, fields, FieldLocation::Cell);
-  out << "</CellData><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
-  for (const Vector3 &node : mesh.nodes()) {
-    for (const double coordinate : {node.x, node.y, node.z}) {
-      out << doubleText(coordinate) << ' ';
-    }
-  }
-  out << "</DataArray></Points><Cells>"
-         "<DataArray type=\"Int64\" Name=\"connectivity\">";
-  for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
-    for (const NodeIndex node : tetrahedron.nodes) {
-      out << node << ' ';
-    }
-  }
-  out << "</DataArray><DataArray type=\"Int64\" Name=\"offsets\">";
-  for (std::size_t cell = 1; cell <= mesh.tetrahedra().size(); ++cell) {
-    out << cell * NODES_PER_TETRAHEDRON << ' ';
-  }
-  out << "</DataArray><DataArray type=\"UInt8\" Name=\"types\">";
-  for (std::size_t cell = 0; cell < mesh.tetrahedra().size(); ++cell) {
-    out << VTK_TETRA << ' ';
-  }
-  out << "</DataArray></Cells></Piece></UnstructuredGrid></VTKFile>\n";
+  out << "<?xml version=\"1.0\"?>\n"
+         "<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\" "
+         "header_type=\"UInt64\">\n"
+         "  <UnstructuredGrid>\n";
+  writeRegionNames(out, mesh);
+  out << "    <Piece NumberOfPoints=\"" << mesh.nodes().size() << "\" NumberOfCells=\""
+      << mesh.tetrahedra().size() << "\">\n";
+  writePointData(out, fields);
+  writeCellData(out, mesh, fields);
+  writePoints(out, mesh);
+  writeCells(out, mesh);
+  out << "    </Piece>\n"
+         "  </UnstructuredGrid>\n"
+         "</VTKFile>\n";
   out.close();
   if (!out) {
     rejectFile("write", path);

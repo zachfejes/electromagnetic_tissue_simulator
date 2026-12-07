@@ -1,6 +1,7 @@
 #include "ets/core/VtuWriter.hpp"
 
 #include "ScratchDirectory.hpp"
+#include "TestFixtures.hpp"
 #include "VtuTestReader.hpp"
 #include "ets/core/FieldLocation.hpp"
 #include "ets/core/FileError.hpp"
@@ -549,6 +550,22 @@ TEST(VtuWriterFile, ThrowsFileErrorNamingThePathWhenWritingFails) {
               ThrowsMessage<ets::FileError>(
                   AllOf(HasSubstr("cannot write .vtu file \"" + path.string() + "\""),
                         HasSubstr("No space left on device"))));
+}
+
+TEST(VtuWriterLayout, WritesTheReviewedGoldenFileExactly) {
+  // tests/fixtures/vtu/two-regions.vtu was written by hand from D-108 and checked
+  // against VTK's own reader (see the README there).
+  const std::vector<ets::VtuField> fields{
+      {"potential", ets::FieldLocation::Point, 1, {0.0, 0.5, -1.25, 1e-3, 0.1}},
+      {"current_density", ets::FieldLocation::Cell, 3, {1.0, 0.0, -2.5e6, 0.0, 3e-7, 4.0}},
+      {"conductivity", ets::FieldLocation::Cell, 1, {5.8e7, 0.0}}};
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "two-regions.vtu";
+
+  ets::writeVtu(path, twoRegionMesh(), fields);
+
+  EXPECT_EQ(ets::test::fileContents(path),
+            ets::test::fileContents(ets::test::FIXTURE_DIRECTORY / "vtu" / "two-regions.vtu"));
 }
 
 } // namespace
