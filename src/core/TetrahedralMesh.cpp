@@ -81,13 +81,41 @@ void checkRegionKinds(std::span<const Element> elements, Item item, std::span<co
   }
 }
 
-// Whether the name has a UTF-8 continuation byte (0x80 to 0xBF) at the offset.
-bool isContinuationByte(std::string_view name, std::size_t offset) {
+// The range of bytes allowed at a position within a UTF-8 sequence.
+struct ByteRange {
+  unsigned low;
+  unsigned high;
+};
+
+// The range allowed for the continuation byte at `index` (1 to 3) of a sequence
+// with this lead byte. The second byte of some sequences has a narrower range,
+// which rules out overlong forms, surrogates (U+D800 to U+DFFF) and code points
+// above U+10FFFF (table 3-7 of the Unicode standard).
+ByteRange continuationRange(unsigned char lead, std::size_t index) {
+  if (index == 1) {
+    if (lead == 0xE0) {
+      return {.low = 0xA0, .high = 0xBF};
+    }
+    if (lead == 0xED) {
+      return {.low = 0x80, .high = 0x9F};
+    }
+    if (lead == 0xF0) {
+      return {.low = 0x90, .high = 0xBF};
+    }
+    if (lead == 0xF4) {
+      return {.low = 0x80, .high = 0x8F};
+    }
+  }
+  return {.low = 0x80, .high = 0xBF};
+}
+
+// Whether the name has a byte in the range at the offset.
+bool hasByteInRange(std::string_view name, std::size_t offset, ByteRange range) {
   if (offset >= name.size()) {
     return false;
   }
   const auto byte = static_cast<unsigned char>(name[offset]);
-  return byte >= 0x80 && byte <= 0xBF;
+  return byte >= range.low && byte <= range.high;
 }
 
 // The length of the UTF-8 sequence that starts with the lead byte, or 0 if no
@@ -102,7 +130,7 @@ std::size_t sequenceLength(unsigned char lead) {
   if (lead >= 0xE0 && lead <= 0xEF) {
     return 3;
   }
-  if (lead >= 0xF0 && lead <= 0xF7) {
+  if (lead >= 0xF0 && lead <= 0xF4) {
     return 4;
   }
   return 0;
@@ -117,18 +145,9 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
       return offset;
     }
     for (std::size_t index = 1; index < length; ++index) {
-      if (!isContinuationByte(name, offset + index)) {
+      if (!hasByteInRange(name, offset + index, continuationRange(lead, index))) {
         return offset;
       }
-    }
-    if (lead == 0xE0 && static_cast<unsigned char>(name[offset + 1]) < 0xA0) {
-      return offset;
-    }
-    if (lead == 0xED && static_cast<unsigned char>(name[offset + 1]) > 0x9F) {
-      return offset;
-    }
-    if (lead == 0xF0 && static_cast<unsigned char>(name[offset + 1]) < 0x90) {
-      return offset;
     }
     offset += length;
   }

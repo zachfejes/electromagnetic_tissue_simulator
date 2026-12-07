@@ -271,6 +271,9 @@ INSTANTIATE_TEST_SUITE_P(
         BadNameCase{"OverlongThreeByte", "\xE0\x9F\xBF", "is not valid UTF-8 at byte 0"},
         BadNameCase{"Surrogate", "\xED\xA0\x80", "is not valid UTF-8 at byte 0"},
         BadNameCase{"OverlongFourByte", "\xF0\x8F\xBF\xBF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"AboveLargestCodePoint", "\xF4\x90\x80\x80", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"LeadByteF5", "\xF5\x80\x80\x80", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"LeadByteF7", "\xF7\xBF\xBF\xBF", "is not valid UTF-8 at byte 0"},
         BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF", "is not valid UTF-8 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
