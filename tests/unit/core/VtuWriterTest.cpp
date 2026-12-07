@@ -91,4 +91,12 @@ TEST(VtuWriterMesh, DeclaresTheNumberOfPointsAndCells) {
               ElementsAre(Pair("NumberOfCells", "2"), Pair("NumberOfPoints", "5")));
 }
 
+TEST(VtuWriterMesh, DeclaresAVersion1UnstructuredGridWith64BitHeaders) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+
+  EXPECT_THAT(file.fileAttributes,
+              ElementsAre(Pair("byte_order", "LittleEndian"), Pair("header_type", "UInt64"),
+                          Pair("type", "UnstructuredGrid"), Pair("version", "1.0")));
+}
+
 } // namespace

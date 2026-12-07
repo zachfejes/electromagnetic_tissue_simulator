@@ -23,8 +23,10 @@ constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
               std::span<const VtuField> /*fields*/, VtuEncoding /*encoding*/) {
   std::ofstream out(path);
-  out << "<VTKFile><UnstructuredGrid><Piece NumberOfPoints=\"" << mesh.nodes().size()
-      << "\" NumberOfCells=\"" << mesh.tetrahedra().size()
+  out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
+         "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid><Piece "
+         "NumberOfPoints=\""
+      << mesh.nodes().size() << "\" NumberOfCells=\"" << mesh.tetrahedra().size()
       << "\"><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
   for (const Vector3 &node : mesh.nodes()) {
     out << node.x << ' ' << node.y << ' ' << node.z << ' ';
