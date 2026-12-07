@@ -443,4 +443,36 @@ INSTANTIATE_TEST_SUITE_P(
         NonFiniteValueCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-inf"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
+struct CheckOrderCase {
+  std::string name;
+  std::vector<ets::VtuField> fields;
+  std::string reported;
+};
+
+class VtuWriterCheckOrder : public ::testing::TestWithParam<CheckOrderCase> {};
+
+TEST_P(VtuWriterCheckOrder, ReportsTheFirstProblemInCheckOrder) {
+  expectFieldsRejected(GetParam().fields, GetParam().reported);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterCheckOrder,
+    ::testing::Values(CheckOrderCase{"EarlierFieldFirst",
+                                     {{"potential", ets::FieldLocation::Point, 1, {1.0}},
+                                      {"", ets::FieldLocation::Cell, 1, {1.0, 2.0}}},
+                                     "fields[0].values: has 1 values"},
+                      CheckOrderCase{"NameBeforeComponents",
+                                     {{"", ets::FieldLocation::Cell, 2, {1.0, 2.0, 3.0, 4.0}}},
+                                     "fields[0].name: must not be empty"},
+                      CheckOrderCase{"ComponentsBeforeValueCount",
+                                     {{"potential", ets::FieldLocation::Cell, 2, {1.0, 2.0}}},
+                                     "fields[0].components: must be 1 or 3, not 2"},
+                      CheckOrderCase{"ValueCountBeforeValues",
+                                     {{"potential",
+                                       ets::FieldLocation::Cell,
+                                       1,
+                                       {std::numeric_limits<double>::quiet_NaN()}}},
+                                     "fields[0].values: has 1 values"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
 } // namespace
