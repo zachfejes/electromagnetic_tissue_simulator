@@ -154,8 +154,39 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
   return std::nullopt;
 }
 
+// The byte offset of the first control character in the name.
+std::optional<std::size_t> findControlCharacter(std::string_view name) {
+  for (std::size_t offset = 0; offset < name.size(); ++offset) {
+    if (static_cast<unsigned char>(name[offset]) < 0x20) {
+      return offset;
+    }
+  }
+  return std::nullopt;
+}
+
+// The name with each control character written as \xNN, for quoting in a message.
+std::string escapedName(std::string_view name) {
+  std::string escaped;
+  for (const char character : name) {
+    if (static_cast<unsigned char>(character) < 0x20) {
+      escaped += std::format("\\x{:02X}", static_cast<unsigned char>(character));
+    } else {
+      escaped += character;
+    }
+  }
+  return escaped;
+}
+
 // Checks 5 and 6.
 void checkRegionNames(std::span<const Region> regions) {
+  for (std::size_t index = 0; index < regions.size(); ++index) {
+    const std::string &name = regions[index].name;
+    if (const std::optional<std::size_t> offset = findControlCharacter(name)) {
+      reject(Reason::ControlCharacterInRegionName, Item::Region, index,
+             std::format("name \"{}\" contains control character U+{:04X} at byte {}",
+                         escapedName(name), static_cast<unsigned char>(name[*offset]), *offset));
+    }
+  }
   for (std::size_t index = 0; index < regions.size(); ++index) {
     if (regions[index].name.empty()) {
       reject(Reason::EmptyRegionName, Item::Region, index, "has an empty name");

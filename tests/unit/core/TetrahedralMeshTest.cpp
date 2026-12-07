@@ -277,6 +277,27 @@ INSTANTIATE_TEST_SUITE_P(
         BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF", "is not valid UTF-8 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
+class TetrahedralMeshControlCharacterInRegionName : public ::testing::TestWithParam<BadNameCase> {};
+
+TEST_P(TetrahedralMeshControlCharacterInRegionName, RejectsTheNameNamingTheCharacter) {
+  const BadNameCase &invalid = GetParam();
+
+  expectRegionNameRejected(invalid.text, Reason::ControlCharacterInRegionName,
+                           invalid.expectedDetail);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    TetrahedralMesh, TetrahedralMeshControlCharacterInRegionName,
+    ::testing::Values(
+        BadNameCase{"Null", std::string("a\0b", 3), "contains control character U+0000 at byte 1"},
+        BadNameCase{"StartOfHeading", "\x01", "contains control character U+0001 at byte 0"},
+        BadNameCase{"Tab", "a\tb", "contains control character U+0009 at byte 1"},
+        BadNameCase{"LineFeed", "a\nb", "contains control character U+000A at byte 1"},
+        BadNameCase{"UnitSeparator", "\x1F", "contains control character U+001F at byte 0"},
+        BadNameCase{"AfterAMultiByteCharacter", "\xC3\xA4\x01",
+                    "contains control character U+0001 at byte 2"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion) {
   MeshParts parts = validParts();
   parts.regions[1].name = "copper";

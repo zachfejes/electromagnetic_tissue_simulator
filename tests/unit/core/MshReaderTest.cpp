@@ -297,6 +297,8 @@ INSTANTIATE_TEST_SUITE_P(
                             Reason::TriangleNotOnTetrahedronFace, Item::Triangle, 0, 42, 300},
         ValidationErrorCase{"invalid-triangle-not-a-face.msh", Reason::TriangleNotOnTetrahedronFace,
                             Item::Triangle, 0, 42, 300},
+        ValidationErrorCase{"invalid-control-character-in-name.msh",
+                            Reason::ControlCharacterInRegionName, Item::Region, 0, 8, 2},
         ValidationErrorCase{"invalid-utf8-name.msh", Reason::InvalidUtf8RegionName, Item::Region, 1,
                             9, 1},
         ValidationErrorCase{"invalid-empty-group.msh", Reason::EmptyRegion, Item::Region, 1, 9, 6},
