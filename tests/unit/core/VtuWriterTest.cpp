@@ -3,6 +3,7 @@
 #include "ScratchDirectory.hpp"
 #include "VtuTestReader.hpp"
 #include "ets/core/FieldLocation.hpp"
+#include "ets/core/FileError.hpp"
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
@@ -26,6 +27,7 @@
 
 namespace {
 
+using ::testing::AllOf;
 using ::testing::Contains;
 using ::testing::ElementsAre;
 using ::testing::EndsWith;
@@ -525,6 +527,16 @@ TEST(VtuWriterFile, ReplacesALongerExistingFileCompletely) {
   const std::string contents = ets::test::fileContents(path);
   EXPECT_THAT(contents, Not(HasSubstr("#")));
   EXPECT_THAT(contents, EndsWith("</VTKFile>\n"));
+}
+
+TEST(VtuWriterFile, ThrowsFileErrorNamingThePathWhenItCannotBeOpened) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "missing-directory" / "mesh.vtu";
+
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS); },
+              ThrowsMessage<ets::FileError>(
+                  AllOf(HasSubstr("cannot open .vtu file \"" + path.string() + "\""),
+                        HasSubstr("No such file or directory"))));
 }
 
 } // namespace

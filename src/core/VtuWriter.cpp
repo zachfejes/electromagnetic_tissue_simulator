@@ -2,6 +2,7 @@
 
 #include "NameText.hpp"
 #include "ets/core/FieldLocation.hpp"
+#include "ets/core/FileError.hpp"
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/MeshIndex.hpp"
 #include "ets/core/Region.hpp"
@@ -12,6 +13,7 @@
 #include "ets/core/VtuField.hpp"
 
 #include <array>
+#include <cerrno>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
@@ -24,6 +26,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace ets {
@@ -171,6 +174,10 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   }
   checkFields(fields, mesh);
   std::ofstream out(path);
+  if (!out) {
+    throw FileError("cannot open .vtu file \"" + path.string() +
+                    "\": " + std::generic_category().message(errno));
+  }
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
   const std::vector<std::string_view> names = volumeNames(mesh);
