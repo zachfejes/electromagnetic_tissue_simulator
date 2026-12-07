@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <span>
 #include <string>
@@ -473,6 +474,43 @@ INSTANTIATE_TEST_SUITE_P(
                                        1,
                                        {std::numeric_limits<double>::quiet_NaN()}}},
                                      "fields[0].values: has 1 values"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
+// Writes text to a file, replacing anything already there.
+void writeTextFile(const std::filesystem::path &path, const std::string &text) {
+  std::ofstream(path) << text;
+}
+
+struct RejectedCallCase {
+  std::string name;
+  std::string fileName;
+  std::vector<ets::VtuField> fields;
+  ets::VtuEncoding encoding;
+};
+
+class VtuWriterRejectedCall : public ::testing::TestWithParam<RejectedCallCase> {};
+
+TEST_P(VtuWriterRejectedCall, LeavesAnExistingFileUntouched) {
+  const std::string previousContents = "previous contents\n";
+  const std::string expectedContents = "previous contents\n";
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / GetParam().fileName;
+  writeTextFile(path, previousContents);
+
+  EXPECT_THROW(ets::writeVtu(path, twoRegionMesh(), GetParam().fields, GetParam().encoding),
+               ets::InvalidArgumentError);
+
+  EXPECT_EQ(ets::test::fileContents(path), expectedContents);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterRejectedCall,
+    ::testing::Values(RejectedCallCase{"InvalidField",
+                                       "mesh.vtu",
+                                       {{"", ets::FieldLocation::Cell, 1, {1.0, 2.0}}},
+                                       ets::VtuEncoding::Ascii},
+                      RejectedCallCase{"BinaryEncoding", "mesh.vtu", {}, ets::VtuEncoding::Binary},
+                      RejectedCallCase{"WrongExtension", "mesh.txt", {}, ets::VtuEncoding::Ascii}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
 } // namespace
