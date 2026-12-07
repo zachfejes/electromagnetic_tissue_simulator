@@ -99,4 +99,13 @@ TEST(VtuWriterMesh, DeclaresAVersion1UnstructuredGridWith64BitHeaders) {
                           Pair("type", "UnstructuredGrid"), Pair("version", "1.0")));
 }
 
+TEST(VtuWriterRegions, NumbersEachCellsRegionAmongTheVolumeRegionsOnly) {
+  // Mesh regions copper (0), terminal (1, a surface), air (2): air is the second volume.
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+
+  const ets::test::VtuArray &region = ets::test::arrayNamed(file.cellData, "region");
+  EXPECT_THAT(region.attributes, Contains(Pair("type", "UInt32")));
+  EXPECT_THAT(ets::test::integersOf(region), ElementsAre(0, 1));
+}
+
 } // namespace

@@ -1,6 +1,7 @@
 #include "ets/core/VtuWriter.hpp"
 
 #include "ets/core/MeshIndex.hpp"
+#include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
 #include "ets/core/Vector3.hpp"
@@ -8,15 +9,30 @@
 #include "ets/core/VtuField.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <span>
+#include <vector>
 
 namespace ets {
 namespace {
 
 constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
 constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
+
+/// Numbers the volume regions 0…V−1 in mesh order (D-103): the result maps a mesh
+/// region index to that number. Entries for surface regions are unused.
+std::vector<std::uint32_t> volumeNumbers(const TetrahedralMesh &mesh) {
+  std::vector<std::uint32_t> numbers(mesh.regions().size());
+  std::uint32_t next = 0;
+  for (std::size_t region = 0; region < numbers.size(); ++region) {
+    if (mesh.regions()[region].kind == RegionKind::Volume) {
+      numbers[region] = next++;
+    }
+  }
+  return numbers;
+}
 
 } // namespace
 
@@ -27,7 +43,12 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid><Piece "
          "NumberOfPoints=\""
       << mesh.nodes().size() << "\" NumberOfCells=\"" << mesh.tetrahedra().size()
-      << "\"><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
+      << "\"><CellData><DataArray type=\"UInt32\" Name=\"region\">";
+  const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
+  for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+    out << numbers[tetrahedron.region] << ' ';
+  }
+  out << "</DataArray></CellData><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
   for (const Vector3 &node : mesh.nodes()) {
     out << node.x << ' ' << node.y << ' ' << node.z << ' ';
   }
