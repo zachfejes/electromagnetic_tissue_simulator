@@ -9,6 +9,7 @@
 #include "ets/core/Tetrahedron.hpp"
 #include "ets/core/Triangle.hpp"
 #include "ets/core/Vector3.hpp"
+#include "ets/core/VtuEncoding.hpp"
 #include "ets/core/VtuField.hpp"
 
 #include <gmock/gmock.h>
@@ -280,6 +281,14 @@ TEST(VtuWriterAcceptedPath, AcceptsAVtuPathWithOtherDotsInItsName) {
   ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
 
   EXPECT_TRUE(std::filesystem::exists(path));
+}
+
+TEST(VtuWriterRejectedEncoding, ThrowsInvalidArgumentErrorForBinaryUntilItIsSupported) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS, ets::VtuEncoding::Binary); },
+              ThrowsMessage<ets::InvalidArgumentError>(HasSubstr("encoding: binary")));
 }
 
 } // namespace

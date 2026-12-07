@@ -108,9 +108,12 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
 } // namespace
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
-              std::span<const VtuField> fields, VtuEncoding /*encoding*/) {
+              std::span<const VtuField> fields, VtuEncoding encoding) {
   if (path.extension() != ".vtu") {
     throw InvalidArgumentError("path \"" + path.string() + "\": must end in \".vtu\"");
+  }
+  if (encoding == VtuEncoding::Binary) {
+    throw InvalidArgumentError("encoding: binary .vtu output is not supported yet");
   }
   std::ofstream out(path);
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
