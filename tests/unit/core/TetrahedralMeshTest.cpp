@@ -243,10 +243,13 @@ TEST_P(TetrahedralMeshInvalidUtf8RegionName, RejectsTheNameNamingTheByte) {
 
 INSTANTIATE_TEST_SUITE_P(
     TetrahedralMesh, TetrahedralMeshInvalidUtf8RegionName,
-    ::testing::Values(BadNameCase{"LoneContinuationByte", "a\x80", "is not valid UTF-8 at byte 1"},
-                      BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"},
-                      BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF",
-                                  "is not valid UTF-8 at byte 2"}),
+    ::testing::Values(
+        BadNameCase{"LoneContinuationByte", "a\x80", "is not valid UTF-8 at byte 1"},
+        BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"},
+        BadNameCase{"SecondByteBelowRange", "\xC3(", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"SecondByteAboveRange", "\xC3\xC0", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"TruncatedAtTheEnd", "ab\xC3", "is not valid UTF-8 at byte 2"},
+        BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF", "is not valid UTF-8 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion) {
