@@ -15,6 +15,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
@@ -323,5 +324,39 @@ INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterRejectedComponents,
                                            BadComponentsCase{"Four", 4},
                                            BadComponentsCase{"Negative", -1}),
                          [](const auto &paramInfo) { return paramInfo.param.name; });
+
+struct BadValueCountCase {
+  std::string name;
+  ets::FieldLocation location;
+  int components;
+  std::size_t valueCount;
+  std::string problem;
+};
+
+class VtuWriterRejectedValueCount : public ::testing::TestWithParam<BadValueCountCase> {};
+
+TEST_P(VtuWriterRejectedValueCount, ThrowsInvalidArgumentErrorNamingTheField) {
+  const BadValueCountCase &testCase = GetParam();
+  const ets::VtuField field{"field", testCase.location, testCase.components,
+                            std::vector<double>(testCase.valueCount, 1.0)};
+
+  expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].values: " + testCase.problem);
+}
+
+// The mesh has 5 nodes and 2 tetrahedra.
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterRejectedValueCount,
+    ::testing::Values(
+        BadValueCountCase{"PointScalarWithOneValuePerCell", ets::FieldLocation::Point, 1, 2,
+                          "has 2 values, but 5 nodes with 1 component need 5"},
+        BadValueCountCase{"CellScalarWithOneValuePerNode", ets::FieldLocation::Cell, 1, 5,
+                          "has 5 values, but 2 tetrahedra with 1 component need 2"},
+        BadValueCountCase{"PointVectorWithOneValuePerNode", ets::FieldLocation::Point, 3, 5,
+                          "has 5 values, but 5 nodes with 3 components need 15"},
+        BadValueCountCase{"CellVectorWithOneValueTooMany", ets::FieldLocation::Cell, 3, 7,
+                          "has 7 values, but 2 tetrahedra with 3 components need 6"},
+        BadValueCountCase{"NoValues", ets::FieldLocation::Point, 1, 0,
+                          "has 0 values, but 5 nodes with 1 component need 5"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
 
 } // namespace

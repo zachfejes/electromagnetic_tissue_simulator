@@ -36,12 +36,23 @@ constexpr std::size_t MAX_DOUBLE_TEXT = 32;
   throw InvalidArgumentError("fields[" + std::to_string(index) + "]." + member + ": " + problem);
 }
 
-/// Checks every field (D-67, D-104, D-105).
-void checkFields(std::span<const VtuField> fields) {
+/// Checks every field against the mesh (D-67, D-104, D-105).
+void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) {
   for (std::size_t index = 0; index < fields.size(); ++index) {
     const VtuField &field = fields[index];
     if (field.components != 1 && field.components != 3) {
       rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
+    }
+    const bool atPoints = field.location == FieldLocation::Point;
+    const std::size_t items = atPoints ? mesh.nodes().size() : mesh.tetrahedra().size();
+    const auto components = static_cast<std::size_t>(field.components);
+    if (field.values.size() != items * components) {
+      rejectField(index, "values",
+                  "has " + std::to_string(field.values.size()) + " values, but " +
+                      std::to_string(items) + (atPoints ? " nodes" : " tetrahedra") + " with " +
+                      std::to_string(components) +
+                      (components == 1 ? " component" : " components") + " need " +
+                      std::to_string(items * components));
     }
   }
 }
@@ -131,7 +142,7 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   if (encoding == VtuEncoding::Binary) {
     throw InvalidArgumentError("encoding: binary .vtu output is not supported yet");
   }
-  checkFields(fields);
+  checkFields(fields, mesh);
   std::ofstream out(path);
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
