@@ -54,7 +54,8 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
     if (field.location != location) {
       continue;
     }
-    out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\">";
+    out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\" NumberOfComponents=\""
+        << field.components << "\">";
     for (const double value : field.values) {
       out << value << ' ';
     }

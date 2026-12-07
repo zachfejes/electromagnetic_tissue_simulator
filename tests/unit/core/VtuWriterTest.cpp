@@ -156,4 +156,15 @@ TEST(VtuWriterFields, WritesACellScalarFieldAsCellData) {
   EXPECT_THAT(ets::test::doublesOf(conductivity), ElementsAre(5.8e7, 0.0));
 }
 
+TEST(VtuWriterFields, DeclaresAVectorFieldsThreeComponents) {
+  const std::vector<ets::VtuField> fields{
+      {"current_density", ets::FieldLocation::Cell, 3, {1.0, 2.0, 3.0, -4.0, -5.0, -6.0}}};
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+
+  const ets::test::VtuArray &current = ets::test::arrayNamed(file.cellData, "current_density");
+  EXPECT_THAT(current.attributes, Contains(Pair("NumberOfComponents", "3")));
+  EXPECT_THAT(ets::test::doublesOf(current), ElementsAre(1.0, 2.0, 3.0, -4.0, -5.0, -6.0));
+}
+
 } // namespace
