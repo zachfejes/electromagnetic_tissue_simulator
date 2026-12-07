@@ -28,8 +28,10 @@ namespace {
 
 using ::testing::Contains;
 using ::testing::ElementsAre;
+using ::testing::EndsWith;
 using ::testing::HasSubstr;
 using ::testing::IsSupersetOf;
+using ::testing::Not;
 using ::testing::Pair;
 using ::testing::ThrowsMessage;
 
@@ -512,5 +514,17 @@ INSTANTIATE_TEST_SUITE_P(
                       RejectedCallCase{"BinaryEncoding", "mesh.vtu", {}, ets::VtuEncoding::Binary},
                       RejectedCallCase{"WrongExtension", "mesh.txt", {}, ets::VtuEncoding::Ascii}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
+
+TEST(VtuWriterFile, ReplacesALongerExistingFileCompletely) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+  writeTextFile(path, std::string(100000, '#'));
+
+  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
+
+  const std::string contents = ets::test::fileContents(path);
+  EXPECT_THAT(contents, Not(HasSubstr("#")));
+  EXPECT_THAT(contents, EndsWith("</VTKFile>\n"));
+}
 
 } // namespace
