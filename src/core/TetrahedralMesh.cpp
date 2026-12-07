@@ -111,7 +111,8 @@ std::size_t sequenceLength(unsigned char lead) {
 // The byte offset of the first sequence in the name that isn't valid UTF-8.
 std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
   for (std::size_t offset = 0; offset < name.size();) {
-    const std::size_t length = sequenceLength(static_cast<unsigned char>(name[offset]));
+    const auto lead = static_cast<unsigned char>(name[offset]);
+    const std::size_t length = sequenceLength(lead);
     if (length == 0) {
       return offset;
     }
@@ -119,6 +120,9 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
       if (!isContinuationByte(name, offset + index)) {
         return offset;
       }
+    }
+    if (lead == 0xE0 && static_cast<unsigned char>(name[offset + 1]) < 0xA0) {
+      return offset;
     }
     offset += length;
   }
