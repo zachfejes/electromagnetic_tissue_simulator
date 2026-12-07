@@ -419,4 +419,28 @@ INSTANTIATE_TEST_SUITE_P(
                       DuplicateNameCase{"OtherLocation", ets::FieldLocation::Cell}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
+struct NonFiniteValueCase {
+  std::string name;
+  double value;
+  std::string text;
+};
+
+class VtuWriterRejectedValue : public ::testing::TestWithParam<NonFiniteValueCase> {};
+
+TEST_P(VtuWriterRejectedValue, ThrowsInvalidArgumentErrorNamingTheFieldAndIndex) {
+  const ets::VtuField field{
+      "current_density", ets::FieldLocation::Cell, 3, {1.0, 2.0, 3.0, 4.0, GetParam().value, 6.0}};
+
+  expectFieldsRejected({VALID_POINT_FIELD, field},
+                       "fields[1].values[4]: must be finite, not " + GetParam().text);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterRejectedValue,
+    ::testing::Values(
+        NonFiniteValueCase{"NotANumber", std::numeric_limits<double>::quiet_NaN(), "nan"},
+        NonFiniteValueCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "inf"},
+        NonFiniteValueCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-inf"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
 } // namespace

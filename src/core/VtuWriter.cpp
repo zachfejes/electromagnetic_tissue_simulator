@@ -13,6 +13,7 @@
 
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -34,6 +35,13 @@ constexpr std::string_view REGION_ARRAY_NAME = "region";
 constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
 /// Longest shortest-form double, such as -2.2250738585072014e-308 (24 characters), with room.
 constexpr std::size_t MAX_DOUBLE_TEXT = 32;
+
+/// A double in the shortest form that reads back exactly, independent of the locale (D-106).
+std::string doubleText(double value) {
+  std::array<char, MAX_DOUBLE_TEXT> text{};
+  const std::to_chars_result result = std::to_chars(text.data(), text.data() + text.size(), value);
+  return {text.data(), result.ptr};
+}
 
 /// Throws InvalidArgumentError naming one member of one field, such as `fields[2].name`.
 [[noreturn]] void rejectField(std::size_t index, const std::string &member,
@@ -76,6 +84,12 @@ void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) 
                       (components == 1 ? " component" : " components") + " need " +
                       std::to_string(items * components));
     }
+    for (std::size_t value = 0; value < field.values.size(); ++value) {
+      if (!std::isfinite(field.values[value])) {
+        rejectField(index, "values[" + std::to_string(value) + "]",
+                    "must be finite, not " + doubleText(field.values[value]));
+      }
+    }
   }
 }
 
@@ -104,14 +118,6 @@ std::string xmlEscaped(std::string_view text) {
     }
   }
   return escaped;
-}
-
-/// Writes a double in the shortest form that reads back exactly, independent of
-/// the locale (D-106).
-void writeDouble(std::ostream &out, double value) {
-  std::array<char, MAX_DOUBLE_TEXT> text{};
-  const std::to_chars_result result = std::to_chars(text.data(), text.data() + text.size(), value);
-  out.write(text.data(), result.ptr - text.data());
 }
 
 /// Numbers the volume regions 0…V−1 in mesh order (D-103): the result maps a mesh
@@ -147,8 +153,7 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
     out << "<DataArray type=\"Float64\" Name=\"" << xmlEscaped(field.name)
         << "\" NumberOfComponents=\"" << field.components << "\">";
     for (const double value : field.values) {
-      writeDouble(out, value);
-      out << ' ';
+      out << doubleText(value) << ' ';
     }
     out << "</DataArray>";
   }
@@ -190,8 +195,7 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   out << "</CellData><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
   for (const Vector3 &node : mesh.nodes()) {
     for (const double coordinate : {node.x, node.y, node.z}) {
-      writeDouble(out, coordinate);
-      out << ' ';
+      out << doubleText(coordinate) << ' ';
     }
   }
   out << "</DataArray></Points><Cells>"
