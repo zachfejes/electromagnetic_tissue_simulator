@@ -259,6 +259,15 @@ INSTANTIATE_TEST_SUITE_P(
         BadNameCase{"SecondByteBelowRange", "\xC3(", "is not valid UTF-8 at byte 0"},
         BadNameCase{"SecondByteAboveRange", "\xC3\xC0", "is not valid UTF-8 at byte 0"},
         BadNameCase{"TruncatedAtTheEnd", "ab\xC3", "is not valid UTF-8 at byte 2"},
+        BadNameCase{"SecondOfThreeBytesBelowRange", "\xE2(\xAC", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"ThirdByteBelowRange",
+                    "\xE2\x82"
+                    "a",
+                    "is not valid UTF-8 at byte 0"},
+        BadNameCase{"ThirdByteAboveRange", "\xE2\x82\xC0", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"TruncatedThreeByte", "\xE2\x82", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"FourthByteBelowRange", "\xF0\x9F\x98(", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"TruncatedFourByte", "\xF0\x9F\x98", "is not valid UTF-8 at byte 0"},
         BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF", "is not valid UTF-8 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
