@@ -207,7 +207,12 @@ TEST_P(TetrahedralMeshAcceptedRegionName, StoresTheName) {
 INSTANTIATE_TEST_SUITE_P(TetrahedralMesh, TetrahedralMeshAcceptedRegionName,
                          ::testing::Values(NameCase{"Accented", "Kupfer \xC3\xA4"},
                                            NameCase{"NoBreakSpace", "\xC2\xA0"},
-                                           NameCase{"LargestTwoByte", "\xDF\xBF"}),
+                                           NameCase{"LargestTwoByte", "\xDF\xBF"},
+                                           NameCase{"SmallestThreeByte", "\xE0\xA0\x80"},
+                                           NameCase{"EuroSign", "\xE2\x82\xAC"},
+                                           NameCase{"BelowSurrogates", "\xED\x9F\xBF"},
+                                           NameCase{"AboveSurrogates", "\xEE\x80\x80"},
+                                           NameCase{"LargestThreeByte", "\xEF\xBF\xBF"}),
                          [](const auto &paramInfo) { return paramInfo.param.name; });
 
 // Expects a mesh whose region 1 has the given name to be rejected for the

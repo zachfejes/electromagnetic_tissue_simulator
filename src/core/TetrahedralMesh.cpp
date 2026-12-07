@@ -98,6 +98,8 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
       offset += 1;
     } else if (lead >= 0xC2 && lead <= 0xDF && isContinuationByte(name, offset + 1)) {
       offset += 2;
+    } else if (lead >= 0xE0 && lead <= 0xEF) {
+      offset += 3;
     } else {
       return offset;
     }
