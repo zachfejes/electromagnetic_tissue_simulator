@@ -9,6 +9,8 @@
 #include "ets/core/VtuEncoding.hpp"
 #include "ets/core/VtuField.hpp"
 
+#include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -23,6 +25,16 @@ namespace {
 
 constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
 constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
+/// Longest shortest-form double, such as -2.2250738585072014e-308 (24 characters), with room.
+constexpr std::size_t MAX_DOUBLE_TEXT = 32;
+
+/// Writes a double in the shortest form that reads back exactly, independent of
+/// the locale (D-106).
+void writeDouble(std::ostream &out, double value) {
+  std::array<char, MAX_DOUBLE_TEXT> text{};
+  const std::to_chars_result result = std::to_chars(text.data(), text.data() + text.size(), value);
+  out.write(text.data(), result.ptr - text.data());
+}
 
 /// Numbers the volume regions 0…V−1 in mesh order (D-103): the result maps a mesh
 /// region index to that number. Entries for surface regions are unused.
@@ -57,7 +69,8 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
     out << "<DataArray type=\"Float64\" Name=\"" << field.name << "\" NumberOfComponents=\""
         << field.components << "\">";
     for (const double value : field.values) {
-      out << value << ' ';
+      writeDouble(out, value);
+      out << ' ';
     }
     out << "</DataArray>";
   }
@@ -91,7 +104,10 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   writeFields(out, fields, FieldLocation::Cell);
   out << "</CellData><Points><DataArray type=\"Float64\" NumberOfComponents=\"3\">";
   for (const Vector3 &node : mesh.nodes()) {
-    out << node.x << ' ' << node.y << ' ' << node.z << ' ';
+    for (const double coordinate : {node.x, node.y, node.z}) {
+      writeDouble(out, coordinate);
+      out << ' ';
+    }
   }
   out << "</DataArray></Points><Cells>"
          "<DataArray type=\"Int64\" Name=\"connectivity\">";

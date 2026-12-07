@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -165,6 +166,61 @@ TEST(VtuWriterFields, DeclaresAVectorFieldsThreeComponents) {
   const ets::test::VtuArray &current = ets::test::arrayNamed(file.cellData, "current_density");
   EXPECT_THAT(current.attributes, Contains(Pair("NumberOfComponents", "3")));
   EXPECT_THAT(ets::test::doublesOf(current), ElementsAre(1.0, 2.0, 3.0, -4.0, -5.0, -6.0));
+}
+
+TEST(VtuWriterNumbers, WritesFieldValuesThatReadBackExactly) {
+  // Values whose shortest exact text needs many digits, or is easy to get wrong.
+  const std::vector<double> values{0.1,
+                                   1.0 / 3.0,
+                                   -0.0,
+                                   std::numeric_limits<double>::denorm_min(),
+                                   std::numeric_limits<double>::min(),
+                                   std::numeric_limits<double>::max(),
+                                   std::numeric_limits<double>::lowest(),
+                                   123456789.12345679,
+                                   -2.5e-300,
+                                   6.02214076e23,
+                                   0.3,
+                                   -1.0 / 7.0,
+                                   1e-5,
+                                   9007199254740992.0,
+                                   2.0 / 3.0};
+  const std::vector<ets::VtuField> fields{{"awkward", ets::FieldLocation::Point, 3, values}};
+  const std::vector<std::uint64_t> expectedBits =
+      ets::test::bitsOf({0.1, 1.0 / 3.0, -0.0, std::numeric_limits<double>::denorm_min(),
+                         std::numeric_limits<double>::min(), std::numeric_limits<double>::max(),
+                         std::numeric_limits<double>::lowest(), 123456789.12345679, -2.5e-300,
+                         6.02214076e23, 0.3, -1.0 / 7.0, 1e-5, 9007199254740992.0, 2.0 / 3.0});
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+
+  EXPECT_EQ(
+      ets::test::bitsOf(ets::test::doublesOf(ets::test::arrayNamed(file.pointData, "awkward"))),
+      expectedBits);
+}
+
+TEST(VtuWriterNumbers, WritesCoordinatesThatReadBackExactly) {
+  // The two-region mesh scaled by 1/3 and moved by (0.1, -0.7, 1e-9): no coordinate is short.
+  constexpr double THIRD = 1.0 / 3.0;
+  constexpr double X = 0.1;
+  constexpr double Y = -0.7;
+  constexpr double Z = 1e-9;
+  const ets::TetrahedralMesh mesh{{{X, Y, Z},
+                                   {X + THIRD, Y, Z},
+                                   {X, Y + THIRD, Z},
+                                   {X, Y, Z + THIRD},
+                                   {X + THIRD, Y + THIRD, Z + THIRD}},
+                                  {{{0, 1, 2, 3}, 0}, {{1, 2, 3, 4}, 0}},
+                                  {},
+                                  {{"copper", ets::RegionKind::Volume, std::nullopt}}};
+  const std::vector<std::uint64_t> expectedBits = ets::test::bitsOf(
+      {0.1, -0.7, 1e-9, 0.1 + (1.0 / 3.0), -0.7, 1e-9, 0.1, -0.7 + (1.0 / 3.0), 1e-9, 0.1, -0.7,
+       1e-9 + (1.0 / 3.0), 0.1 + (1.0 / 3.0), -0.7 + (1.0 / 3.0), 1e-9 + (1.0 / 3.0)});
+
+  const ets::test::VtuFile file = writeAndRead(mesh, NO_FIELDS);
+
+  ASSERT_EQ(file.points.size(), 1U);
+  EXPECT_EQ(ets::test::bitsOf(ets::test::doublesOf(file.points[0])), expectedBits);
 }
 
 } // namespace

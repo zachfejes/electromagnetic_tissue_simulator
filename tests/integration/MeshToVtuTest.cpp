@@ -4,15 +4,23 @@
 #include "ScratchDirectory.hpp"
 #include "TestFixtures.hpp"
 #include "VtuTestReader.hpp"
+#include "ets/core/BoxMeshGenerator.hpp"
+#include "ets/core/BoxMeshSpec.hpp"
+#include "ets/core/FieldLocation.hpp"
 #include "ets/core/MeshScenarioCheck.hpp"
 #include "ets/core/MshReader.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
+#include "ets/core/Vector3.hpp"
 #include "ets/core/VtuField.hpp"
 #include "ets/core/VtuWriter.hpp"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -45,6 +53,75 @@ TEST(MeshToVtu, WritesAGmshMeshWithItsGeometryAndVolumeRegions) {
               ElementsAre(0, 0));
   EXPECT_THAT(ets::test::stringsOf(ets::test::arrayNamed(file.fieldData, "region_names")),
               ElementsAre("copper"));
+}
+
+// A two-layer box, rotated, moved and perturbed, so no coordinate is short or
+// axis-aligned (D-65, D-69).
+ets::BoxMeshSpec distortedBoxSpec() {
+  return ets::BoxMeshSpec{
+      .minCorner = {0.01, -0.02, 0.003},
+      .layerAxis = ets::Axis::Y,
+      .layers = {{.name = "copper", .thickness = 0.001, .cells = 1},
+                 {.name = "air", .thickness = 0.002, .cells = 2}},
+      .crossSectionSize = {0.002, 0.003},
+      .crossSectionCells = {2, 2},
+      .transform = ets::BoxTransform{.rotationAxis = {1.0, 2.0, 3.0},
+                                     .rotationAngle = 0.7,
+                                     .translation = {0.5, -0.25, 0.125}},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.15, .seed = 2026},
+  };
+}
+
+std::vector<double> coordinatesOf(const ets::TetrahedralMesh &mesh) {
+  std::vector<double> coordinates;
+  for (const ets::Vector3 &node : mesh.nodes()) {
+    coordinates.insert(coordinates.end(), {node.x, node.y, node.z});
+  }
+  return coordinates;
+}
+
+std::vector<std::int64_t> connectivityOf(const ets::TetrahedralMesh &mesh) {
+  std::vector<std::int64_t> connectivity;
+  for (const ets::Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+    connectivity.insert(connectivity.end(), tetrahedron.nodes.begin(), tetrahedron.nodes.end());
+  }
+  return connectivity;
+}
+
+TEST(MeshToVtu, WritesADistortedGeneratedBoxAndItsFieldsExactly) {
+  const ets::TetrahedralMesh mesh = ets::generateBoxMesh(distortedBoxSpec());
+  std::vector<double> potential;
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    potential.push_back(std::sqrt(static_cast<double>(node) + 0.5));
+  }
+  std::vector<double> currentDensity;
+  for (std::size_t cell = 0; cell < mesh.tetrahedra().size(); ++cell) {
+    const double base = 1.0 / (static_cast<double>(cell) + 3.0);
+    currentDensity.insert(currentDensity.end(), {base, -base / 7.0, base * 1e-12});
+  }
+  const std::vector<ets::VtuField> fields{
+      {"potential", ets::FieldLocation::Point, 1, potential},
+      {"current_density", ets::FieldLocation::Cell, 3, currentDensity}};
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "box.vtu";
+
+  ets::writeVtu(path, mesh, fields);
+
+  // A round trip: the expected values are the inputs, which writeVtu takes as const.
+  const ets::test::VtuFile file = ets::test::readVtuFile(path);
+  ASSERT_EQ(file.points.size(), 1U);
+  EXPECT_EQ(ets::test::bitsOf(ets::test::doublesOf(file.points[0])),
+            ets::test::bitsOf(coordinatesOf(mesh)));
+  EXPECT_EQ(ets::test::integersOf(ets::test::arrayNamed(file.cells, "connectivity")),
+            connectivityOf(mesh));
+  EXPECT_EQ(
+      ets::test::bitsOf(ets::test::doublesOf(ets::test::arrayNamed(file.pointData, "potential"))),
+      ets::test::bitsOf(potential));
+  EXPECT_EQ(ets::test::bitsOf(
+                ets::test::doublesOf(ets::test::arrayNamed(file.cellData, "current_density"))),
+            ets::test::bitsOf(currentDensity));
+  EXPECT_THAT(ets::test::stringsOf(ets::test::arrayNamed(file.fieldData, "region_names")),
+              ElementsAre("copper", "air"));
 }
 
 } // namespace
