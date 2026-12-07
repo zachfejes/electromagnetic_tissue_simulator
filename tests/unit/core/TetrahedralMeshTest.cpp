@@ -184,6 +184,131 @@ TEST(TetrahedralMeshRejectedRegions, RejectsAnEmptyRegionName) {
   expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
 }
 
+struct NameCase {
+  std::string name;
+  std::string text;
+};
+
+class TetrahedralMeshAcceptedRegionName : public ::testing::TestWithParam<NameCase> {};
+
+TEST_P(TetrahedralMeshAcceptedRegionName, StoresTheName) {
+  const NameCase &accepted = GetParam();
+  MeshParts parts = validParts();
+  parts.regions[1].name = accepted.text;
+
+  const ets::TetrahedralMesh mesh = build(std::move(parts));
+
+  EXPECT_EQ(mesh.regions()[1].name, accepted.text);
+}
+
+// Valid UTF-8 without control characters, including the code points on each
+// side of every rule (D-100).
+INSTANTIATE_TEST_SUITE_P(TetrahedralMesh, TetrahedralMeshAcceptedRegionName,
+                         ::testing::Values(NameCase{"Space", "two words"}, NameCase{"Tilde", "~"},
+                                           NameCase{"NoBreakSpace", "\xC2\xA0"},
+                                           NameCase{"Accented", "Kupfer \xC3\xA4"},
+                                           NameCase{"LargestTwoByte", "\xDF\xBF"},
+                                           NameCase{"SmallestThreeByte", "\xE0\xA0\x80"},
+                                           NameCase{"EuroSign", "\xE2\x82\xAC"},
+                                           NameCase{"BelowSurrogates", "\xED\x9F\xBF"},
+                                           NameCase{"AboveSurrogates", "\xEE\x80\x80"},
+                                           NameCase{"LargestThreeByte", "\xEF\xBF\xBF"},
+                                           NameCase{"SmallestFourByte", "\xF0\x90\x80\x80"},
+                                           NameCase{"MiddleFourByte", "\xF1\x80\x80\x80"},
+                                           NameCase{"LargestCodePoint", "\xF4\x8F\xBF\xBF"}),
+                         [](const auto &paramInfo) { return paramInfo.param.name; });
+
+struct BadNameCase {
+  std::string name;
+  std::string text;
+  std::string expectedDetail;
+};
+
+// Expects a mesh whose region 1 has the given name to be rejected for the
+// given reason, with the detail (such as "at byte 2") in the message.
+void expectRegionNameRejected(const std::string &name, Reason expectedReason,
+                              const std::string &expectedDetail) {
+  MeshParts parts = validParts();
+  parts.regions[1].name = name;
+
+  EXPECT_THAT([&parts] { static_cast<void>(build(parts)); },
+              ::testing::Throws<ets::MeshValidationError>(
+                  AllOf(Property(&ets::MeshValidationError::reason, expectedReason),
+                        Property(&ets::MeshValidationError::item, Item::Region),
+                        Property(&ets::MeshValidationError::index, 1U),
+                        Property(&ets::MeshValidationError::what, HasSubstr("region 1: name \"")),
+                        Property(&ets::MeshValidationError::what, HasSubstr(expectedDetail)))));
+}
+
+class TetrahedralMeshInvalidUtf8RegionName : public ::testing::TestWithParam<BadNameCase> {};
+
+TEST_P(TetrahedralMeshInvalidUtf8RegionName, RejectsTheNameNamingTheByte) {
+  const BadNameCase &invalid = GetParam();
+
+  expectRegionNameRejected(invalid.text, Reason::InvalidUtf8RegionName, invalid.expectedDetail);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    TetrahedralMesh, TetrahedralMeshInvalidUtf8RegionName,
+    ::testing::Values(
+        BadNameCase{"LoneContinuationByte", "a\x80", "is not valid UTF-8 at byte 1"},
+        BadNameCase{"OverlongTwoByteFromC0", "\xC0\xAF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"OverlongTwoByteFromC1", "\xC1\xBF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"TruncatedAtTheEnd", "ab\xC3", "is not valid UTF-8 at byte 2"},
+        BadNameCase{"SecondByteBelowRange", "\xC3(", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"SecondByteAboveRange", "\xC3\xC0", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"OverlongThreeByte", "\xE0\x9F\xBF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"Surrogate", "\xED\xA0\x80", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"ThirdByteBelowRange",
+                    "\xE2\x82"
+                    "a",
+                    "is not valid UTF-8 at byte 0"},
+        BadNameCase{"ThirdByteAboveRange", "\xE2\x82\xC0", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"OverlongFourByte", "\xF0\x8F\xBF\xBF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"AboveLargestCodePoint", "\xF4\x90\x80\x80", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"TruncatedFourByte", "\xF0\x9F\x98", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"LeadByteF5", "\xF5\x80\x80\x80", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"ByteFF", "x\xFF", "is not valid UTF-8 at byte 1"},
+        BadNameCase{"AfterAControlCharacter", "\x01\xFF", "is not valid UTF-8 at byte 1"},
+        BadNameCase{"AfterAValidMultiByteCharacter", "\xC3\xA4\xFF",
+                    "is not valid UTF-8 at byte 2"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
+class TetrahedralMeshControlCharacterInRegionName : public ::testing::TestWithParam<BadNameCase> {};
+
+TEST_P(TetrahedralMeshControlCharacterInRegionName, RejectsTheNameNamingTheCharacter) {
+  const BadNameCase &invalid = GetParam();
+
+  expectRegionNameRejected(invalid.text, Reason::ControlCharacterInRegionName,
+                           invalid.expectedDetail);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    TetrahedralMesh, TetrahedralMeshControlCharacterInRegionName,
+    ::testing::Values(
+        BadNameCase{"Null", std::string("a\0b", 3), "contains control character U+0000 at byte 1"},
+        BadNameCase{"StartOfHeading", "\x01", "contains control character U+0001 at byte 0"},
+        BadNameCase{"Tab", "a\tb", "contains control character U+0009 at byte 1"},
+        BadNameCase{"LineFeed", "a\nb", "contains control character U+000A at byte 1"},
+        BadNameCase{"UnitSeparator", "\x1F", "contains control character U+001F at byte 0"},
+        BadNameCase{"Delete", "\x7F", "contains control character U+007F at byte 0"},
+        BadNameCase{"FirstC1Control", "\xC2\x80", "contains control character U+0080 at byte 0"},
+        BadNameCase{"LastC1Control", "\xC2\x9F", "contains control character U+009F at byte 0"},
+        BadNameCase{"AfterAMultiByteCharacter", "\xC3\xA4\x01",
+                    "contains control character U+0001 at byte 2"}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
+TEST(TetrahedralMeshRejectedRegions, QuotesTheNameWithUnprintableBytesEscaped) {
+  MeshParts parts = validParts();
+  parts.regions[1].name = "co\x01pp\xFF\xC2\x85r\xC3\xA4";
+
+  EXPECT_THAT(
+      [&parts] { static_cast<void>(build(std::move(parts))); },
+      ::testing::Throws<ets::MeshValidationError>(Property(
+          &ets::MeshValidationError::what, HasSubstr(R"(region 1: name "co\x01pp\xFF\xC2\x85r)"
+                                                     "\xC3\xA4\""))));
+}
+
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion) {
   MeshParts parts = validParts();
   parts.regions[1].name = "copper";
@@ -373,6 +498,31 @@ TEST(TetrahedralMeshCheckOrder, ReportsARegionNameProblemBeforeGeometry) {
   parts.regions[0].name = "";
 
   expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 0, "region 0");
+}
+
+TEST(TetrahedralMeshCheckOrder, ReportsAnEmptyNameBeforeInvalidUtf8) {
+  MeshParts parts = validParts();
+  parts.regions[0].name = "\xFF";
+  parts.regions[1].name = "";
+
+  expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
+}
+
+TEST(TetrahedralMeshCheckOrder, ReportsInvalidUtf8BeforeAControlCharacter) {
+  MeshParts parts = validParts();
+  parts.regions[0].name = "cop\tper";
+  parts.regions[1].name = "\xFF";
+
+  expectRejected(std::move(parts), Reason::InvalidUtf8RegionName, Item::Region, 1, "region 1");
+}
+
+TEST(TetrahedralMeshCheckOrder, ReportsAControlCharacterBeforeADuplicateName) {
+  MeshParts parts = validParts();
+  parts.regions[0].name = "cop\tper";
+  parts.regions[1].name = "cop\tper";
+
+  expectRejected(std::move(parts), Reason::ControlCharacterInRegionName, Item::Region, 0,
+                 "region 0");
 }
 
 } // namespace
