@@ -30,6 +30,22 @@ constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron
 /// Longest shortest-form double, such as -2.2250738585072014e-308 (24 characters), with room.
 constexpr std::size_t MAX_DOUBLE_TEXT = 32;
 
+/// Throws InvalidArgumentError naming one member of one field, such as `fields[2].name`.
+[[noreturn]] void rejectField(std::size_t index, const std::string &member,
+                              const std::string &problem) {
+  throw InvalidArgumentError("fields[" + std::to_string(index) + "]." + member + ": " + problem);
+}
+
+/// Checks every field (D-67, D-104, D-105).
+void checkFields(std::span<const VtuField> fields) {
+  for (std::size_t index = 0; index < fields.size(); ++index) {
+    const VtuField &field = fields[index];
+    if (field.components != 1 && field.components != 3) {
+      rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
+    }
+  }
+}
+
 /// The text with XML's special characters escaped, for use in an attribute value (D-104).
 std::string xmlEscaped(std::string_view text) {
   std::string escaped;
@@ -115,6 +131,7 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
   if (encoding == VtuEncoding::Binary) {
     throw InvalidArgumentError("encoding: binary .vtu output is not supported yet");
   }
+  checkFields(fields);
   std::ofstream out(path);
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";

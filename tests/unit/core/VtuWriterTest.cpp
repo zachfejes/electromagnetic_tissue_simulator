@@ -291,4 +291,37 @@ TEST(VtuWriterRejectedEncoding, ThrowsInvalidArgumentErrorForBinaryUntilItIsSupp
               ThrowsMessage<ets::InvalidArgumentError>(HasSubstr("encoding: binary")));
 }
 
+// A valid field to put ahead of the field under test, so messages must name the right index.
+const ets::VtuField VALID_POINT_FIELD{
+    "potential", ets::FieldLocation::Point, 1, {0.0, 1.0, 2.0, 3.0, 4.0}};
+
+// Expects writeVtu to reject the fields with InvalidArgumentError whose message contains the text.
+void expectFieldsRejected(const std::vector<ets::VtuField> &fields, const std::string &text) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), fields); },
+              ThrowsMessage<ets::InvalidArgumentError>(HasSubstr(text)));
+}
+
+struct BadComponentsCase {
+  std::string name;
+  int components;
+};
+
+class VtuWriterRejectedComponents : public ::testing::TestWithParam<BadComponentsCase> {};
+
+TEST_P(VtuWriterRejectedComponents, ThrowsInvalidArgumentErrorNamingTheField) {
+  const ets::VtuField field{"field", ets::FieldLocation::Cell, GetParam().components, {}};
+
+  expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].components: must be 1 or 3");
+}
+
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterRejectedComponents,
+                         ::testing::Values(BadComponentsCase{"Zero", 0},
+                                           BadComponentsCase{"Two", 2},
+                                           BadComponentsCase{"Four", 4},
+                                           BadComponentsCase{"Negative", -1}),
+                         [](const auto &paramInfo) { return paramInfo.param.name; });
+
 } // namespace
