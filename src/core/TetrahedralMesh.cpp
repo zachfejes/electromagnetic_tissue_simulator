@@ -127,6 +127,9 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
     if (lead == 0xED && static_cast<unsigned char>(name[offset + 1]) > 0x9F) {
       return offset;
     }
+    if (lead == 0xF0 && static_cast<unsigned char>(name[offset + 1]) < 0x90) {
+      return offset;
+    }
     offset += length;
   }
   return std::nullopt;
