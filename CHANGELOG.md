@@ -18,7 +18,6 @@ All notable changes to this project are recorded here. The project follows [Sema
 - Box mesh generator: optional reproducible perturbation of interior nodes (`BoxPerturbation`, fraction up to 0.2 of the smallest cell edge, seeded), for meshes with irregular element shapes. Faces and layer interfaces stay flat.
 - `readMsh(path, lengthScale)`: reads Gmsh `.msh` 4.1 ASCII files into a validated `TetrahedralMesh`: tetrahedra and triangles in named physical groups, coordinates scaled to metres, points and lines ignored. Errors say where in the file the problem is (`MeshFormatError`, `MeshValidationError::fileLocation()`); missing files throw `FileError`.
 - `checkMeshAgainstScenario(mesh, materialNames, boundaryNames)`: checks a mesh against the names a simulation uses and reports every missing name, every name of the wrong region kind and every unused region in one `ScenarioMismatchError`, suggesting names that differ only in case. Names listed twice throw `InvalidArgumentError`.
-- Region names must be valid UTF-8 with no control characters: meshes with such a name throw `MeshValidationError` (`InvalidUtf8RegionName`, `ControlCharacterInRegionName`), with the byte offset and the name's unprintable bytes shown as `\xNN`; the box generator rejects such layer names with `InvalidArgumentError`.
 
 ### Capabilities
 

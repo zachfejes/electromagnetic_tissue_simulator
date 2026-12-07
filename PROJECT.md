@@ -189,7 +189,6 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-97 | Missing and wrong-kind names are reported in scenario order; unused regions in mesh region order. | Stable, reproducible output that maps directly back to each input. |
 | D-98 | The slice revert check also runs against an opposite stub (one that always throws, reports or changes its input) when a slice has tests whose correct outcome is that nothing happens; every new test must fail against at least one of the two stubs (`tdd` skill). | A do-nothing stub cannot fail such a test, as in slice 4's acceptance test, so it alone doesn't show the test can fail. |
 | D-99 | PRs are merged with a merge commit, not squashed; each commit on a branch should be a meaningful step with a clear message. `git log --first-parent main` shows one line per PR. Amends D-31. | Keeps the full history of each change. The cost is small here: most PRs are one commit, and the extra merge commits from keeping branches up to date are acceptable. |
-| D-100 | Region names must be valid UTF-8 (RFC 3629: no overlong forms, surrogates or code points above U+10FFFF) and contain no control characters (U+0000 to U+001F and U+007F to U+009F). The mesh constructor checks this after the empty-name check and before the duplicate check, invalid UTF-8 first (`InvalidUtf8RegionName`, then `ControlCharacterInRegionName`); the message quotes the name with unprintable bytes written as `\xNN` and gives the byte offset, counting from 0. The box generator rejects such layer names with `InvalidArgumentError`, like its other name checks. The `.vtu` writer (slice 5) applies the same rule to field names. The XML-forbidden noncharacters U+FFFE and U+FFFF are not checked. | Names end up in UTF-8 XML files (`.vtu`), where a control character or invalid UTF-8 makes the whole file unreadable, even escaped; rejecting them at the mesh catches bad names from any source, with a file location for meshes read from `.msh` (D-86). |
 
 ## Physics & modelling
 
@@ -264,17 +263,15 @@ public:
 | 3 | Every region index is less than the region count | `RegionIndexOutOfRange` | tetrahedron or triangle |
 | 4 | Every tetrahedron's region is a `Volume` region, every triangle's a `Surface` region | `RegionKindMismatch` | tetrahedron or triangle |
 | 5 | Region names are non-empty | `EmptyRegionName` | region |
-| 6 | Region names are valid UTF-8 (D-100) | `InvalidUtf8RegionName` | region |
-| 7 | Region names contain no control characters (U+0000 to U+001F, U+007F to U+009F; D-100) | `ControlCharacterInRegionName` | region |
-| 8 | Region names are unique | `DuplicateRegionName` | region (the second occurrence) |
-| 9 | Every region contains at least one element | `EmptyRegion` | region |
-| 10 | Every coordinate is finite | `NonFiniteCoordinate` | node |
-| 11 | Every node is used by at least one tetrahedron | `UnusedNode` | node |
-| 12 | Every triangle matches a face of some tetrahedron | `TriangleNotOnTetrahedronFace` | triangle |
-| 13 | No tetrahedron is inverted: (b − a) · ((c − a) × (d − a)) is not negative (D-78) | `InvertedTetrahedron` | tetrahedron |
-| 14 | Every tetrahedron has shape quality `q = V / L_rms³ ≥ 1e-8` (D-68) | `DegenerateTetrahedron` | tetrahedron |
+| 6 | Region names are unique | `DuplicateRegionName` | region (the second occurrence) |
+| 7 | Every region contains at least one element | `EmptyRegion` | region |
+| 8 | Every coordinate is finite | `NonFiniteCoordinate` | node |
+| 9 | Every node is used by at least one tetrahedron | `UnusedNode` | node |
+| 10 | Every triangle matches a face of some tetrahedron | `TriangleNotOnTetrahedronFace` | triangle |
+| 11 | No tetrahedron is inverted: (b − a) · ((c − a) × (d − a)) is not negative (D-78) | `InvertedTetrahedron` | tetrahedron |
+| 12 | Every tetrahedron has shape quality `q = V / L_rms³ ≥ 1e-8` (D-68) | `DegenerateTetrahedron` | tetrahedron |
 
-Every message starts with the item and its index, for example `tetrahedron 3: is inverted …`, or `mesh: …` for the whole mesh. A zero-volume tetrahedron fails check 14 (its quality is 0), not check 13. Together, checks 13 and 14 require positive volume.
+Every message starts with the item and its index, for example `tetrahedron 3: is inverted …`, or `mesh: …` for the whole mesh. A zero-volume tetrahedron fails check 12 (its quality is 0), not check 11. Together, checks 11 and 12 require positive volume.
 
 **Other public API in `ets::core`:**
 

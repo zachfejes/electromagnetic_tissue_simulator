@@ -1,6 +1,5 @@
 #include "ets/core/TetrahedralMesh.hpp"
 
-#include "NameText.hpp"
 #include "ets/core/MeshIndex.hpp"
 #include "ets/core/MeshValidationError.hpp"
 #include "ets/core/Region.hpp"
@@ -82,30 +81,13 @@ void checkRegionKinds(std::span<const Element> elements, Item item, std::span<co
   }
 }
 
-// Checks 6 and 7 for one kind of problem: invalid UTF-8 or a control character.
-void checkRegionNameText(std::span<const Region> regions, detail::NameTextProblem::Kind kind,
-                         Reason reason) {
-  for (std::size_t index = 0; index < regions.size(); ++index) {
-    const std::string &name = regions[index].name;
-    const std::optional<detail::NameTextProblem> problem = detail::findNameTextProblem(name);
-    if (problem.has_value() && problem->kind == kind) {
-      reject(reason, Item::Region, index,
-             "name \"" + detail::escapedName(name) + "\" " + problem->description);
-    }
-  }
-}
-
-// Checks 5 to 8.
+// Checks 5 and 6.
 void checkRegionNames(std::span<const Region> regions) {
   for (std::size_t index = 0; index < regions.size(); ++index) {
     if (regions[index].name.empty()) {
       reject(Reason::EmptyRegionName, Item::Region, index, "has an empty name");
     }
   }
-  checkRegionNameText(regions, detail::NameTextProblem::Kind::InvalidUtf8,
-                      Reason::InvalidUtf8RegionName);
-  checkRegionNameText(regions, detail::NameTextProblem::Kind::ControlCharacter,
-                      Reason::ControlCharacterInRegionName);
   std::unordered_set<std::string_view> seenNames;
   for (std::size_t index = 0; index < regions.size(); ++index) {
     if (!seenNames.insert(regions[index].name).second) {
@@ -115,7 +97,7 @@ void checkRegionNames(std::span<const Region> regions) {
   }
 }
 
-// Check 9.
+// Check 7.
 void checkRegionsNotEmpty(std::span<const Region> regions, std::span<const Tetrahedron> tetrahedra,
                           std::span<const Triangle> triangles) {
   std::vector<bool> used(regions.size(), false);
@@ -133,7 +115,7 @@ void checkRegionsNotEmpty(std::span<const Region> regions, std::span<const Tetra
   }
 }
 
-// Check 10.
+// Check 8.
 void checkCoordinatesFinite(std::span<const Vector3> nodes) {
   for (std::size_t index = 0; index < nodes.size(); ++index) {
     const Vector3 &node = nodes[index];
@@ -170,7 +152,7 @@ NodeTetrahedra buildNodeTetrahedra(std::size_t nodeCount, std::span<const Tetrah
   return result;
 }
 
-// Check 11.
+// Check 9.
 void checkNodesUsed(const NodeTetrahedra &nodeTetrahedra, std::size_t nodeCount) {
   for (std::size_t node = 0; node < nodeCount; ++node) {
     if (nodeTetrahedra.offsets[node] == nodeTetrahedra.offsets[node + 1]) {
@@ -183,7 +165,7 @@ bool containsNode(const Tetrahedron &tetrahedron, NodeIndex node) {
   return std::ranges::find(tetrahedron.nodes, node) != tetrahedron.nodes.end();
 }
 
-// Check 12: a triangle is a face of a tetrahedron when that tetrahedron
+// Check 10: a triangle is a face of a tetrahedron when that tetrahedron
 // contains all three of its nodes.
 void checkTrianglesOnFaces(std::span<const Triangle> triangles,
                            std::span<const Tetrahedron> tetrahedra,
@@ -217,7 +199,7 @@ double squaredLength(const Vector3 &vector) {
   return (vector.x * vector.x) + (vector.y * vector.y) + (vector.z * vector.z);
 }
 
-// Checks 13 and 14. Six times the signed volume is the triple product
+// Checks 11 and 12. Six times the signed volume is the triple product
 // (b - a) . ((c - a) x (d - a)) (D-78); the quality divides the volume by the
 // cube of the root-mean-square edge length (D-68).
 void checkGeometry(std::span<const Tetrahedron> tetrahedra, std::span<const Vector3> nodes) {

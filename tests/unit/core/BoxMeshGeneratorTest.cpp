@@ -360,16 +360,6 @@ INSTANTIATE_TEST_SUITE_P(BoxMeshGenerator, BoxMeshGeneratorRejectedSpec,
                                                              spec.layers[0].name = "zmin";
                                                            },
                                                            "layers[0].name"},
-                                           InvalidSpecCase{"LayerNameWithAControlCharacter",
-                                                           [](ets::BoxMeshSpec &spec) {
-                                                             spec.layers[0].name = "cop\tper";
-                                                           },
-                                                           "layers[0].name"},
-                                           InvalidSpecCase{"LayerNameNotValidUtf8",
-                                                           [](ets::BoxMeshSpec &spec) {
-                                                             spec.layers[0].name = "copp\xFF";
-                                                           },
-                                                           "layers[0].name"},
                                            InvalidSpecCase{"ZeroThickness",
                                                            [](ets::BoxMeshSpec &spec) {
                                                              spec.layers[0].thickness = 0.0;
