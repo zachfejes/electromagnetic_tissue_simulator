@@ -3,6 +3,7 @@
 #include "ScratchDirectory.hpp"
 #include "VtuTestReader.hpp"
 #include "ets/core/FieldLocation.hpp"
+#include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <limits>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace {
@@ -26,6 +28,7 @@ using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsSupersetOf;
 using ::testing::Pair;
+using ::testing::ThrowsMessage;
 
 // Two tetrahedra in two volume regions, with a surface region between them in
 // the region list, so the file's volume-only numbering (D-103) differs from the mesh's:
@@ -243,6 +246,40 @@ TEST(VtuWriterFields, WritesEachXmlSpecialCharacterAsItsEntity) {
 
   EXPECT_THAT(ets::test::fileContents(path),
               HasSubstr("Name=\"E &amp; &quot;B&quot; &lt;&apos;re&apos;&gt;\""));
+}
+
+struct BadPathCase {
+  std::string name;
+  std::string fileName;
+};
+
+class VtuWriterRejectedPath : public ::testing::TestWithParam<BadPathCase> {};
+
+TEST_P(VtuWriterRejectedPath, ThrowsInvalidArgumentErrorNamingThePath) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / GetParam().fileName;
+
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS); },
+              ThrowsMessage<ets::InvalidArgumentError>(
+                  HasSubstr("path \"" + path.string() + "\": must end in \".vtu\"")));
+}
+
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterRejectedPath,
+                         ::testing::Values(BadPathCase{"OtherExtension", "mesh.txt"},
+                                           BadPathCase{"UpperCaseExtension", "mesh.VTU"},
+                                           BadPathCase{"MixedCaseExtension", "mesh.Vtu"},
+                                           BadPathCase{"NoExtension", "mesh"},
+                                           BadPathCase{"VtuBeforeAnotherExtension",
+                                                       "mesh.vtu.bak"}),
+                         [](const auto &paramInfo) { return paramInfo.param.name; });
+
+TEST(VtuWriterAcceptedPath, AcceptsAVtuPathWithOtherDotsInItsName) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "results.v1.2.vtu";
+
+  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
+
+  EXPECT_TRUE(std::filesystem::exists(path));
 }
 
 } // namespace

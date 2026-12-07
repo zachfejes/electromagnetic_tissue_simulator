@@ -1,6 +1,7 @@
 #include "ets/core/VtuWriter.hpp"
 
 #include "ets/core/FieldLocation.hpp"
+#include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/MeshIndex.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
@@ -108,6 +109,9 @@ void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocat
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
               std::span<const VtuField> fields, VtuEncoding /*encoding*/) {
+  if (path.extension() != ".vtu") {
+    throw InvalidArgumentError("path \"" + path.string() + "\": must end in \".vtu\"");
+  }
   std::ofstream out(path);
   out << "<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
          "byte_order=\"LittleEndian\" header_type=\"UInt64\"><UnstructuredGrid>";
