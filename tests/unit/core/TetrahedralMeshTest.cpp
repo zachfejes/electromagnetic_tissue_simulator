@@ -274,6 +274,7 @@ INSTANTIATE_TEST_SUITE_P(
         BadNameCase{"AboveLargestCodePoint", "\xF4\x90\x80\x80", "is not valid UTF-8 at byte 0"},
         BadNameCase{"LeadByteF5", "\xF5\x80\x80\x80", "is not valid UTF-8 at byte 0"},
         BadNameCase{"LeadByteF7", "\xF7\xBF\xBF\xBF", "is not valid UTF-8 at byte 0"},
+        BadNameCase{"AfterAControlCharacter", "\x01\xFF", "is not valid UTF-8 at byte 1"},
         BadNameCase{"AfterAValidTwoByteCharacter", "\xC3\xA4\xFF", "is not valid UTF-8 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
@@ -495,6 +496,14 @@ TEST(TetrahedralMeshCheckOrder, ReportsAnEmptyNameBeforeInvalidUtf8) {
   parts.regions[1].name = "";
 
   expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
+}
+
+TEST(TetrahedralMeshCheckOrder, ReportsInvalidUtf8BeforeAControlCharacter) {
+  MeshParts parts = validParts();
+  parts.regions[0].name = "cop\tper";
+  parts.regions[1].name = "\xFF";
+
+  expectRejected(parts, Reason::InvalidUtf8RegionName, Item::Region, 1, "region 1");
 }
 
 } // namespace

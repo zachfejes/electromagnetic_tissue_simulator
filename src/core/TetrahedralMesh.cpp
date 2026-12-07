@@ -180,14 +180,6 @@ std::string escapedName(std::string_view name) {
 // Checks 5 and 6.
 void checkRegionNames(std::span<const Region> regions) {
   for (std::size_t index = 0; index < regions.size(); ++index) {
-    const std::string &name = regions[index].name;
-    if (const std::optional<std::size_t> offset = findControlCharacter(name)) {
-      reject(Reason::ControlCharacterInRegionName, Item::Region, index,
-             std::format("name \"{}\" contains control character U+{:04X} at byte {}",
-                         escapedName(name), static_cast<unsigned char>(name[*offset]), *offset));
-    }
-  }
-  for (std::size_t index = 0; index < regions.size(); ++index) {
     if (regions[index].name.empty()) {
       reject(Reason::EmptyRegionName, Item::Region, index, "has an empty name");
     }
@@ -197,6 +189,14 @@ void checkRegionNames(std::span<const Region> regions) {
     if (const std::optional<std::size_t> offset = findInvalidUtf8(name)) {
       reject(Reason::InvalidUtf8RegionName, Item::Region, index,
              "name \"" + name + "\" is not valid UTF-8 at byte " + std::to_string(*offset));
+    }
+  }
+  for (std::size_t index = 0; index < regions.size(); ++index) {
+    const std::string &name = regions[index].name;
+    if (const std::optional<std::size_t> offset = findControlCharacter(name)) {
+      reject(Reason::ControlCharacterInRegionName, Item::Region, index,
+             std::format("name \"{}\" contains control character U+{:04X} at byte {}",
+                         escapedName(name), static_cast<unsigned char>(name[*offset]), *offset));
     }
   }
   std::unordered_set<std::string_view> seenNames;
