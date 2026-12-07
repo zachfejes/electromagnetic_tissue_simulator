@@ -154,12 +154,28 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
   return std::nullopt;
 }
 
-// The byte offset of the first control character in the name.
-std::optional<std::size_t> findControlCharacter(std::string_view name) {
-  for (std::size_t offset = 0; offset < name.size(); ++offset) {
-    if (static_cast<unsigned char>(name[offset]) < 0x20) {
-      return offset;
+// A control character in a name: its byte offset and code point.
+struct ControlCharacter {
+  std::size_t offset;
+  unsigned codePoint;
+};
+
+// The first control character (U+0000 to U+001F, U+007F to U+009F) in a name
+// that is valid UTF-8. UTF-8 encodes U+0080 to U+009F as 0xC2 followed by 0x80
+// to 0x9F, so no code point needs decoding in full.
+std::optional<ControlCharacter> findControlCharacter(std::string_view name) {
+  for (std::size_t offset = 0; offset < name.size();) {
+    const auto lead = static_cast<unsigned char>(name[offset]);
+    if (lead < 0x20 || lead == 0x7F) {
+      return ControlCharacter{.offset = offset, .codePoint = lead};
     }
+    if (lead == 0xC2) {
+      const auto second = static_cast<unsigned char>(name[offset + 1]);
+      if (second <= 0x9F) {
+        return ControlCharacter{.offset = offset, .codePoint = second};
+      }
+    }
+    offset += sequenceLength(lead);
   }
   return std::nullopt;
 }
@@ -193,10 +209,10 @@ void checkRegionNames(std::span<const Region> regions) {
   }
   for (std::size_t index = 0; index < regions.size(); ++index) {
     const std::string &name = regions[index].name;
-    if (const std::optional<std::size_t> offset = findControlCharacter(name)) {
+    if (const std::optional<ControlCharacter> control = findControlCharacter(name)) {
       reject(Reason::ControlCharacterInRegionName, Item::Region, index,
              std::format("name \"{}\" contains control character U+{:04X} at byte {}",
-                         escapedName(name), static_cast<unsigned char>(name[*offset]), *offset));
+                         escapedName(name), control->codePoint, control->offset));
     }
   }
   std::unordered_set<std::string_view> seenNames;

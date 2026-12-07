@@ -207,6 +207,7 @@ TEST_P(TetrahedralMeshAcceptedRegionName, StoresTheName) {
 INSTANTIATE_TEST_SUITE_P(TetrahedralMesh, TetrahedralMeshAcceptedRegionName,
                          ::testing::Values(NameCase{"Accented", "Kupfer \xC3\xA4"},
                                            NameCase{"NoBreakSpace", "\xC2\xA0"},
+                                           NameCase{"Tilde", "~"},
                                            NameCase{"LargestTwoByte", "\xDF\xBF"},
                                            NameCase{"SmallestThreeByte", "\xE0\xA0\x80"},
                                            NameCase{"EuroSign", "\xE2\x82\xAC"},
@@ -295,6 +296,9 @@ INSTANTIATE_TEST_SUITE_P(
         BadNameCase{"Tab", "a\tb", "contains control character U+0009 at byte 1"},
         BadNameCase{"LineFeed", "a\nb", "contains control character U+000A at byte 1"},
         BadNameCase{"UnitSeparator", "\x1F", "contains control character U+001F at byte 0"},
+        BadNameCase{"Delete", "\x7F", "contains control character U+007F at byte 0"},
+        BadNameCase{"FirstC1Control", "\xC2\x80", "contains control character U+0080 at byte 0"},
+        BadNameCase{"LastC1Control", "\xC2\x9F", "contains control character U+009F at byte 0"},
         BadNameCase{"AfterAMultiByteCharacter", "\xC3\xA4\x01",
                     "contains control character U+0001 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
