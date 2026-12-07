@@ -510,4 +510,12 @@ TEST(TetrahedralMeshCheckOrder, ReportsInvalidUtf8BeforeAControlCharacter) {
   expectRejected(parts, Reason::InvalidUtf8RegionName, Item::Region, 1, "region 1");
 }
 
+TEST(TetrahedralMeshCheckOrder, ReportsAControlCharacterBeforeADuplicateName) {
+  MeshParts parts = validParts();
+  parts.regions[0].name = "cop\tper";
+  parts.regions[1].name = "cop\tper";
+
+  expectRejected(parts, Reason::ControlCharacterInRegionName, Item::Region, 0, "region 0");
+}
+
 } // namespace
