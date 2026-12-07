@@ -181,6 +181,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-89 | The ASCII reader accepts Windows line endings (CRLF) and trailing whitespace. | Common in files edited or exported on Windows; they change no values. |
 | D-90 | Until slice 6, a binary `.msh` file throws `MeshFormatError` saying binary isn't supported yet. | Fails clearly instead of misreading bytes as text. |
 | D-91 | Node and element tags may be any unique positive integers, not necessarily contiguous or ordered; duplicate tags are errors. Nodes are renumbered in ascending tag order, and nodes no tetrahedron uses (for example, ones only in ignored point or line elements) are dropped. | Gmsh leaves gaps after operations such as removing entities; the format allows them. Ascending order makes the numbering independent of block order. |
+| D-98 | The slice revert check also runs against an opposite stub (one that always throws, reports or changes its input) when a slice has tests whose correct outcome is that nothing happens; every new test must fail against at least one of the two stubs (`tdd` skill). | A do-nothing stub cannot fail such a test, as in slice 4's acceptance test, so it alone doesn't show the test can fail. |
 
 ## Physics & modelling
 
