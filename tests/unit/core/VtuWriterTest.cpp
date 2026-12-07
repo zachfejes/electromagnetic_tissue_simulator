@@ -395,4 +395,28 @@ TEST(VtuWriterRejectedName, ThrowsInvalidArgumentErrorForTheReservedNameRegion) 
                        R"(fields[1].name: "region" is reserved for the region index array)");
 }
 
+struct DuplicateNameCase {
+  std::string name;
+  ets::FieldLocation secondLocation;
+};
+
+class VtuWriterRejectedDuplicateName : public ::testing::TestWithParam<DuplicateNameCase> {};
+
+TEST_P(VtuWriterRejectedDuplicateName, ThrowsInvalidArgumentErrorNamingBothFields) {
+  const ets::VtuField first{"temperature", ets::FieldLocation::Point, 1, {0.0, 1.0, 2.0, 3.0, 4.0}};
+  const ets::VtuField second{"temperature", GetParam().secondLocation, 1,
+                             GetParam().secondLocation == ets::FieldLocation::Point
+                                 ? std::vector<double>{0.0, 1.0, 2.0, 3.0, 4.0}
+                                 : std::vector<double>{0.0, 1.0}};
+
+  expectFieldsRejected({VALID_POINT_FIELD, first, second},
+                       R"(fields[2].name: "temperature" is already used by fields[1])");
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterRejectedDuplicateName,
+    ::testing::Values(DuplicateNameCase{"SameLocation", ets::FieldLocation::Point},
+                      DuplicateNameCase{"OtherLocation", ets::FieldLocation::Cell}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
+
 } // namespace

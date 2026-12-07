@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <ostream>
 #include <span>
@@ -42,6 +43,7 @@ constexpr std::size_t MAX_DOUBLE_TEXT = 32;
 
 /// Checks every field against the mesh (D-67, D-104, D-105).
 void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) {
+  std::map<std::string_view, std::size_t> firstUses; // field name -> index of its first use
   for (std::size_t index = 0; index < fields.size(); ++index) {
     const VtuField &field = fields[index];
     if (field.name.empty()) {
@@ -54,6 +56,11 @@ void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) 
     }
     if (field.name == REGION_ARRAY_NAME) {
       rejectField(index, "name", "\"region\" is reserved for the region index array");
+    }
+    if (const auto [earlier, added] = firstUses.emplace(field.name, index); !added) {
+      rejectField(index, "name",
+                  "\"" + field.name + "\" is already used by fields[" +
+                      std::to_string(earlier->second) + "]");
     }
     if (field.components != 1 && field.components != 3) {
       rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
