@@ -303,6 +303,17 @@ INSTANTIATE_TEST_SUITE_P(
                     "contains control character U+0001 at byte 2"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
+TEST(TetrahedralMeshRejectedRegions, QuotesTheNameWithUnprintableBytesEscaped) {
+  MeshParts parts = validParts();
+  parts.regions[1].name = "co\x01pp\xFF\xC2\x85r\xC3\xA4";
+
+  EXPECT_THAT(
+      [&parts] { static_cast<void>(build(parts)); },
+      ::testing::Throws<ets::MeshValidationError>(Property(
+          &ets::MeshValidationError::what, HasSubstr(R"(region 1: name "co\x01pp\xFF\xC2\x85r)"
+                                                     "\xC3\xA4\""))));
+}
+
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion) {
   MeshParts parts = validParts();
   parts.regions[1].name = "copper";

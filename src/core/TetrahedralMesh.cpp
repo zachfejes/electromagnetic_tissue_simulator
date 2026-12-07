@@ -136,20 +136,45 @@ std::size_t sequenceLength(unsigned char lead) {
   return 0;
 }
 
+// The length of the valid UTF-8 sequence at the offset, or 0 if the bytes
+// there aren't valid UTF-8.
+std::size_t validSequenceLength(std::string_view name, std::size_t offset) {
+  const auto lead = static_cast<unsigned char>(name[offset]);
+  const std::size_t length = sequenceLength(lead);
+  for (std::size_t index = 1; index < length; ++index) {
+    if (!hasByteInRange(name, offset + index, continuationRange(lead, index))) {
+      return 0;
+    }
+  }
+  return length;
+}
+
 // The byte offset of the first sequence in the name that isn't valid UTF-8.
 std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
   for (std::size_t offset = 0; offset < name.size();) {
-    const auto lead = static_cast<unsigned char>(name[offset]);
-    const std::size_t length = sequenceLength(lead);
+    const std::size_t length = validSequenceLength(name, offset);
     if (length == 0) {
       return offset;
     }
-    for (std::size_t index = 1; index < length; ++index) {
-      if (!hasByteInRange(name, offset + index, continuationRange(lead, index))) {
-        return offset;
-      }
-    }
     offset += length;
+  }
+  return std::nullopt;
+}
+
+// The code point of the valid UTF-8 sequence at the offset if it is a control
+// character (U+0000 to U+001F, U+007F to U+009F). UTF-8 encodes U+0080 to
+// U+009F as 0xC2 followed by 0x80 to 0x9F, so no code point needs decoding in
+// full.
+std::optional<unsigned> controlCodePointAt(std::string_view name, std::size_t offset) {
+  const auto lead = static_cast<unsigned char>(name[offset]);
+  if (lead < 0x20 || lead == 0x7F) {
+    return lead;
+  }
+  if (lead == 0xC2) {
+    const auto second = static_cast<unsigned char>(name[offset + 1]);
+    if (second <= 0x9F) {
+      return second;
+    }
   }
   return std::nullopt;
 }
@@ -160,35 +185,33 @@ struct ControlCharacter {
   unsigned codePoint;
 };
 
-// The first control character (U+0000 to U+001F, U+007F to U+009F) in a name
-// that is valid UTF-8. UTF-8 encodes U+0080 to U+009F as 0xC2 followed by 0x80
-// to 0x9F, so no code point needs decoding in full.
+// The first control character in a name that is valid UTF-8.
 std::optional<ControlCharacter> findControlCharacter(std::string_view name) {
   for (std::size_t offset = 0; offset < name.size();) {
-    const auto lead = static_cast<unsigned char>(name[offset]);
-    if (lead < 0x20 || lead == 0x7F) {
-      return ControlCharacter{.offset = offset, .codePoint = lead};
+    if (const std::optional<unsigned> codePoint = controlCodePointAt(name, offset)) {
+      return ControlCharacter{.offset = offset, .codePoint = *codePoint};
     }
-    if (lead == 0xC2) {
-      const auto second = static_cast<unsigned char>(name[offset + 1]);
-      if (second <= 0x9F) {
-        return ControlCharacter{.offset = offset, .codePoint = second};
-      }
-    }
-    offset += sequenceLength(lead);
+    offset += validSequenceLength(name, offset);
   }
   return std::nullopt;
 }
 
-// The name with each control character written as \xNN, for quoting in a message.
+// The name with each control character and each byte that isn't part of a
+// valid UTF-8 sequence written as \xNN, for quoting in a message.
 std::string escapedName(std::string_view name) {
   std::string escaped;
-  for (const char character : name) {
-    if (static_cast<unsigned char>(character) < 0x20) {
-      escaped += std::format("\\x{:02X}", static_cast<unsigned char>(character));
+  for (std::size_t offset = 0; offset < name.size();) {
+    const std::size_t validLength = validSequenceLength(name, offset);
+    const std::size_t length = (validLength == 0) ? 1 : validLength;
+    const std::string_view bytes = name.substr(offset, length);
+    if (validLength != 0 && !controlCodePointAt(name, offset).has_value()) {
+      escaped += bytes;
     } else {
-      escaped += character;
+      for (const char byte : bytes) {
+        escaped += std::format("\\x{:02X}", static_cast<unsigned char>(byte));
+      }
     }
+    offset += length;
   }
   return escaped;
 }
@@ -204,7 +227,8 @@ void checkRegionNames(std::span<const Region> regions) {
     const std::string &name = regions[index].name;
     if (const std::optional<std::size_t> offset = findInvalidUtf8(name)) {
       reject(Reason::InvalidUtf8RegionName, Item::Region, index,
-             "name \"" + name + "\" is not valid UTF-8 at byte " + std::to_string(*offset));
+             "name \"" + escapedName(name) + "\" is not valid UTF-8 at byte " +
+                 std::to_string(*offset));
     }
   }
   for (std::size_t index = 0; index < regions.size(); ++index) {
