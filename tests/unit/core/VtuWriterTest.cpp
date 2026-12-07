@@ -1,0 +1,53 @@
+#include "ets/core/VtuWriter.hpp"
+
+#include "ScratchDirectory.hpp"
+#include "VtuTestReader.hpp"
+#include "ets/core/Region.hpp"
+#include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
+#include "ets/core/Triangle.hpp"
+#include "ets/core/Vector3.hpp"
+#include "ets/core/VtuField.hpp"
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <vector>
+
+namespace {
+
+using ::testing::ElementsAre;
+using ::testing::IsSupersetOf;
+using ::testing::Pair;
+
+// Two tetrahedra in two volume regions, with a surface region between them in
+// the region list, so the file's volume-only numbering (D-103) differs from the mesh's:
+// region 0 "copper" (volume), 1 "terminal" (surface), 2 "air" (volume).
+ets::TetrahedralMesh twoRegionMesh() {
+  return {{{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 1.0, 1.0}},
+          {{{0, 1, 2, 3}, 0}, {{1, 2, 3, 4}, 2}},
+          {{{0, 1, 2}, 1}},
+          {{"copper", ets::RegionKind::Volume, std::nullopt},
+           {"terminal", ets::RegionKind::Surface, std::nullopt},
+           {"air", ets::RegionKind::Volume, std::nullopt}}};
+}
+
+const std::vector<ets::VtuField> NO_FIELDS;
+
+TEST(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "mesh.vtu";
+
+  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
+
+  const ets::test::VtuFile file = ets::test::readVtuFile(path);
+  ASSERT_EQ(file.points.size(), 1U);
+  EXPECT_THAT(file.points[0].attributes,
+              IsSupersetOf({Pair("type", "Float64"), Pair("NumberOfComponents", "3")}));
+  EXPECT_THAT(
+      ets::test::doublesOf(file.points[0]),
+      ElementsAre(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0));
+}
+
+} // namespace

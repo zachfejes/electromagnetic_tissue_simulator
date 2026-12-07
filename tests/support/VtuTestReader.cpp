@@ -1,0 +1,288 @@
+#include "VtuTestReader.hpp"
+
+#include <bit>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace ets::test {
+namespace {
+
+[[noreturn]] void fail(const std::string &problem) {
+  throw std::runtime_error("VtuTestReader: " + problem);
+}
+
+std::string decodeEscapes(std::string_view text) {
+  static const std::map<std::string_view, char> ENTITIES = {
+      {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&apos;", '\''}};
+  std::string decoded;
+  std::size_t position = 0;
+  while (position < text.size()) {
+    if (text[position] != '&') {
+      decoded += text[position++];
+      continue;
+    }
+    const std::size_t end = text.find(';', position);
+    if (end == std::string_view::npos) {
+      fail("unterminated escape in \"" + std::string(text) + "\"");
+    }
+    const auto entity = ENTITIES.find(text.substr(position, end - position + 1));
+    if (entity == ENTITIES.end()) {
+      fail("unknown escape in \"" + std::string(text) + "\"");
+    }
+    decoded += entity->second;
+    position = end + 1;
+  }
+  return decoded;
+}
+
+struct Tag {
+  std::string name;
+  std::map<std::string, std::string> attributes;
+  bool closing = false;
+  bool selfClosing = false;
+};
+
+bool isSpace(char character) {
+  return character == ' ' || character == '\n' || character == '\t' || character == '\r';
+}
+
+// Parses the inside of <...>, without the angle brackets.
+Tag parseTag(std::string_view text) {
+  Tag tag;
+  if (!text.empty() && text.front() == '/') {
+    tag.closing = true;
+    text.remove_prefix(1);
+  }
+  if (!text.empty() && text.back() == '/') {
+    tag.selfClosing = true;
+    text.remove_suffix(1);
+  }
+  std::size_t position = 0;
+  while (position < text.size() && !isSpace(text[position])) {
+    tag.name += text[position++];
+  }
+  while (true) {
+    while (position < text.size() && isSpace(text[position])) {
+      ++position;
+    }
+    if (position == text.size()) {
+      return tag;
+    }
+    const std::size_t equals = text.find('=', position);
+    if (equals == std::string_view::npos || equals + 1 >= text.size() || text[equals + 1] != '"') {
+      fail("malformed attribute in <" + std::string(text) + ">");
+    }
+    const std::size_t close = text.find('"', equals + 2);
+    if (close == std::string_view::npos) {
+      fail("unterminated attribute in <" + std::string(text) + ">");
+    }
+    const std::string name(text.substr(position, equals - position));
+    if (!tag.attributes.emplace(name, decodeEscapes(text.substr(equals + 2, close - equals - 2)))
+             .second) {
+      fail("repeated attribute " + name);
+    }
+    position = close + 1;
+  }
+}
+
+std::vector<std::string> nonBlankLines(std::string_view text) {
+  std::vector<std::string> lines;
+  std::istringstream stream{std::string(text)};
+  std::string line;
+  while (std::getline(stream, line)) {
+    const std::size_t first = line.find_first_not_of(" \t\r");
+    if (first == std::string::npos) {
+      continue;
+    }
+    const std::size_t last = line.find_last_not_of(" \t\r");
+    lines.push_back(line.substr(first, last - first + 1));
+  }
+  return lines;
+}
+
+std::vector<std::string> tokensOf(const VtuArray &array) {
+  std::vector<std::string> tokens;
+  for (const std::string &line : array.lines) {
+    std::istringstream stream(line);
+    std::string token;
+    while (stream >> token) {
+      tokens.push_back(token);
+    }
+  }
+  return tokens;
+}
+
+template <typename Number> Number parseNumber(const std::string &token) {
+  Number value{};
+  const char *end = token.data() + token.size();
+  const auto [stop, error] = std::from_chars(token.data(), end, value);
+  if (error != std::errc{} || stop != end) {
+    fail("not a number: \"" + token + "\"");
+  }
+  return value;
+}
+
+std::vector<VtuArray> *sectionFor(VtuFile &file, const std::string &name) {
+  if (name == "FieldData") {
+    return &file.fieldData;
+  }
+  if (name == "PointData") {
+    return &file.pointData;
+  }
+  if (name == "CellData") {
+    return &file.cellData;
+  }
+  if (name == "Points") {
+    return &file.points;
+  }
+  if (name == "Cells") {
+    return &file.cells;
+  }
+  return nullptr;
+}
+
+} // namespace
+
+std::string fileContents(const std::filesystem::path &path) {
+  std::ifstream stream(path, std::ios::binary);
+  if (!stream) {
+    fail("cannot open " + path.string());
+  }
+  return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
+VtuFile readVtuFile(const std::filesystem::path &path) {
+  const std::string text = fileContents(path);
+  VtuFile file;
+  std::vector<VtuArray> *section = nullptr;
+  std::size_t position = 0;
+  while ((position = text.find('<', position)) != std::string::npos) {
+    const std::size_t end = text.find('>', position);
+    if (end == std::string::npos) {
+      fail("unterminated tag");
+    }
+    const std::string_view inside = std::string_view(text).substr(position + 1, end - position - 1);
+    position = end + 1;
+    if (inside.starts_with('?')) {
+      continue; // the XML declaration
+    }
+    const Tag tag = parseTag(inside);
+    if (tag.closing) {
+      if (sectionFor(file, tag.name) != nullptr) {
+        section = nullptr;
+      }
+      continue;
+    }
+    if (tag.name == "VTKFile") {
+      file.fileAttributes = tag.attributes;
+    } else if (tag.name == "Piece") {
+      file.pieceAttributes = tag.attributes;
+    } else if (std::vector<VtuArray> *found = sectionFor(file, tag.name)) {
+      section = found;
+    } else if (tag.name == "DataArray" || tag.name == "Array") {
+      if (section == nullptr) {
+        fail("<" + tag.name + "> outside a section");
+      }
+      const std::string closing = "</" + tag.name + ">";
+      const std::size_t contentEnd = text.find(closing, position);
+      if (contentEnd == std::string::npos) {
+        fail("unterminated <" + tag.name + ">");
+      }
+      section->push_back(
+          {tag.name, tag.attributes,
+           nonBlankLines(std::string_view(text).substr(position, contentEnd - position))});
+      position = contentEnd + closing.size();
+    } else if (tag.name != "UnstructuredGrid") {
+      fail("unexpected element <" + tag.name + ">");
+    }
+  }
+  return file;
+}
+
+const VtuArray &arrayNamed(const std::vector<VtuArray> &arrays, std::string_view name) {
+  const VtuArray *found = nullptr;
+  for (const VtuArray &array : arrays) {
+    const auto attribute = array.attributes.find("Name");
+    if (attribute != array.attributes.end() && attribute->second == name) {
+      if (found != nullptr) {
+        fail("two arrays named \"" + std::string(name) + "\"");
+      }
+      found = &array;
+    }
+  }
+  if (found == nullptr) {
+    fail("no array named \"" + std::string(name) + "\"");
+  }
+  return *found;
+}
+
+std::vector<std::string> namesOf(const std::vector<VtuArray> &arrays) {
+  std::vector<std::string> names;
+  for (const VtuArray &array : arrays) {
+    const auto attribute = array.attributes.find("Name");
+    names.push_back(attribute == array.attributes.end() ? std::string() : attribute->second);
+  }
+  return names;
+}
+
+std::vector<double> doublesOf(const VtuArray &array) {
+  std::vector<double> values;
+  for (const std::string &token : tokensOf(array)) {
+    values.push_back(parseNumber<double>(token));
+  }
+  return values;
+}
+
+std::vector<std::int64_t> integersOf(const VtuArray &array) {
+  std::vector<std::int64_t> values;
+  for (const std::string &token : tokensOf(array)) {
+    values.push_back(parseNumber<std::int64_t>(token));
+  }
+  return values;
+}
+
+std::vector<std::string> stringsOf(const VtuArray &array) {
+  constexpr std::int64_t LARGEST_BYTE = 255;
+  std::vector<std::string> strings;
+  std::string current;
+  bool open = false;
+  for (const std::int64_t code : integersOf(array)) {
+    if (code < 0 || code > LARGEST_BYTE) {
+      fail("string byte out of range: " + std::to_string(code));
+    }
+    if (code == 0) {
+      strings.push_back(current);
+      current.clear();
+      open = false;
+    } else {
+      current += static_cast<char>(static_cast<unsigned char>(code));
+      open = true;
+    }
+  }
+  if (open) {
+    fail("string without its terminating 0");
+  }
+  return strings;
+}
+
+std::vector<std::uint64_t> bitsOf(const std::vector<double> &values) {
+  std::vector<std::uint64_t> bits;
+  bits.reserve(values.size());
+  for (const double value : values) {
+    bits.push_back(std::bit_cast<std::uint64_t>(value));
+  }
+  return bits;
+}
+
+} // namespace ets::test
