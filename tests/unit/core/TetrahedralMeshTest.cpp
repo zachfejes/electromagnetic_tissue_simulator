@@ -124,7 +124,7 @@ TEST(TetrahedralMeshRejectedStructure, RejectsAMeshWithoutTetrahedra) {
   MeshParts parts = validParts();
   parts.tetrahedra.clear();
 
-  expectRejected(std::move(parts), Reason::NoTetrahedra, Item::Mesh, 0, "mesh");
+  expectRejected(parts, Reason::NoTetrahedra, Item::Mesh, 0, "mesh");
 }
 
 TEST(TetrahedralMeshRejectedStructure, RejectsATetrahedronNodeIndexOutOfRange) {
@@ -132,8 +132,7 @@ TEST(TetrahedralMeshRejectedStructure, RejectsATetrahedronNodeIndexOutOfRange) {
   MeshParts parts = validParts();
   parts.tetrahedra[0].nodes[3] = OUT_OF_RANGE_NODE;
 
-  expectRejected(std::move(parts), Reason::NodeIndexOutOfRange, Item::Tetrahedron, 0,
-                 "tetrahedron 0");
+  expectRejected(parts, Reason::NodeIndexOutOfRange, Item::Tetrahedron, 0, "tetrahedron 0");
 }
 
 TEST(TetrahedralMeshRejectedStructure, RejectsATriangleNodeIndexOutOfRange) {
@@ -141,7 +140,7 @@ TEST(TetrahedralMeshRejectedStructure, RejectsATriangleNodeIndexOutOfRange) {
   MeshParts parts = validParts();
   parts.triangles[0].nodes[1] = OUT_OF_RANGE_NODE;
 
-  expectRejected(std::move(parts), Reason::NodeIndexOutOfRange, Item::Triangle, 0, "triangle 0");
+  expectRejected(parts, Reason::NodeIndexOutOfRange, Item::Triangle, 0, "triangle 0");
 }
 
 TEST(TetrahedralMeshRejectedStructure, RejectsATetrahedronRegionIndexOutOfRange) {
@@ -149,8 +148,7 @@ TEST(TetrahedralMeshRejectedStructure, RejectsATetrahedronRegionIndexOutOfRange)
   MeshParts parts = validParts();
   parts.tetrahedra[0].region = OUT_OF_RANGE_REGION;
 
-  expectRejected(std::move(parts), Reason::RegionIndexOutOfRange, Item::Tetrahedron, 0,
-                 "tetrahedron 0");
+  expectRejected(parts, Reason::RegionIndexOutOfRange, Item::Tetrahedron, 0, "tetrahedron 0");
 }
 
 TEST(TetrahedralMeshRejectedStructure, RejectsATriangleRegionIndexOutOfRange) {
@@ -158,7 +156,7 @@ TEST(TetrahedralMeshRejectedStructure, RejectsATriangleRegionIndexOutOfRange) {
   MeshParts parts = validParts();
   parts.triangles[0].region = OUT_OF_RANGE_REGION;
 
-  expectRejected(std::move(parts), Reason::RegionIndexOutOfRange, Item::Triangle, 0, "triangle 0");
+  expectRejected(parts, Reason::RegionIndexOutOfRange, Item::Triangle, 0, "triangle 0");
 }
 
 TEST(TetrahedralMeshRejectedStructure, RejectsATetrahedronInASurfaceRegion) {
@@ -166,8 +164,7 @@ TEST(TetrahedralMeshRejectedStructure, RejectsATetrahedronInASurfaceRegion) {
   MeshParts parts = validParts();
   parts.tetrahedra[0].region = SURFACE_REGION;
 
-  expectRejected(std::move(parts), Reason::RegionKindMismatch, Item::Tetrahedron, 0,
-                 "tetrahedron 0");
+  expectRejected(parts, Reason::RegionKindMismatch, Item::Tetrahedron, 0, "tetrahedron 0");
 }
 
 TEST(TetrahedralMeshRejectedStructure, RejectsATriangleInAVolumeRegion) {
@@ -175,14 +172,14 @@ TEST(TetrahedralMeshRejectedStructure, RejectsATriangleInAVolumeRegion) {
   MeshParts parts = validParts();
   parts.triangles[0].region = VOLUME_REGION;
 
-  expectRejected(std::move(parts), Reason::RegionKindMismatch, Item::Triangle, 0, "triangle 0");
+  expectRejected(parts, Reason::RegionKindMismatch, Item::Triangle, 0, "triangle 0");
 }
 
 TEST(TetrahedralMeshRejectedRegions, RejectsAnEmptyRegionName) {
   MeshParts parts = validParts();
   parts.regions[1].name = "";
 
-  expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
+  expectRejected(parts, Reason::EmptyRegionName, Item::Region, 1, "region 1");
 }
 
 struct NameCase {
@@ -318,21 +315,21 @@ TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionNamedLikeAVolumeRegion
   MeshParts parts = validParts();
   parts.regions[1].name = "copper";
 
-  expectRejected(std::move(parts), Reason::DuplicateRegionName, Item::Region, 1, "region 1");
+  expectRejected(parts, Reason::DuplicateRegionName, Item::Region, 1, "region 1");
 }
 
 TEST(TetrahedralMeshRejectedRegions, RejectsAVolumeRegionWithoutTetrahedra) {
   MeshParts parts = validParts();
   parts.regions.push_back({.name = "air", .kind = ets::RegionKind::Volume, .gmshTag = 3});
 
-  expectRejected(std::move(parts), Reason::EmptyRegion, Item::Region, 2, "region 2");
+  expectRejected(parts, Reason::EmptyRegion, Item::Region, 2, "region 2");
 }
 
 TEST(TetrahedralMeshRejectedRegions, RejectsASurfaceRegionWithoutTriangles) {
   MeshParts parts = validParts();
   parts.regions.push_back({.name = "ground", .kind = ets::RegionKind::Surface, .gmshTag = 3});
 
-  expectRejected(std::move(parts), Reason::EmptyRegion, Item::Region, 2, "region 2");
+  expectRejected(parts, Reason::EmptyRegion, Item::Region, 2, "region 2");
 }
 
 struct NonFiniteCoordinateCase {
@@ -349,7 +346,7 @@ TEST_P(TetrahedralMeshRejectedNonFiniteCoordinate, RejectsTheNode) {
   MeshParts parts = validParts();
   parts.nodes[testCase.node] = testCase.position;
 
-  expectRejected(std::move(parts), Reason::NonFiniteCoordinate, Item::Node, testCase.node,
+  expectRejected(parts, Reason::NonFiniteCoordinate, Item::Node, testCase.node,
                  "node " + std::to_string(testCase.node));
 }
 
@@ -367,7 +364,7 @@ TEST(TetrahedralMeshRejectedNodes, RejectsANodeUsedByNoTetrahedron) {
   MeshParts parts = validParts();
   parts.nodes.push_back({2.0, 2.0, 2.0});
 
-  expectRejected(std::move(parts), Reason::UnusedNode, Item::Node, 4, "node 4");
+  expectRejected(parts, Reason::UnusedNode, Item::Node, 4, "node 4");
 }
 
 TEST(TetrahedralMeshAcceptedTriangles, AcceptsEveryFaceInAnyNodeOrder) {
@@ -408,32 +405,28 @@ TEST(TetrahedralMeshRejectedTriangles, RejectsATriangleThatIsNoTetrahedronFace) 
   MeshParts parts = twoTetrahedronParts();
   parts.triangles.push_back({.nodes = {0, 1, 4}, .region = 1});
 
-  expectRejected(std::move(parts), Reason::TriangleNotOnTetrahedronFace, Item::Triangle, 1,
-                 "triangle 1");
+  expectRejected(parts, Reason::TriangleNotOnTetrahedronFace, Item::Triangle, 1, "triangle 1");
 }
 
 TEST(TetrahedralMeshRejectedGeometry, RejectsAnInvertedTetrahedron) {
   MeshParts parts = validParts();
   parts.tetrahedra[0].nodes = {0, 2, 1, 3};
 
-  expectRejected(std::move(parts), Reason::InvertedTetrahedron, Item::Tetrahedron, 0,
-                 "tetrahedron 0");
+  expectRejected(parts, Reason::InvertedTetrahedron, Item::Tetrahedron, 0, "tetrahedron 0");
 }
 
 TEST(TetrahedralMeshRejectedGeometry, RejectsAnInvertedSecondTetrahedron) {
   MeshParts parts = twoTetrahedronParts();
   parts.tetrahedra[1].nodes = {2, 1, 3, 4};
 
-  expectRejected(std::move(parts), Reason::InvertedTetrahedron, Item::Tetrahedron, 1,
-                 "tetrahedron 1");
+  expectRejected(parts, Reason::InvertedTetrahedron, Item::Tetrahedron, 1, "tetrahedron 1");
 }
 
 TEST(TetrahedralMeshRejectedGeometry, RejectsAZeroVolumeTetrahedronAsDegenerateNotInverted) {
   MeshParts parts = validParts();
   parts.nodes[3] = {0.5, 0.5, 0.0};
 
-  expectRejected(std::move(parts), Reason::DegenerateTetrahedron, Item::Tetrahedron, 0,
-                 "tetrahedron 0");
+  expectRejected(parts, Reason::DegenerateTetrahedron, Item::Tetrahedron, 0, "tetrahedron 0");
 }
 
 // A unit right triangle in z = 0 with the apex at (0.3, 0.3, height). Its
@@ -494,7 +487,7 @@ TEST(TetrahedralMeshCheckOrder, ReportsATriangleNodeIndexBeforeATetrahedronRegio
   parts.tetrahedra[0].region = SURFACE_REGION;
   parts.triangles[0].nodes[2] = OUT_OF_RANGE_NODE;
 
-  expectRejected(std::move(parts), Reason::NodeIndexOutOfRange, Item::Triangle, 0, "triangle 0");
+  expectRejected(parts, Reason::NodeIndexOutOfRange, Item::Triangle, 0, "triangle 0");
 }
 
 TEST(TetrahedralMeshCheckOrder, ReportsARegionNameProblemBeforeGeometry) {
@@ -502,7 +495,7 @@ TEST(TetrahedralMeshCheckOrder, ReportsARegionNameProblemBeforeGeometry) {
   parts.tetrahedra[0].nodes = {0, 2, 1, 3};
   parts.regions[0].name = "";
 
-  expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 0, "region 0");
+  expectRejected(parts, Reason::EmptyRegionName, Item::Region, 0, "region 0");
 }
 
 TEST(TetrahedralMeshCheckOrder, ReportsAnEmptyNameBeforeInvalidUtf8) {
@@ -510,7 +503,7 @@ TEST(TetrahedralMeshCheckOrder, ReportsAnEmptyNameBeforeInvalidUtf8) {
   parts.regions[0].name = "\xFF";
   parts.regions[1].name = "";
 
-  expectRejected(std::move(parts), Reason::EmptyRegionName, Item::Region, 1, "region 1");
+  expectRejected(parts, Reason::EmptyRegionName, Item::Region, 1, "region 1");
 }
 
 TEST(TetrahedralMeshCheckOrder, ReportsInvalidUtf8BeforeAControlCharacter) {
