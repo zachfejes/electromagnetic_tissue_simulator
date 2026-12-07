@@ -100,6 +100,8 @@ std::optional<std::size_t> findInvalidUtf8(std::string_view name) {
       offset += 2;
     } else if (lead >= 0xE0 && lead <= 0xEF) {
       offset += 3;
+    } else if (lead >= 0xF0 && lead <= 0xF7) {
+      offset += 4;
     } else {
       return offset;
     }

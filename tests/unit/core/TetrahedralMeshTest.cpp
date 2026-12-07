@@ -212,7 +212,10 @@ INSTANTIATE_TEST_SUITE_P(TetrahedralMesh, TetrahedralMeshAcceptedRegionName,
                                            NameCase{"EuroSign", "\xE2\x82\xAC"},
                                            NameCase{"BelowSurrogates", "\xED\x9F\xBF"},
                                            NameCase{"AboveSurrogates", "\xEE\x80\x80"},
-                                           NameCase{"LargestThreeByte", "\xEF\xBF\xBF"}),
+                                           NameCase{"LargestThreeByte", "\xEF\xBF\xBF"},
+                                           NameCase{"SmallestFourByte", "\xF0\x90\x80\x80"},
+                                           NameCase{"MiddleFourByte", "\xF1\x80\x80\x80"},
+                                           NameCase{"LargestCodePoint", "\xF4\x8F\xBF\xBF"}),
                          [](const auto &paramInfo) { return paramInfo.param.name; });
 
 // Expects a mesh whose region 1 has the given name to be rejected for the
