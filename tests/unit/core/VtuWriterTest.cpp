@@ -388,4 +388,11 @@ INSTANTIATE_TEST_SUITE_P(
                         R"("phi\xC2\x85" contains control character U+0085 at byte 3)"}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
+TEST(VtuWriterRejectedName, ThrowsInvalidArgumentErrorForTheReservedNameRegion) {
+  const ets::VtuField field{"region", ets::FieldLocation::Point, 1, {0.0, 1.0, 2.0, 3.0, 4.0}};
+
+  expectFieldsRejected({VALID_POINT_FIELD, field},
+                       R"(fields[1].name: "region" is reserved for the region index array)");
+}
+
 } // namespace

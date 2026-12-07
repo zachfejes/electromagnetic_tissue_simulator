@@ -28,6 +28,8 @@ namespace ets {
 namespace {
 
 constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
+/// The cell array holding each tetrahedron's volume region number (D-103).
+constexpr std::string_view REGION_ARRAY_NAME = "region";
 constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
 /// Longest shortest-form double, such as -2.2250738585072014e-308 (24 characters), with room.
 constexpr std::size_t MAX_DOUBLE_TEXT = 32;
@@ -49,6 +51,9 @@ void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) 
             detail::findNameTextProblem(field.name)) {
       rejectField(index, "name",
                   "\"" + detail::escapedName(field.name) + "\" " + problem->description);
+    }
+    if (field.name == REGION_ARRAY_NAME) {
+      rejectField(index, "name", "\"region\" is reserved for the region index array");
     }
     if (field.components != 1 && field.components != 3) {
       rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
