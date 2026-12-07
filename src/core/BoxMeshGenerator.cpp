@@ -1,5 +1,7 @@
 #include "ets/core/BoxMeshGenerator.hpp"
 
+#include "NameText.hpp"
+
 #include "ets/core/BoxMeshSpec.hpp"
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/MeshIndex.hpp"
@@ -15,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <random>
 #include <set>
 #include <string>
@@ -331,6 +334,11 @@ void validateLayers(const std::vector<BoxLayer> &layers) {
     const std::string field = "layers[" + std::to_string(index) + "]";
     if (layer.name.empty()) {
       rejectField(field + ".name", "must not be empty");
+    }
+    if (const std::optional<detail::NameTextProblem> problem =
+            detail::findNameTextProblem(layer.name)) {
+      rejectField(field + ".name",
+                  "\"" + detail::escapedName(layer.name) + "\" " + problem->description);
     }
     if (std::ranges::find(FACE_NAMES, std::string_view(layer.name)) != FACE_NAMES.end()) {
       rejectField(field + ".name", "\"" + layer.name + "\" is reserved for a face of the box");
