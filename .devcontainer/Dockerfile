@@ -15,6 +15,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # GCC 13 and Clang/LLVM 18 are the Ubuntu 24.04 defaults (D-39: GCC 13+, Clang 17+).
+# PlantUML (with a headless Java runtime) and Graphviz render the class diagrams in
+# the Doxygen docs (D-115).
 RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
  && apt-get install -y --no-install-recommends --allow-downgrades --snapshot "${UBUNTU_SNAPSHOT}" \
       ca-certificates \
@@ -28,6 +30,8 @@ RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
       cmake \
       ninja-build \
       doxygen \
+      graphviz \
+      plantuml \
       python3 \
  && rm -rf /var/lib/apt/lists/*
 
@@ -39,6 +43,9 @@ RUN g++ --version | head -1 \
  && llvm-cov --version | grep -i version \
  && cmake --version | head -1 \
  && doxygen --version \
+ && dot -V \
+ && java -version \
+ && test -f /usr/share/plantuml/plantuml.jar \
  && command -v run-clang-tidy
 
 LABEL org.opencontainers.image.source="https://github.com/zachfejes/electromagnetic_tissue_simulator"
