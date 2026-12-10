@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -133,6 +134,73 @@ template <typename Number> Number parseNumber(std::string_view token) {
   return value;
 }
 
+// The bytes of an appended array, as `count` values of `Value`.
+template <typename Value> std::vector<Value> decoded(const VtuArray &array) {
+  if (array.bytes.size() % sizeof(Value) != 0) {
+    fail("appended block of " + std::to_string(array.bytes.size()) +
+         " bytes is not a whole number of values");
+  }
+  std::vector<Value> values(array.bytes.size() / sizeof(Value));
+  std::memcpy(values.data(), array.bytes.data(), array.bytes.size());
+  return values;
+}
+
+bool isAppended(const VtuArray &array) {
+  const auto format = array.attributes.find("format");
+  if (format == array.attributes.end()) {
+    fail("array without a format");
+  }
+  if (format->second == "appended") {
+    return true;
+  }
+  if (format->second != "ascii") {
+    fail("unknown format \"" + format->second + "\"");
+  }
+  return false;
+}
+
+std::string typeOf(const VtuArray &array) {
+  const auto type = array.attributes.find("type");
+  if (type == array.attributes.end()) {
+    fail("array without a type");
+  }
+  return type->second;
+}
+
+// Splits the raw appended data into the appended arrays' blocks. Each block is a
+// UInt64 byte count followed by that many bytes; the blocks must be in array
+// order, each array's offset must be where its block starts, and they must use
+// up the data exactly.
+void resolveAppended(VtuFile &file, std::string_view data) {
+  std::uint64_t next = 0;
+  for (std::vector<VtuArray> *section :
+       {&file.fieldData, &file.pointData, &file.cellData, &file.points, &file.cells}) {
+    for (VtuArray &array : *section) {
+      if (!isAppended(array)) {
+        continue;
+      }
+      const auto offset = array.attributes.find("offset");
+      if (offset == array.attributes.end() || offset->second != std::to_string(next)) {
+        fail("appended array's offset is not " + std::to_string(next));
+      }
+      std::uint64_t count = 0;
+      if (data.size() - next < sizeof(count)) {
+        fail("appended data ends inside a byte count");
+      }
+      std::memcpy(&count, data.data() + next, sizeof(count));
+      next += sizeof(count);
+      if (data.size() - next < count) {
+        fail("appended data ends inside a block");
+      }
+      array.bytes = std::string(data.substr(next, count));
+      next += count;
+    }
+  }
+  if (next != data.size()) {
+    fail(std::to_string(data.size() - next) + " unused bytes of appended data");
+  }
+}
+
 std::vector<VtuArray> *sectionFor(VtuFile &file, const std::string &name) {
   if (name == "FieldData") {
     return &file.fieldData;
@@ -163,7 +231,12 @@ std::string fileContents(const std::filesystem::path &path) {
 }
 
 VtuFile readVtuFile(const std::filesystem::path &path) {
-  const std::string text = fileContents(path);
+  constexpr std::string_view APPENDED_START = "<AppendedData encoding=\"raw\">";
+  constexpr std::string_view APPENDED_END = "\n  </AppendedData>\n</VTKFile>\n";
+  const std::string contents = fileContents(path);
+  // The raw appended data can hold any bytes, so only the text before it is parsed as XML.
+  const std::size_t appendedStart = contents.find(APPENDED_START);
+  const std::string text = contents.substr(0, appendedStart);
   VtuFile file;
   std::vector<VtuArray> *section = nullptr;
   std::size_t position = 0;
@@ -194,19 +267,40 @@ VtuFile readVtuFile(const std::filesystem::path &path) {
       if (section == nullptr) {
         fail("<" + tag.name + "> outside a section");
       }
+      if (tag.selfClosing) {
+        section->push_back({tag.name, tag.attributes, {}, {}});
+        continue;
+      }
       const std::string closing = "</" + tag.name + ">";
       const std::size_t contentEnd = text.find(closing, position);
       if (contentEnd == std::string::npos) {
         fail("unterminated <" + tag.name + ">");
       }
       section->push_back(
-          {tag.name, tag.attributes,
-           nonBlankLines(std::string_view(text).substr(position, contentEnd - position))});
+          {tag.name,
+           tag.attributes,
+           nonBlankLines(std::string_view(text).substr(position, contentEnd - position)),
+           {}});
       position = contentEnd + closing.size();
     } else if (tag.name != "UnstructuredGrid") {
       fail("unexpected element <" + tag.name + ">");
     }
   }
+  std::string_view data;
+  if (appendedStart != std::string::npos) {
+    // VTK's layout: the start tag, a line break, indentation, then "_" and the data.
+    const std::size_t underscore = contents.find('_', appendedStart);
+    if (underscore == std::string::npos ||
+        contents.find_first_not_of(" \n", appendedStart + APPENDED_START.size()) != underscore) {
+      fail("appended data does not start with \"_\"");
+    }
+    data = std::string_view(contents).substr(underscore + 1);
+    if (!data.ends_with(APPENDED_END)) {
+      fail("appended data is not followed by </AppendedData> and </VTKFile>");
+    }
+    data.remove_suffix(APPENDED_END.size());
+  }
+  resolveAppended(file, data);
   return file;
 }
 
@@ -237,6 +331,12 @@ std::vector<std::string> namesOf(const std::vector<VtuArray> &arrays) {
 }
 
 std::vector<double> doublesOf(const VtuArray &array) {
+  if (isAppended(array)) {
+    if (typeOf(array) != "Float64") {
+      fail("doublesOf an array of type " + typeOf(array));
+    }
+    return decoded<double>(array);
+  }
   std::vector<double> values;
   for (const std::string &token : tokensOf(array)) {
     values.push_back(parseNumber<double>(token));
@@ -245,6 +345,22 @@ std::vector<double> doublesOf(const VtuArray &array) {
 }
 
 std::vector<std::int64_t> integersOf(const VtuArray &array) {
+  if (isAppended(array)) {
+    const std::string type = typeOf(array);
+    const auto widened = [](const auto &narrow) {
+      return std::vector<std::int64_t>(narrow.begin(), narrow.end());
+    };
+    if (type == "Int64") {
+      return decoded<std::int64_t>(array);
+    }
+    if (type == "UInt32") {
+      return widened(decoded<std::uint32_t>(array));
+    }
+    if (type == "UInt8") {
+      return widened(decoded<std::uint8_t>(array));
+    }
+    fail("integersOf an array of type " + type);
+  }
   std::vector<std::int64_t> values;
   for (const std::string &token : tokensOf(array)) {
     values.push_back(parseNumber<std::int64_t>(token));
@@ -257,7 +373,18 @@ std::vector<std::string> stringsOf(const VtuArray &array) {
   std::vector<std::string> strings;
   std::string current;
   bool open = false;
-  for (const std::int64_t code : integersOf(array)) {
+  std::vector<std::int64_t> codes;
+  if (isAppended(array)) {
+    if (typeOf(array) != "String") {
+      fail("stringsOf an array of type " + typeOf(array));
+    }
+    for (const char byte : array.bytes) {
+      codes.push_back(static_cast<unsigned char>(byte));
+    }
+  } else {
+    codes = integersOf(array);
+  }
+  for (const std::int64_t code : codes) {
     if (code < 0 || code > LARGEST_BYTE) {
       fail("string byte out of range: " + std::to_string(code));
     }

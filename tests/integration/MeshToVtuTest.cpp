@@ -12,6 +12,7 @@
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
 #include "ets/core/Vector3.hpp"
+#include "ets/core/VtuEncoding.hpp"
 #include "ets/core/VtuField.hpp"
 #include "ets/core/VtuWriter.hpp"
 
@@ -29,7 +30,16 @@ namespace {
 
 using ::testing::ElementsAre;
 
-TEST(MeshToVtu, WritesAGmshMeshWithItsGeometryAndVolumeRegions) {
+// Every chain runs once per encoding: the file must read back the same either way.
+class MeshToVtu : public ::testing::TestWithParam<ets::VtuEncoding> {};
+
+INSTANTIATE_TEST_SUITE_P(Integration, MeshToVtu,
+                         ::testing::Values(ets::VtuEncoding::Ascii, ets::VtuEncoding::Binary),
+                         [](const auto &paramInfo) {
+                           return paramInfo.param == ets::VtuEncoding::Ascii ? "Ascii" : "Binary";
+                         });
+
+TEST_P(MeshToVtu, WritesAGmshMeshWithItsGeometryAndVolumeRegions) {
   // two-tetrahedra.msh: region 0 is the surface "terminal", region 1 the volume
   // "copper", so the file must renumber copper as volume 0 (D-103).
   const std::vector<std::string> materials{"copper"};
@@ -40,7 +50,7 @@ TEST(MeshToVtu, WritesAGmshMeshWithItsGeometryAndVolumeRegions) {
   const ets::TetrahedralMesh mesh =
       ets::readMsh(ets::test::FIXTURE_DIRECTORY / "mesh" / "two-tetrahedra.msh");
   ets::checkMeshAgainstScenario(mesh, materials, boundaries);
-  ets::writeVtu(path, mesh, std::vector<ets::VtuField>{});
+  ets::writeVtu(path, mesh, std::vector<ets::VtuField>{}, GetParam());
 
   const ets::test::VtuFile file = ets::test::readVtuFile(path);
   ASSERT_EQ(file.points.size(), 1U);
@@ -88,7 +98,7 @@ std::vector<std::int64_t> connectivityOf(const ets::TetrahedralMesh &mesh) {
   return connectivity;
 }
 
-TEST(MeshToVtu, WritesADistortedGeneratedBoxAndItsFieldsExactly) {
+TEST_P(MeshToVtu, WritesADistortedGeneratedBoxAndItsFieldsExactly) {
   const ets::TetrahedralMesh mesh = ets::generateBoxMesh(distortedBoxSpec());
   std::vector<double> potential;
   for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
@@ -105,7 +115,7 @@ TEST(MeshToVtu, WritesADistortedGeneratedBoxAndItsFieldsExactly) {
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "box.vtu";
 
-  ets::writeVtu(path, mesh, fields);
+  ets::writeVtu(path, mesh, fields, GetParam());
 
   // A round trip: the expected values are the inputs, which writeVtu takes as const.
   const ets::test::VtuFile file = ets::test::readVtuFile(path);

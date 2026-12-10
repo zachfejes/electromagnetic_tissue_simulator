@@ -5,7 +5,6 @@
 #include "ets/core/FieldLocation.hpp"
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
-#include "ets/core/VtuEncoding.hpp"
 #include "ets/core/VtuField.hpp"
 
 #include <cmath>
@@ -83,12 +82,9 @@ void checkFields(std::span<const VtuField> fields, const TetrahedralMesh &mesh) 
 } // namespace
 
 void checkVtuArguments(const std::filesystem::path &path, const TetrahedralMesh &mesh,
-                       std::span<const VtuField> fields, VtuEncoding encoding) {
+                       std::span<const VtuField> fields) {
   if (path.extension() != ".vtu") {
     throw InvalidArgumentError("path \"" + path.string() + R"(": must end in ".vtu")");
-  }
-  if (encoding == VtuEncoding::Binary) {
-    throw InvalidArgumentError("encoding: binary .vtu output is not supported yet");
   }
   checkFields(fields, mesh);
 }
