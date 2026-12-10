@@ -1,8 +1,43 @@
 # ets
 
-ets is a C++ library for electromagnetic field simulation with the finite element method.
-See `PROJECT.md` in the repository for the scope, requirements and design decisions.
+ets is a C++20 library for electromagnetic field simulation with the finite element method.
+The [project document](PROJECT.md) gives the scope, the requirements (FR-…, NFR-…) and the
+design decisions (D-…) that the API documentation cites.
 
-Every physics component documents the equations it implements and how the code relates to them.
+## Entry points
+
+So far the library is `ets::core` (link `ets::core`; headers under `ets/core/`):
+
+- **Meshes.** `ets::TetrahedralMesh` is an immutable first-order tetrahedral mesh with named
+  volume and surface regions; its constructor checks every invariant.
+- **Reading.** `ets::readMsh` reads an ASCII Gmsh `.msh` 4.1 file, with an optional length
+  scale to convert to metres.
+- **Generating.** `ets::generateBoxMesh` builds a layered box from an `ets::BoxMeshSpec`,
+  optionally rotated, translated and perturbed, for tests and simple models.
+- **Checking.** `ets::checkMeshAgainstScenario` checks that a mesh's regions are exactly the
+  materials and boundaries a scenario names.
+- **Writing.** `ets::writeVtu` writes a mesh and `ets::VtuField` arrays to a `.vtu` file for
+  ParaView, as ASCII or raw binary (`ets::VtuEncoding`).
+- **Version.** `ets::libraryVersion` returns the library's version.
 
 The @ref class_diagrams page shows how the public types fit together.
+
+## Units
+
+Every quantity is in SI units: lengths and coordinates in metres, angles in radians. Each
+parameter and return value states its unit.
+
+## Errors
+
+Every exception the library throws derives from `ets::Error`, a `std::runtime_error`. Catch a
+derived class for a specific kind:
+
+| Exception | Thrown when |
+|---|---|
+| `ets::InvalidArgumentError` | An argument is invalid; the message names the field, e.g. `fields[2].name`. |
+| `ets::FileError` | A file can't be opened, read or written; the message names the path and the reason. |
+| `ets::MeshFormatError` | A `.msh` file is malformed; `fileLocation()` gives the path and line. |
+| `ets::MeshValidationError` | A mesh breaks an invariant; `reason()`, `item()` and `index()` say which, and for a mesh read from a file `fileLocation()` says where. |
+| `ets::ScenarioMismatchError` | A mesh and a scenario don't match; every mismatch is listed. |
+
+Every physics component documents the equations it implements and how the code relates to them.

@@ -22,8 +22,9 @@ enum class Axis : std::uint8_t {
 
 /// @brief One flat layer of a generated box (D-79).
 struct BoxLayer {
-  std::string name;    ///< Name of the layer's volume region; unique, not a face name.
-  double thickness;    ///< Thickness along the layer axis, in metres; positive.
+  std::string name;    ///< Name of the layer's volume region; non-empty, valid UTF-8 with no
+                       ///< control characters, unique, and not a face name (`xmin` … `zmax`).
+  double thickness;    ///< Thickness along the layer axis, in metres; positive and finite.
   std::uint32_t cells; ///< Number of cells across the layer; at least 1.
 };
 
@@ -39,8 +40,9 @@ struct BoxLayer {
 /// (`xmin` …) refer to the faces before the transform.
 struct BoxTransform {
   Vector3 rotationAxis; ///< Rotation axis; any non-zero, finite length.
-  double rotationAngle; ///< Rotation angle @f$\theta@f$, in radians.
-  Vector3 translation;  ///< Translation @f$\mathbf{t}@f$ applied after the rotation, in metres.
+  double rotationAngle; ///< Rotation angle @f$\theta@f$, in radians; finite.
+  Vector3 translation;  ///< Translation @f$\mathbf{t}@f$ applied after the rotation, in metres;
+                        ///< finite.
 };
 
 /// @brief Random displacement of a generated box's interior nodes (D-69, D-82).
@@ -63,12 +65,25 @@ struct BoxPerturbation {
 /// extent along that axis is the sum of the layer thicknesses. Along the other
 /// two axes, taken in x, y, z order (for `layerAxis = Axis::Z`: x then y), it has
 /// one size and one cell count each.
+///
+/// `generateBoxMesh` throws `InvalidArgumentError` naming the field, for example
+/// `BoxMeshSpec.layers[1].thickness`, if:
+/// - `layerAxis` is not one of the three axes, or `minCorner` has a non-finite coordinate;
+/// - `layers` is empty;
+/// - a layer name is empty, is not valid UTF-8, contains a control character (D-100),
+///   is a face name (`xmin` … `zmax`) or repeats an earlier layer's name;
+/// - a thickness or cross-section size is not positive and finite, or a cell count is 0;
+/// - the transform's axis is zero or not finite, or its angle or translation is not finite;
+/// - the perturbation fraction is not between 0 and 0.2;
+/// - the grid would have more than @f$2^{32}@f$ nodes, too many for 32-bit `NodeIndex`.
 struct BoxMeshSpec {
-  Vector3 minCorner;                              ///< Minimum corner, in metres.
+  Vector3 minCorner;                              ///< Minimum corner, in metres; finite.
   Axis layerAxis;                                 ///< Axis the layers are stacked along.
   std::vector<BoxLayer> layers;                   ///< At least one layer, from `minCorner` upwards.
-  std::array<double, 2> crossSectionSize;         ///< Sizes along the other two axes, in metres.
-  std::array<std::uint32_t, 2> crossSectionCells; ///< Cell counts along the other two axes.
+  std::array<double, 2> crossSectionSize;         ///< Sizes along the other two axes, in metres;
+                                                  ///< positive and finite.
+  std::array<std::uint32_t, 2> crossSectionCells; ///< Cell counts along the other two axes; at
+                                                  ///< least 1.
   std::optional<BoxTransform> transform;          ///< Optional rotation and translation (D-81).
   std::optional<BoxPerturbation> perturbation;    ///< Optional random node displacement (D-82).
 };

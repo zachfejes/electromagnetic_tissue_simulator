@@ -18,10 +18,32 @@ namespace ets {
 
 /// @brief An immutable first-order tetrahedral mesh with named regions (D-62, D-70).
 ///
-/// Every instance satisfies the mesh invariants: the constructor checks them in a
-/// fixed order and throws `MeshValidationError` for the first one that fails
-/// (D-71, D-76, D-77). See the Mesh data model section of `PROJECT.md` for the
-/// list.
+/// Every instance satisfies the mesh invariants: the constructor checks them in
+/// this order and throws `MeshValidationError` for the first one that fails, with
+/// the `MeshValidationError::Reason` shown (D-71, D-76, D-77):
+///
+/// 1. the mesh has at least one tetrahedron (`NoTetrahedra`);
+/// 2. every node index is less than the node count (`NodeIndexOutOfRange`);
+/// 3. every region index is less than the region count (`RegionIndexOutOfRange`);
+/// 4. every tetrahedron is in a `RegionKind::Volume` region and every triangle in a
+///    `RegionKind::Surface` region (`RegionKindMismatch`);
+/// 5. region names are non-empty (`EmptyRegionName`);
+/// 6. region names are valid UTF-8 (`InvalidUtf8RegionName`, D-100);
+/// 7. region names contain no control characters, U+0000 to U+001F and U+007F to
+///    U+009F (`ControlCharacterInRegionName`, D-100);
+/// 8. region names are unique across volumes and surfaces (`DuplicateRegionName`,
+///    reported on the second occurrence);
+/// 9. every region contains at least one element (`EmptyRegion`);
+/// 10. every coordinate is finite (`NonFiniteCoordinate`);
+/// 11. every node is used by at least one tetrahedron (`UnusedNode`);
+/// 12. every triangle has the same three nodes as a face of some tetrahedron
+///     (`TriangleNotOnTetrahedronFace`);
+/// 13. no tetrahedron is inverted (`InvertedTetrahedron`, D-78);
+/// 14. every tetrahedron has shape quality at least @f$10^{-8}@f$
+///     (`DegenerateTetrahedron`, D-68).
+///
+/// Index checks come first so later checks never read out of range. Every message
+/// starts with the item and its index, for example `tetrahedron 3: …`, or `mesh: …`.
 ///
 /// Two of the checks are geometric. For a tetrahedron with corners
 /// @f$\mathbf{a}, \mathbf{b}, \mathbf{c}, \mathbf{d}@f$, the signed volume is
