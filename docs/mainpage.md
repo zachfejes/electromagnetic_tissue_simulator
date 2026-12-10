@@ -20,8 +20,6 @@ So far the library is `ets::core` (link `ets::core`; headers under `ets/core/`):
   ParaView, as ASCII or raw binary (`ets::VtuEncoding`).
 - **Version.** `ets::libraryVersion` returns the library's version.
 
-The @ref class_diagrams page shows how the public types fit together.
-
 ## Units
 
 Every quantity is in SI units: lengths and coordinates in metres, angles in radians. Each
