@@ -213,7 +213,9 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(
         FormatErrorCase{"error-missing-nodes.msh", std::nullopt, std::nullopt, "missing $Nodes"},
         FormatErrorCase{"error-version-2.2.msh", 2, std::nullopt, "unsupported .msh version 2.2"},
-        FormatErrorCase{"error-binary.msh", 2, std::nullopt, "binary .msh files are not supported"},
+        FormatErrorCase{"error-binary.msh", 2, std::nullopt,
+                        "binary .msh files are not supported; save the mesh as ASCII "
+                        "(Gmsh option Mesh.Binary = 0)"},
         FormatErrorCase{"error-unterminated-section.msh", 35, std::nullopt,
                         "$Elements has no $EndElements"},
         FormatErrorCase{"error-not-a-number.msh", 30, std::nullopt, "found \"zero\""},

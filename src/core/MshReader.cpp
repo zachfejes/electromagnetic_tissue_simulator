@@ -274,7 +274,8 @@ void readMeshFormat(const Section &section, const std::filesystem::path &path) {
     tokens.fail("unsupported .msh version " + std::string(version) + "; only 4.1 is read");
   }
   if (tokens.integer("the file type") != 0) {
-    tokens.fail("binary .msh files are not supported yet; save the mesh as ASCII");
+    tokens.fail("binary .msh files are not supported; save the mesh as ASCII "
+                "(Gmsh option Mesh.Binary = 0)");
   }
   static_cast<void>(tokens.integer("the data size"));
   tokens.end();
