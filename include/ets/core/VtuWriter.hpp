@@ -23,6 +23,19 @@ namespace ets {
 /// the file's appended data, each block preceded by its UInt64 byte count; values
 /// are copied exactly, as in ASCII (D-113, D-114).
 ///
+/// Every argument is checked before the file is opened, so a rejected call leaves
+/// an existing file untouched (D-109). It throws `InvalidArgumentError` if:
+/// - the path doesn't end in exactly `.vtu`, lowercase (D-110);
+/// - a field's name is empty, is not valid UTF-8, contains a control character,
+///   is `region`, or repeats an earlier field's name (D-104);
+/// - a field's component count is not 1 or 3;
+/// - a field's value count is not its item count (nodes or tetrahedra) times its
+///   component count;
+/// - a field value is NaN or infinite (D-105).
+///
+/// Fields are checked in order, and within a field in the order above; the first
+/// problem is reported.
+///
 /// @param path The file to write; must end in exactly `.vtu`. An existing file is overwritten.
 /// @param mesh The mesh to write.
 /// @param fields The arrays to write with it, in this order.

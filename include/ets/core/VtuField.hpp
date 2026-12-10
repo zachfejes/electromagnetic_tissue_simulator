@@ -16,11 +16,13 @@ namespace ets {
 /// (FR-12.3). `writeVtu` checks the name, the component count and every value
 /// (D-104, D-105).
 struct VtuField {
-  std::string name;       ///< Array name shown in ParaView; unique, and not `region`.
+  std::string name;       ///< Array name shown in ParaView; non-empty, valid UTF-8 with no
+                          ///< control characters, unique, and not `region`.
   FieldLocation location; ///< Whether there is one tuple per node or per tetrahedron.
-  int components;         ///< 1 for a scalar, 3 for a vector.
+  int components;         ///< 1 for a scalar, 3 for a vector; nothing else is accepted.
   std::vector<double>
-      values; ///< Tuple by tuple (x, y, z of the first item, then the next), in SI units; finite.
+      values; ///< Tuple by tuple (x, y, z of the first item, then the next), in SI units; finite,
+              ///< and exactly (node or tetrahedron count) × `components` of them.
 };
 
 } // namespace ets

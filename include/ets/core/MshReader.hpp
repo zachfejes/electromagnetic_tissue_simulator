@@ -18,6 +18,22 @@ namespace ets {
 /// and triangles in no group are ignored (D-63). Nodes are renumbered in
 /// ascending Gmsh tag order, keeping only those used by tetrahedra (D-91).
 ///
+/// The file must be ASCII (D-112); lines may end in LF or CRLF (D-89). It must
+/// contain the `$MeshFormat`, `$PhysicalNames`, `$Entities`, `$Nodes` and
+/// `$Elements` sections; other sections are skipped. A file is rejected with
+/// `MeshFormatError` if, among other things:
+/// - it is binary, or its version is not 4.1;
+/// - it has a `$PartitionedEntities` or `$Periodic` section (D-55);
+/// - a node or element tag appears twice, or an element uses a node not in `$Nodes`;
+/// - it has an element type other than 1-node points, 2-node lines, 3-node triangles
+///   and 4-node tetrahedra (so higher-order elements are rejected);
+/// - an element block refers to an entity not in `$Entities`.
+///
+/// A volume or surface physical group with no name in `$PhysicalNames` throws
+/// `MeshValidationError` with reason `UnnamedGroup`; an element in more than one
+/// group, `ElementInSeveralGroups`; a tetrahedron in no volume group,
+/// `UngroupedTetrahedron`.
+///
 /// @param path The file to read.
 /// @param lengthScale Multiplies every coordinate, so the stored mesh is in metres;
 ///        for example 1e-3 for a file in millimetres (D-56). Positive and finite.

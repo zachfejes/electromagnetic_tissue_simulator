@@ -14,7 +14,10 @@ namespace ets {
 ///
 /// Every material name must be a volume region and every boundary name a surface
 /// region, and every region must be named (D-35, D-95). Names match exactly and
-/// case-sensitively (D-96).
+/// case-sensitively (D-96). When a missing name differs from a region's name only
+/// in case, the message suggests it, for example
+/// `"Tissue" (did you mean "tissue"?)`; the lists in the error hold the names as
+/// given.
 ///
 /// @param mesh The mesh.
 /// @param materialNames The materials the scenario assigns, by region name.

@@ -4,7 +4,7 @@
 PROJECT_NAME           = "ets"
 PROJECT_BRIEF          = "Electromagnetic simulation library"
 OUTPUT_DIRECTORY       = build/docs
-INPUT                  = include docs/mainpage.md docs/namespaces.dox
+INPUT                  = include docs/mainpage.md PROJECT.md docs/namespaces.dox
 USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
 RECURSIVE              = YES
 FILE_PATTERNS          = *.hpp *.md *.dox
@@ -24,3 +24,4 @@ GENERATE_LATEX         = NO
 USE_MATHJAX            = YES
 MATHJAX_VERSION        = MathJax_3
 HAVE_DOT               = NO
+MARKDOWN_ID_STYLE      = GITHUB
