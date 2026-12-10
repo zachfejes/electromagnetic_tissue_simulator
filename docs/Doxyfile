@@ -4,7 +4,7 @@
 PROJECT_NAME           = "ets"
 PROJECT_BRIEF          = "Electromagnetic simulation library"
 OUTPUT_DIRECTORY       = build/docs
-INPUT                  = include docs/mainpage.md docs/namespaces.dox
+INPUT                  = include docs/mainpage.md docs/class-diagrams.md docs/namespaces.dox
 USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
 RECURSIVE              = YES
 FILE_PATTERNS          = *.hpp *.md *.dox
@@ -24,3 +24,7 @@ GENERATE_LATEX         = NO
 USE_MATHJAX            = YES
 MATHJAX_VERSION        = MathJax_3
 HAVE_DOT               = NO
+# Class diagrams are written in PlantUML (@startuml … @enduml), rendered by the
+# PlantUML and Graphviz packages of the CI image (D-116).
+PLANTUML_JAR_PATH      = /usr/share/plantuml/plantuml.jar
+DOT_IMAGE_FORMAT       = svg
