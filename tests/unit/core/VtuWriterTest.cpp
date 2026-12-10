@@ -50,86 +50,114 @@ ets::TetrahedralMesh twoRegionMesh() {
 
 const std::vector<ets::VtuField> NO_FIELDS;
 
-// Writes the mesh and fields to a scratch file and reads the file back.
+// Writes the mesh and fields to a scratch file in the encoding and reads the file back.
 ets::test::VtuFile writeAndRead(const ets::TetrahedralMesh &mesh,
-                                std::span<const ets::VtuField> fields) {
+                                std::span<const ets::VtuField> fields, ets::VtuEncoding encoding) {
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "mesh.vtu";
-  ets::writeVtu(path, mesh, fields);
+  ets::writeVtu(path, mesh, fields, encoding);
   return ets::test::readVtuFile(path);
 }
 
-TEST(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+// The format attribute of every data array in a file of the encoding (D-114).
+std::string formatFor(ets::VtuEncoding encoding) {
+  return encoding == ets::VtuEncoding::Ascii ? "ascii" : "appended";
+}
+
+// Test suites whose tests run once per encoding: what they check holds for both.
+class VtuWriterMesh : public ::testing::TestWithParam<ets::VtuEncoding> {};
+class VtuWriterRegions : public ::testing::TestWithParam<ets::VtuEncoding> {};
+class VtuWriterFields : public ::testing::TestWithParam<ets::VtuEncoding> {};
+class VtuWriterNumbers : public ::testing::TestWithParam<ets::VtuEncoding> {};
+class VtuWriterFile : public ::testing::TestWithParam<ets::VtuEncoding> {};
+
+const auto BOTH_ENCODINGS = ::testing::Values(ets::VtuEncoding::Ascii, ets::VtuEncoding::Binary);
+const auto ENCODING_NAME = [](const auto &paramInfo) {
+  return paramInfo.param == ets::VtuEncoding::Ascii ? "Ascii" : "Binary";
+};
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterMesh, BOTH_ENCODINGS, ENCODING_NAME);
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterRegions, BOTH_ENCODINGS, ENCODING_NAME);
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterFields, BOTH_ENCODINGS, ENCODING_NAME);
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterNumbers, BOTH_ENCODINGS, ENCODING_NAME);
+INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterFile, BOTH_ENCODINGS, ENCODING_NAME);
+
+TEST_P(VtuWriterMesh, WritesEveryNodeAsAPointInNodeOrder) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   ASSERT_EQ(file.points.size(), 1U);
   EXPECT_THAT(file.points[0].attributes,
               IsSupersetOf({Pair("type", "Float64"), Pair("NumberOfComponents", "3")}));
+  EXPECT_THAT(file.points[0].attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(
       ets::test::doublesOf(file.points[0]),
       ElementsAre(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0));
 }
 
-TEST(VtuWriterMesh, WritesEachTetrahedronsNodesAsItsConnectivity) {
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+TEST_P(VtuWriterMesh, WritesEachTetrahedronsNodesAsItsConnectivity) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   const ets::test::VtuArray &connectivity = ets::test::arrayNamed(file.cells, "connectivity");
   EXPECT_THAT(connectivity.attributes, Contains(Pair("type", "Int64")));
+  EXPECT_THAT(connectivity.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::integersOf(connectivity), ElementsAre(0, 1, 2, 3, 1, 2, 3, 4));
 }
 
-TEST(VtuWriterMesh, WritesTheEndOfEachTetrahedronsConnectivityAsItsOffset) {
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+TEST_P(VtuWriterMesh, WritesTheEndOfEachTetrahedronsConnectivityAsItsOffset) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   const ets::test::VtuArray &offsets = ets::test::arrayNamed(file.cells, "offsets");
   EXPECT_THAT(offsets.attributes, Contains(Pair("type", "Int64")));
+  EXPECT_THAT(offsets.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::integersOf(offsets), ElementsAre(4, 8));
 }
 
-TEST(VtuWriterMesh, WritesEveryCellAsAVtkTetrahedron) {
+TEST_P(VtuWriterMesh, WritesEveryCellAsAVtkTetrahedron) {
   constexpr std::int64_t VTK_TETRA = 10;
 
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   const ets::test::VtuArray &types = ets::test::arrayNamed(file.cells, "types");
   EXPECT_THAT(types.attributes, Contains(Pair("type", "UInt8")));
+  EXPECT_THAT(types.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::integersOf(types), ElementsAre(VTK_TETRA, VTK_TETRA));
 }
 
-TEST(VtuWriterMesh, DeclaresTheNumberOfPointsAndCells) {
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+TEST_P(VtuWriterMesh, DeclaresTheNumberOfPointsAndCells) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   EXPECT_THAT(file.pieceAttributes,
               ElementsAre(Pair("NumberOfCells", "2"), Pair("NumberOfPoints", "5")));
 }
 
-TEST(VtuWriterMesh, DeclaresAVersion1UnstructuredGridWith64BitHeaders) {
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+TEST_P(VtuWriterMesh, DeclaresAVersion1UnstructuredGridWith64BitHeaders) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   EXPECT_THAT(file.fileAttributes,
               ElementsAre(Pair("byte_order", "LittleEndian"), Pair("header_type", "UInt64"),
                           Pair("type", "UnstructuredGrid"), Pair("version", "1.0")));
 }
 
-TEST(VtuWriterRegions, NumbersEachCellsRegionAmongTheVolumeRegionsOnly) {
+TEST_P(VtuWriterRegions, NumbersEachCellsRegionAmongTheVolumeRegionsOnly) {
   // Mesh regions copper (0), terminal (1, a surface), air (2): air is the second volume.
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   const ets::test::VtuArray &region = ets::test::arrayNamed(file.cellData, "region");
   EXPECT_THAT(region.attributes, Contains(Pair("type", "UInt32")));
+  EXPECT_THAT(region.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::integersOf(region), ElementsAre(0, 1));
 }
 
-TEST(VtuWriterRegions, StoresTheVolumeRegionNamesInTheirNumberOrder) {
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS);
+TEST_P(VtuWriterRegions, StoresTheVolumeRegionNamesInTheirNumberOrder) {
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), NO_FIELDS, GetParam());
 
   const ets::test::VtuArray &names = ets::test::arrayNamed(file.fieldData, "region_names");
   EXPECT_THAT(names.attributes,
               IsSupersetOf({Pair("type", "String"), Pair("NumberOfTuples", "2")}));
+  EXPECT_THAT(names.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::stringsOf(names), ElementsAre("copper", "air"));
 }
 
-TEST(VtuWriterRegions, StoresMultiByteUtf8NamesByteForByte) {
+TEST_P(VtuWriterRegions, StoresMultiByteUtf8NamesByteForByte) {
   // "Kupfer" with u-umlaut (C3 BC) and "Luft" with a euro sign (E2 82 AC): bytes above 127.
   const ets::TetrahedralMesh mesh{
       {{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 1.0, 1.0}},
@@ -138,47 +166,50 @@ TEST(VtuWriterRegions, StoresMultiByteUtf8NamesByteForByte) {
       {{"K\xC3\xBCpfer", ets::RegionKind::Volume, std::nullopt},
        {"Luft\xE2\x82\xAC", ets::RegionKind::Volume, std::nullopt}}};
 
-  const ets::test::VtuFile file = writeAndRead(mesh, NO_FIELDS);
+  const ets::test::VtuFile file = writeAndRead(mesh, NO_FIELDS, GetParam());
 
   EXPECT_THAT(ets::test::stringsOf(ets::test::arrayNamed(file.fieldData, "region_names")),
               ElementsAre("K\xC3\xBCpfer", "Luft\xE2\x82\xAC"));
 }
 
-TEST(VtuWriterFields, WritesAPointScalarFieldAsPointData) {
+TEST_P(VtuWriterFields, WritesAPointScalarFieldAsPointData) {
   const std::vector<ets::VtuField> fields{
       {"potential", ets::FieldLocation::Point, 1, {0.0, 1.5, -2.0, 4.0, 8.0}}};
 
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields, GetParam());
 
   const ets::test::VtuArray &potential = ets::test::arrayNamed(file.pointData, "potential");
   EXPECT_THAT(potential.attributes, Contains(Pair("type", "Float64")));
+  EXPECT_THAT(potential.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::doublesOf(potential), ElementsAre(0.0, 1.5, -2.0, 4.0, 8.0));
 }
 
-TEST(VtuWriterFields, WritesACellScalarFieldAsCellData) {
+TEST_P(VtuWriterFields, WritesACellScalarFieldAsCellData) {
   const std::vector<ets::VtuField> fields{
       {"conductivity", ets::FieldLocation::Cell, 1, {5.8e7, 0.0}}};
 
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields, GetParam());
 
   EXPECT_THAT(ets::test::namesOf(file.pointData), ::testing::IsEmpty());
   const ets::test::VtuArray &conductivity = ets::test::arrayNamed(file.cellData, "conductivity");
   EXPECT_THAT(conductivity.attributes, Contains(Pair("type", "Float64")));
+  EXPECT_THAT(conductivity.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::doublesOf(conductivity), ElementsAre(5.8e7, 0.0));
 }
 
-TEST(VtuWriterFields, DeclaresAVectorFieldsThreeComponents) {
+TEST_P(VtuWriterFields, DeclaresAVectorFieldsThreeComponents) {
   const std::vector<ets::VtuField> fields{
       {"current_density", ets::FieldLocation::Cell, 3, {1.0, 2.0, 3.0, -4.0, -5.0, -6.0}}};
 
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields, GetParam());
 
   const ets::test::VtuArray &current = ets::test::arrayNamed(file.cellData, "current_density");
   EXPECT_THAT(current.attributes, Contains(Pair("NumberOfComponents", "3")));
+  EXPECT_THAT(current.attributes, Contains(Pair("format", formatFor(GetParam()))));
   EXPECT_THAT(ets::test::doublesOf(current), ElementsAre(1.0, 2.0, 3.0, -4.0, -5.0, -6.0));
 }
 
-TEST(VtuWriterNumbers, WritesFieldValuesThatReadBackExactly) {
+TEST_P(VtuWriterNumbers, WritesFieldValuesThatReadBackExactly) {
   // Values whose shortest exact text needs many digits, or is easy to get wrong.
   const std::vector<double> values{0.1,
                                    1.0 / 3.0,
@@ -202,14 +233,14 @@ TEST(VtuWriterNumbers, WritesFieldValuesThatReadBackExactly) {
                          std::numeric_limits<double>::lowest(), 123456789.12345679, -2.5e-300,
                          6.02214076e23, 0.3, -1.0 / 7.0, 1e-5, 9007199254740992.0, 2.0 / 3.0});
 
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields, GetParam());
 
   EXPECT_EQ(
       ets::test::bitsOf(ets::test::doublesOf(ets::test::arrayNamed(file.pointData, "awkward"))),
       expectedBits);
 }
 
-TEST(VtuWriterNumbers, WritesCoordinatesThatReadBackExactly) {
+TEST_P(VtuWriterNumbers, WritesCoordinatesThatReadBackExactly) {
   // The two-region mesh scaled by 1/3 and moved by (0.1, -0.7, 1e-9): no coordinate is short.
   constexpr double THIRD = 1.0 / 3.0;
   constexpr double X = 0.1;
@@ -227,28 +258,28 @@ TEST(VtuWriterNumbers, WritesCoordinatesThatReadBackExactly) {
       {0.1, -0.7, 1e-9, 0.1 + (1.0 / 3.0), -0.7, 1e-9, 0.1, -0.7 + (1.0 / 3.0), 1e-9, 0.1, -0.7,
        1e-9 + (1.0 / 3.0), 0.1 + (1.0 / 3.0), -0.7 + (1.0 / 3.0), 1e-9 + (1.0 / 3.0)});
 
-  const ets::test::VtuFile file = writeAndRead(mesh, NO_FIELDS);
+  const ets::test::VtuFile file = writeAndRead(mesh, NO_FIELDS, GetParam());
 
   ASSERT_EQ(file.points.size(), 1U);
   EXPECT_EQ(ets::test::bitsOf(ets::test::doublesOf(file.points[0])), expectedBits);
 }
 
-TEST(VtuWriterFields, EscapesXmlSpecialCharactersInFieldNames) {
+TEST_P(VtuWriterFields, EscapesXmlSpecialCharactersInFieldNames) {
   const std::vector<ets::VtuField> fields{
       {R"(E & "B" <'re'>)", ets::FieldLocation::Cell, 1, {1.0, 2.0}}};
 
-  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields);
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields, GetParam());
 
   EXPECT_THAT(ets::test::namesOf(file.cellData), ElementsAre("region", R"(E & "B" <'re'>)"));
 }
 
-TEST(VtuWriterFields, WritesEachXmlSpecialCharacterAsItsEntity) {
+TEST_P(VtuWriterFields, WritesEachXmlSpecialCharacterAsItsEntity) {
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "mesh.vtu";
   const std::vector<ets::VtuField> fields{
       {R"(E & "B" <'re'>)", ets::FieldLocation::Cell, 1, {1.0, 2.0}}};
 
-  ets::writeVtu(path, twoRegionMesh(), fields);
+  ets::writeVtu(path, twoRegionMesh(), fields, GetParam());
 
   EXPECT_THAT(ets::test::fileContents(path),
               HasSubstr("Name=\"E &amp; &quot;B&quot; &lt;&apos;re&apos;&gt;\""));
@@ -286,14 +317,6 @@ TEST(VtuWriterAcceptedPath, AcceptsAVtuPathWithOtherDotsInItsName) {
   ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
 
   EXPECT_TRUE(std::filesystem::exists(path));
-}
-
-TEST(VtuWriterRejectedEncoding, ThrowsInvalidArgumentErrorForBinaryUntilItIsSupported) {
-  const ets::test::ScratchDirectory scratch;
-  const std::filesystem::path path = scratch.path() / "mesh.vtu";
-
-  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS, ets::VtuEncoding::Binary); },
-              ThrowsMessage<ets::InvalidArgumentError>(HasSubstr("encoding: binary")));
 }
 
 // A valid field to put ahead of the field under test, so messages must name the right index.
@@ -512,58 +535,72 @@ INSTANTIATE_TEST_SUITE_P(
                                        "mesh.vtu",
                                        {{"", ets::FieldLocation::Cell, 1, {1.0, 2.0}}},
                                        ets::VtuEncoding::Ascii},
-                      RejectedCallCase{"BinaryEncoding", "mesh.vtu", {}, ets::VtuEncoding::Binary},
                       RejectedCallCase{"WrongExtension", "mesh.txt", {}, ets::VtuEncoding::Ascii}),
     [](const auto &paramInfo) { return paramInfo.param.name; });
 
-TEST(VtuWriterFile, ReplacesALongerExistingFileCompletely) {
+TEST_P(VtuWriterFile, ReplacesALongerExistingFileCompletely) {
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "mesh.vtu";
   writeTextFile(path, std::string(100000, '#'));
 
-  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS);
+  ets::writeVtu(path, twoRegionMesh(), NO_FIELDS, GetParam());
 
   const std::string contents = ets::test::fileContents(path);
   EXPECT_THAT(contents, Not(HasSubstr("#")));
   EXPECT_THAT(contents, EndsWith("</VTKFile>\n"));
 }
 
-TEST(VtuWriterFile, ThrowsFileErrorNamingThePathWhenItCannotBeOpened) {
+TEST_P(VtuWriterFile, ThrowsFileErrorNamingThePathWhenItCannotBeOpened) {
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "missing-directory" / "mesh.vtu";
 
-  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS); },
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS, GetParam()); },
               ThrowsMessage<ets::FileError>(
                   AllOf(HasSubstr("cannot open .vtu file \"" + path.string() + "\""),
                         HasSubstr("No such file or directory"))));
 }
 
-TEST(VtuWriterFile, ThrowsFileErrorNamingThePathWhenWritingFails) {
+TEST_P(VtuWriterFile, ThrowsFileErrorNamingThePathWhenWritingFails) {
   // Writing to /dev/full always fails with "No space left on device", like a full disk.
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "mesh.vtu";
   std::filesystem::create_symlink("/dev/full", path);
 
-  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS); },
+  EXPECT_THAT([&] { ets::writeVtu(path, twoRegionMesh(), NO_FIELDS, GetParam()); },
               ThrowsMessage<ets::FileError>(
                   AllOf(HasSubstr("cannot write .vtu file \"" + path.string() + "\""),
                         HasSubstr("No space left on device"))));
 }
 
+// The fields of both golden files.
+const std::vector<ets::VtuField> GOLDEN_FIELDS{
+    {"potential", ets::FieldLocation::Point, 1, {0.0, 0.5, -1.25, 1e-3, 0.1}},
+    {"current_density", ets::FieldLocation::Cell, 3, {1.0, 0.0, -2.5e6, 0.0, 3e-7, 4.0}},
+    {"conductivity", ets::FieldLocation::Cell, 1, {5.8e7, 0.0}}};
+
 TEST(VtuWriterLayout, WritesTheReviewedGoldenFileExactly) {
   // tests/fixtures/vtu/two-regions.vtu was written by hand from D-108 and checked
   // against VTK's own reader (see the README there).
-  const std::vector<ets::VtuField> fields{
-      {"potential", ets::FieldLocation::Point, 1, {0.0, 0.5, -1.25, 1e-3, 0.1}},
-      {"current_density", ets::FieldLocation::Cell, 3, {1.0, 0.0, -2.5e6, 0.0, 3e-7, 4.0}},
-      {"conductivity", ets::FieldLocation::Cell, 1, {5.8e7, 0.0}}};
   const ets::test::ScratchDirectory scratch;
   const std::filesystem::path path = scratch.path() / "two-regions.vtu";
 
-  ets::writeVtu(path, twoRegionMesh(), fields);
+  ets::writeVtu(path, twoRegionMesh(), GOLDEN_FIELDS);
 
   EXPECT_EQ(ets::test::fileContents(path),
             ets::test::fileContents(ets::test::FIXTURE_DIRECTORY / "vtu" / "two-regions.vtu"));
+}
+
+TEST(VtuWriterLayout, WritesTheReviewedBinaryGoldenFileExactly) {
+  // tests/fixtures/vtu/two-regions-binary.vtu was built by make_two_regions_binary.py
+  // from D-114, not by the writer, and checked against VTK's own reader (see the README).
+  const ets::test::ScratchDirectory scratch;
+  const std::filesystem::path path = scratch.path() / "two-regions-binary.vtu";
+
+  ets::writeVtu(path, twoRegionMesh(), GOLDEN_FIELDS, ets::VtuEncoding::Binary);
+
+  EXPECT_EQ(
+      ets::test::fileContents(path),
+      ets::test::fileContents(ets::test::FIXTURE_DIRECTORY / "vtu" / "two-regions-binary.vtu"));
 }
 
 } // namespace

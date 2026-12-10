@@ -12,23 +12,28 @@
 #include "ets/core/VtuField.hpp"
 
 #include <array>
+#include <bit>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <ios>
 #include <ostream>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace ets {
 namespace {
 
 constexpr std::size_t NODES_PER_TETRAHEDRON = 4;
-constexpr int VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
+constexpr std::uint8_t VTK_TETRA = 10; ///< VTK's cell type code for a 4-node tetrahedron.
 
 /// Throws FileError naming the path and the system's reason (D-88), for example
 /// `cannot write .vtu file "out.vtu": No space left on device`.
@@ -106,100 +111,195 @@ void writeArray(std::ostream &out, std::size_t indent, std::string_view element,
   out << startIndent << "</" << element << ">\n";
 }
 
-/// Writes values separated by single spaces.
-template <typename Range, typename Format>
-void writeJoined(std::ostream &out, const Range &values, const Format &format) {
-  std::string_view separator;
-  for (const auto &value : values) {
-    out << separator << format(value);
-    separator = " ";
-  }
-}
-
 constexpr std::size_t DATA_ARRAY_INDENT = 8; ///< Inside <Piece> and one of its sections.
 
-/// Writes the names of the volume regions as `region_names`, in VTK's ASCII string
-/// form: each name's bytes as numbers 0-255, then 0 (D-103).
-void writeRegionNames(std::ostream &out, const TetrahedralMesh &mesh) {
+// Binary blocks are copies of the values' memory, and the file declares little-endian
+// byte order (D-108), so the writer is only built where that is the native order.
+static_assert(std::endian::native == std::endian::little,
+              "binary .vtu output assumes a little-endian machine");
+
+/// Writes the data arrays of one file in its encoding (D-114). In an ASCII file each
+/// array's values are written inside its element; in a binary file the element only
+/// gives the offset of the array's block in the raw appended data, and the blocks are
+/// written after </UnstructuredGrid> by writeAppendedData().
+class ArrayOutput {
+public:
+  ArrayOutput(std::ostream &out, VtuEncoding encoding) : out_(&out), encoding_(encoding) {}
+
+  /// Writes a <DataArray> of `tupleCount` tuples of `components` numbers each, where
+  /// the number at position i (tuple i / components) is `valueAt(i)`, of type `Value`.
+  /// `attributes` are the element's attributes other than its format.
+  template <typename Value, typename ValueAt>
+  void writeNumbers(const std::string &attributes, std::size_t tupleCount, std::size_t components,
+                    const ValueAt &valueAt) {
+    if (encoding_ == VtuEncoding::Ascii) {
+      writeArray(
+          *out_, DATA_ARRAY_INDENT, "DataArray", attributes, tupleCount, [&](std::size_t tuple) {
+            std::string_view separator;
+            for (std::size_t component = 0; component < components; ++component) {
+              *out_ << separator << asciiText(Value{valueAt((tuple * components) + component)});
+              separator = " ";
+            }
+          });
+      return;
+    }
+    const std::size_t count = tupleCount * components;
+    declareAppended(DATA_ARRAY_INDENT, "DataArray", attributes, count * sizeof(Value),
+                    [this, count, valueAt] {
+                      for (std::size_t index = 0; index < count; ++index) {
+                        writeBytes(Value{valueAt(index)});
+                      }
+                    });
+  }
+
+  /// Writes a VTK String array holding the strings, each ending in a 0 byte (D-103):
+  /// in ASCII, one string per line as its byte values 0-255; in binary, the bytes themselves.
+  void writeStrings(std::size_t indent, std::string_view element, const std::string &attributes,
+                    std::vector<std::string_view> strings) {
+    if (encoding_ == VtuEncoding::Ascii) {
+      writeArray(*out_, indent, element, attributes, strings.size(), [&](std::size_t tuple) {
+        for (const char character : strings[tuple]) {
+          *out_ << static_cast<unsigned>(static_cast<unsigned char>(character)) << ' ';
+        }
+        *out_ << '0';
+      });
+      return;
+    }
+    std::uint64_t byteCount = 0;
+    for (const std::string_view string : strings) {
+      byteCount += string.size() + 1;
+    }
+    declareAppended(indent, element, attributes, byteCount, [this, strings = std::move(strings)] {
+      for (const std::string_view string : strings) {
+        out_->write(string.data(), static_cast<std::streamsize>(string.size()));
+        out_->put('\0');
+      }
+    });
+  }
+
+  /// Writes the raw appended data of a binary file: each array's block in the order
+  /// the arrays were written. Writes nothing for an ASCII file.
+  void writeAppendedData() {
+    if (encoding_ == VtuEncoding::Ascii) {
+      return;
+    }
+    *out_ << "  <AppendedData encoding=\"raw\">\n   _";
+    for (const auto &block : blocks_) {
+      block();
+    }
+    *out_ << "\n  </AppendedData>\n";
+  }
+
+private:
+  /// A value as ASCII text: doubles in their shortest exact form (D-106), integers in decimal.
+  template <typename Value> static std::string asciiText(Value value) {
+    if constexpr (std::is_floating_point_v<Value>) {
+      return detail::shortestText(value);
+    } else {
+      return std::to_string(value);
+    }
+  }
+
+  /// Writes a value's bytes in memory order: little-endian (see the static_assert above).
+  template <typename Value> void writeBytes(Value value) {
+    const auto bytes = std::bit_cast<std::array<char, sizeof(Value)>>(value);
+    out_->write(bytes.data(), bytes.size());
+  }
+
+  /// Writes the element of an appended array with its offset, and queues its block:
+  /// its byte count as a UInt64 (D-73), then the bytes `writeContent` writes.
+  void declareAppended(std::size_t indent, std::string_view element, const std::string &attributes,
+                       std::uint64_t byteCount, std::function<void()> writeContent) {
+    *out_ << std::string(indent, ' ') << '<' << element << ' ' << attributes
+          << R"( format="appended" offset=")" << nextOffset_ << "\"/>\n";
+    nextOffset_ += sizeof(byteCount) + byteCount;
+    blocks_.emplace_back([this, byteCount, writeContent = std::move(writeContent)] {
+      writeBytes(byteCount);
+      writeContent();
+    });
+  }
+
+  std::ostream *out_; ///< The file; never null.
+  VtuEncoding encoding_;
+  std::uint64_t nextOffset_ = 0;              ///< Where the next block starts in the data.
+  std::vector<std::function<void()>> blocks_; ///< Writes each block, in array order.
+};
+
+/// Writes the names of the volume regions as `region_names` (D-103).
+void writeRegionNames(std::ostream &out, ArrayOutput &arrays, const TetrahedralMesh &mesh) {
   constexpr std::size_t FIELD_DATA_ARRAY_INDENT = 6;
-  const std::vector<std::string_view> names = volumeNames(mesh);
+  std::vector<std::string_view> names = volumeNames(mesh);
+  const std::string attributes =
+      R"(type="String" Name="region_names" NumberOfTuples=")" + std::to_string(names.size()) + "\"";
   out << "    <FieldData>\n";
-  writeArray(out, FIELD_DATA_ARRAY_INDENT, "Array",
-             R"(type="String" Name="region_names" NumberOfTuples=")" +
-                 std::to_string(names.size()) + "\"",
-             names.size(), [&](std::size_t tuple) {
-               for (const char character : names[tuple]) {
-                 out << static_cast<unsigned>(static_cast<unsigned char>(character)) << ' ';
-               }
-               out << '0';
-             });
+  arrays.writeStrings(FIELD_DATA_ARRAY_INDENT, "Array", attributes, std::move(names));
   out << "    </FieldData>\n";
 }
 
 /// Writes the fields at one location as Float64 data arrays, in list order.
-void writeFields(std::ostream &out, std::span<const VtuField> fields, FieldLocation location) {
+void writeFields(ArrayOutput &arrays, std::span<const VtuField> fields, FieldLocation location) {
   for (const VtuField &field : fields) {
     if (field.location != location) {
       continue;
     }
     const auto components = static_cast<std::size_t>(field.components);
-    writeArray(out, DATA_ARRAY_INDENT, "DataArray",
-               R"(type="Float64" Name=")" + xmlEscaped(field.name) + R"(" NumberOfComponents=")" +
-                   std::to_string(components) + "\"",
-               field.values.size() / components, [&](std::size_t tuple) {
-                 writeJoined(
-                     out,
-                     std::span<const double>(field.values).subspan(tuple * components, components),
-                     detail::shortestText);
-               });
+    const std::span<const double> values = field.values;
+    arrays.writeNumbers<double>(R"(type="Float64" Name=")" + xmlEscaped(field.name) +
+                                    R"(" NumberOfComponents=")" + std::to_string(components) + "\"",
+                                values.size() / components, components,
+                                [values](std::size_t index) { return values[index]; });
   }
 }
 
 /// Writes the point data: the point fields.
-void writePointData(std::ostream &out, std::span<const VtuField> fields) {
+void writePointData(std::ostream &out, ArrayOutput &arrays, std::span<const VtuField> fields) {
   out << "      <PointData>\n";
-  writeFields(out, fields, FieldLocation::Point);
+  writeFields(arrays, fields, FieldLocation::Point);
   out << "      </PointData>\n";
 }
 
 /// Writes the cell data: each tetrahedron's volume region number (D-103), then the cell fields.
-void writeCellData(std::ostream &out, const TetrahedralMesh &mesh,
+void writeCellData(std::ostream &out, ArrayOutput &arrays, const TetrahedralMesh &mesh,
                    std::span<const VtuField> fields) {
   const std::vector<std::uint32_t> numbers = volumeNumbers(mesh);
   const std::span<const Tetrahedron> tetrahedra = mesh.tetrahedra();
   out << "      <CellData>\n";
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray",
-             R"(type="UInt32" Name=")" + std::string(detail::VTU_REGION_ARRAY_NAME) + "\"",
-             tetrahedra.size(), [&](std::size_t cell) { out << numbers[tetrahedra[cell].region]; });
-  writeFields(out, fields, FieldLocation::Cell);
+  arrays.writeNumbers<std::uint32_t>(
+      R"(type="UInt32" Name=")" + std::string(detail::VTU_REGION_ARRAY_NAME) + "\"",
+      tetrahedra.size(), 1,
+      [numbers, tetrahedra](std::size_t cell) { return numbers[tetrahedra[cell].region]; });
+  writeFields(arrays, fields, FieldLocation::Cell);
   out << "      </CellData>\n";
 }
 
 /// Writes the node coordinates, in metres.
-void writePoints(std::ostream &out, const TetrahedralMesh &mesh) {
+void writePoints(std::ostream &out, ArrayOutput &arrays, const TetrahedralMesh &mesh) {
+  constexpr std::size_t COMPONENTS = 3;
   const std::span<const Vector3> nodes = mesh.nodes();
   out << "      <Points>\n";
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="Float64" NumberOfComponents="3")",
-             nodes.size(), [&](std::size_t node) {
-               writeJoined(out, std::array{nodes[node].x, nodes[node].y, nodes[node].z},
-                           detail::shortestText);
-             });
+  arrays.writeNumbers<double>(R"(type="Float64" NumberOfComponents="3")", nodes.size(), COMPONENTS,
+                              [nodes](std::size_t index) {
+                                const Vector3 &node = nodes[index / COMPONENTS];
+                                return std::array{node.x, node.y, node.z}.at(index % COMPONENTS);
+                              });
   out << "      </Points>\n";
 }
 
 /// Writes the cells: every tetrahedron's nodes, where each one's nodes end, and its type.
-void writeCells(std::ostream &out, const TetrahedralMesh &mesh) {
+void writeCells(std::ostream &out, ArrayOutput &arrays, const TetrahedralMesh &mesh) {
   const std::span<const Tetrahedron> tetrahedra = mesh.tetrahedra();
-  const auto asIs = [](auto value) { return value; };
   out << "      <Cells>\n";
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="Int64" Name="connectivity")",
-             tetrahedra.size(),
-             [&](std::size_t cell) { writeJoined(out, tetrahedra[cell].nodes, asIs); });
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="Int64" Name="offsets")",
-             tetrahedra.size(),
-             [&](std::size_t cell) { out << (cell + 1) * NODES_PER_TETRAHEDRON; });
-  writeArray(out, DATA_ARRAY_INDENT, "DataArray", R"(type="UInt8" Name="types")", tetrahedra.size(),
-             [&](std::size_t /*cell*/) { out << VTK_TETRA; });
+  arrays.writeNumbers<std::int64_t>(R"(type="Int64" Name="connectivity")", tetrahedra.size(),
+                                    NODES_PER_TETRAHEDRON, [tetrahedra](std::size_t index) {
+                                      return tetrahedra[index / NODES_PER_TETRAHEDRON].nodes.at(
+                                          index % NODES_PER_TETRAHEDRON);
+                                    });
+  arrays.writeNumbers<std::int64_t>(
+      R"(type="Int64" Name="offsets")", tetrahedra.size(), 1, [](std::size_t cell) {
+        return static_cast<std::int64_t>((cell + 1) * NODES_PER_TETRAHEDRON);
+      });
+  arrays.writeNumbers<std::uint8_t>(R"(type="UInt8" Name="types")", tetrahedra.size(), 1,
+                                    [](std::size_t /*cell*/) { return VTK_TETRA; });
   out << "      </Cells>\n";
 }
 
@@ -207,8 +307,8 @@ void writeCells(std::ostream &out, const TetrahedralMesh &mesh) {
 
 void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
               std::span<const VtuField> fields, VtuEncoding encoding) {
-  detail::checkVtuArguments(path, mesh, fields, encoding);
-  std::ofstream out(path);
+  detail::checkVtuArguments(path, mesh, fields);
+  std::ofstream out(path, std::ios::binary);
   if (!out) {
     rejectFile("open", path);
   }
@@ -216,16 +316,18 @@ void writeVtu(const std::filesystem::path &path, const TetrahedralMesh &mesh,
          "<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\" "
          "header_type=\"UInt64\">\n"
          "  <UnstructuredGrid>\n";
-  writeRegionNames(out, mesh);
+  ArrayOutput arrays(out, encoding);
+  writeRegionNames(out, arrays, mesh);
   out << "    <Piece NumberOfPoints=\"" << mesh.nodes().size() << "\" NumberOfCells=\""
       << mesh.tetrahedra().size() << "\">\n";
-  writePointData(out, fields);
-  writeCellData(out, mesh, fields);
-  writePoints(out, mesh);
-  writeCells(out, mesh);
+  writePointData(out, arrays, fields);
+  writeCellData(out, arrays, mesh, fields);
+  writePoints(out, arrays, mesh);
+  writeCells(out, arrays, mesh);
   out << "    </Piece>\n"
-         "  </UnstructuredGrid>\n"
-         "</VTKFile>\n";
+         "  </UnstructuredGrid>\n";
+  arrays.writeAppendedData();
+  out << "</VTKFile>\n";
   out.close();
   if (!out) {
     rejectFile("write", path);
