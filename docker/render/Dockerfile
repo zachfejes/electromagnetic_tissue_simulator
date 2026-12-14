@@ -24,11 +24,14 @@ RUN actual=$(sha256sum /tmp/paraview.tar.gz | cut -d' ' -f1) \
 
 FROM ${BASE_IMAGE}
 # System libraries the ParaView binaries load that the CI image lacks, from the same
-# Ubuntu archive snapshot as the CI image (D-39).
+# Ubuntu archive snapshot as the CI image (D-39). VTK loads the X11 client
+# libraries at run time even when rendering off screen; no X server is needed.
 ARG UBUNTU_SNAPSHOT=20261115T000000Z
 RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
  && apt-get install -y --no-install-recommends --snapshot "${UBUNTU_SNAPSHOT}" \
       libpciaccess0 \
+      libx11-6 \
+      libxcursor1 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=paraview /opt/paraview /opt/paraview
 # Fail with the full list if pvbatch or pvpython, or anything they load, still can't
@@ -50,7 +53,7 @@ COPY smoke_render.py /tmp/smoke_render.py
 RUN pvbatch --version \
  && if ! pvbatch --opengl-window-backend OSMesa /tmp/smoke_render.py /tmp/smoke.png; then \
       pvbatch --help | grep -i -B1 -A4 'backend' || true; \
-      pvbatch --opengl-window-backend OSMesa --verbosity=TRACE /tmp/smoke_render.py /tmp/smoke.png 2>&1 | tail -80; \
+      pvbatch --opengl-window-backend OSMesa --verbosity=TRACE /tmp/smoke_render.py /tmp/smoke.png 2>&1 | grep -v vtkObjectFactory | tail -80; \
       exit 1; \
     fi \
  && test -s /tmp/smoke.png \
