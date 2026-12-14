@@ -30,12 +30,13 @@ set(render_command ${ETS_PVBATCH} --opengl-window-backend OSMesa ${render_script
 file(MAKE_DIRECTORY ${render_output_dir})
 
 add_test(NAME RenderBox.WriteMesh COMMAND ets_render_box ${render_mesh})
-set_tests_properties(RenderBox.WriteMesh PROPERTIES LABELS rigorous FIXTURES_SETUP render_box_mesh)
+set_tests_properties(RenderBox.WriteMesh PROPERTIES LABELS rigorous TIMEOUT 60 FIXTURES_SETUP render_box_mesh)
 
 add_test(NAME RenderBox.MatchesReference COMMAND ${render_command})
 set_tests_properties(
   RenderBox.MatchesReference
-  PROPERTIES LABELS rigorous FIXTURES_REQUIRED render_box_mesh PASS_REGULAR_EXPRESSION
+  # A render takes seconds; the timeout stops a hang from using the job's hour.
+  PROPERTIES LABELS rigorous TIMEOUT 300 FIXTURES_REQUIRED render_box_mesh PASS_REGULAR_EXPRESSION
              "RENDER TEST PASSED")
 
 # The only way to change the reference image (D-118): build this target, then

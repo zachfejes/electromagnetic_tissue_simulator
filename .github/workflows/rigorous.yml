@@ -44,6 +44,15 @@ jobs:
         run: cmake --preset clang -DETS_REQUIRE_RENDER_TEST=ON && cmake --build --preset clang
       - name: Run the rigorous tests
         run: ctest --preset clang -L rigorous
+      - name: Print the rendered image
+        # For reviewers who can't download artifacts: decode the lines between the
+        # markers with base64. Printed here, not from pvbatch: printing it from
+        # pvbatch stalled the job (D-118).
+        if: ${{ failure() && hashFiles('build/clang/tests/render/output/rendered.png') != '' }}
+        run: |
+          echo "BEGIN RENDERED PNG (base64)"
+          base64 build/clang/tests/render/output/rendered.png
+          echo "END RENDERED PNG"
       - name: Upload the rendered images
         # Always, so a reviewer can look at the rendering even when it matches; on a
         # mismatch this includes difference.png.
