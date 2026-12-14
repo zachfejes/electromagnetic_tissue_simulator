@@ -21,15 +21,6 @@ RUN actual=$(sha256sum /tmp/paraview.tar.gz | cut -d' ' -f1) \
  && mkdir /opt/paraview \
  && tar -xzf /tmp/paraview.tar.gz -C /opt/paraview --strip-components=1 \
  && rm /tmp/paraview.tar.gz
-# Remove the desktop application and its Qt libraries, which headless rendering never
-# loads, to shrink the image. The library check and smoke render below fail if
-# anything pvbatch or pvpython needs was removed. Sizes are printed for the log.
-RUN echo "ParaView bundle before trimming: $(du -sh /opt/paraview | cut -f1)" \
- && du -h -d 2 /opt/paraview/lib | sort -h | tail -15 \
- && find /opt/paraview/lib -type f -size +20M -exec du -h {} + | sort -h | tail -30 \
- && rm -f /opt/paraview/bin/paraview /opt/paraview/bin/paraview-real \
-          /opt/paraview/lib/libQt6* /opt/paraview/lib/libpq* \
- && echo "ParaView bundle after trimming: $(du -sh /opt/paraview | cut -f1)"
 
 FROM ${BASE_IMAGE}
 # System libraries the ParaView binaries load that the CI image lacks, from the same
