@@ -1,0 +1,41 @@
+# Rendering image for the rigorous tests (D-117): the main CI image plus a headless
+# ParaView, used by the end-to-end rendering test (D-116). Only the `rigorous` job
+# uses it, so the jobs that run on every push don't pull ParaView.
+#
+# ParaView comes from Kitware's official Linux binary release, pinned by version
+# and SHA-256. Ubuntu's own package is the desktop application, not this build.
+
+ARG BASE_IMAGE=ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+
+# Download and unpack in a separate stage, so the archive itself never becomes a
+# layer of the final image.
+FROM ${BASE_IMAGE} AS paraview
+ARG PARAVIEW_SERIES=6.2
+ARG PARAVIEW_VERSION=6.2.0
+ARG PARAVIEW_SHA256=0000000000000000000000000000000000000000000000000000000000000000
+ADD https://www.paraview.org/files/v${PARAVIEW_SERIES}/ParaView-${PARAVIEW_VERSION}-MPI-Linux-Python3.12-x86_64.tar.gz /tmp/paraview.tar.gz
+RUN actual=$(sha256sum /tmp/paraview.tar.gz | cut -d' ' -f1) \
+ && if [ "${actual}" != "${PARAVIEW_SHA256}" ]; then \
+      echo "ParaView archive SHA-256 is ${actual}, expected ${PARAVIEW_SHA256}" >&2; exit 1; \
+    fi \
+ && mkdir /opt/paraview \
+ && tar -xzf /tmp/paraview.tar.gz -C /opt/paraview --strip-components=1 \
+ && rm /tmp/paraview.tar.gz
+
+FROM ${BASE_IMAGE}
+COPY --from=paraview /opt/paraview /opt/paraview
+ENV PATH=/opt/paraview/bin:${PATH}
+# No display or GPU in CI: render in software, off screen, through OSMesa.
+ENV VTK_DEFAULT_OPENGL_WINDOW=vtkOSOpenGLRenderWindow
+
+# Smoke test: render a sphere off screen and check a non-empty PNG comes out, so an
+# image that can't render fails here rather than in the rigorous job.
+COPY smoke_render.py /tmp/smoke_render.py
+RUN pvbatch --version \
+ && pvbatch /tmp/smoke_render.py /tmp/smoke.png \
+ && test -s /tmp/smoke.png \
+ && rm /tmp/smoke_render.py /tmp/smoke.png
+
+LABEL org.opencontainers.image.source="https://github.com/zachfejes/electromagnetic_tissue_simulator"
+LABEL org.opencontainers.image.description="ets CI image plus headless ParaView, for the rendering test"
+LABEL org.opencontainers.image.licenses="Apache-2.0"
