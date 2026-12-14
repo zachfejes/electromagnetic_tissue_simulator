@@ -23,7 +23,19 @@ RUN actual=$(sha256sum /tmp/paraview.tar.gz | cut -d' ' -f1) \
  && rm /tmp/paraview.tar.gz
 
 FROM ${BASE_IMAGE}
+# System libraries the ParaView binaries load that the CI image lacks, from the same
+# Ubuntu archive snapshot as the CI image (D-39).
+ARG UBUNTU_SNAPSHOT=20261115T000000Z
+RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get install -y --no-install-recommends --snapshot "${UBUNTU_SNAPSHOT}" \
+      libpciaccess0 \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=paraview /opt/paraview /opt/paraview
+# Fail with the full list if any ParaView program or library still can't find a
+# shared library, instead of one missing library per build.
+RUN missing=$(for f in /opt/paraview/bin/*-real /opt/paraview/lib/*.so*; do \
+               ldd "$f" 2>/dev/null | grep 'not found'; done | sort -u) \
+ && if [ -n "${missing}" ]; then echo "Missing shared libraries:" >&2; echo "${missing}" >&2; exit 1; fi
 ENV PATH=/opt/paraview/bin:${PATH}
 # No display or GPU in CI: render in software, off screen, through OSMesa.
 ENV VTK_DEFAULT_OPENGL_WINDOW=vtkOSOpenGLRenderWindow
