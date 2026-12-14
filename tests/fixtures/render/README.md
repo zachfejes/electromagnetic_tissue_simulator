@@ -13,7 +13,9 @@ The test renders at 640 × 480 and compares pixel by pixel. A pixel differs when
 colour channel differs by more than 16 (out of 255); the test fails when more than
 0.5% of pixels differ. On failure, the CI run's `rendered-images` artifact holds
 `rendered.png` and `difference.png` (differing pixels in red over a faded copy of
-the reference).
+the reference). A failed run also prints `rendered.png` in the job log as base64,
+between `BEGIN RENDERED PNG (base64)` and `END RENDERED PNG`, for anyone who can't
+download artifacts.
 
 ## Changing a reference image
 
