@@ -19,10 +19,15 @@ red over a faded copy of the reference.
 The reference changes only with ``--update-reference``, which overwrites it with
 the new rendering; the change is then reviewed in its PR (D-118).
 
+When the reference is missing, the picture is also printed to the log as base64
+between ``BEGIN RENDERED PNG`` and ``END RENDERED PNG``, for when CI artifacts
+can't be downloaded.
+
 Prints ``RENDER TEST PASSED`` on success; CTest checks for that line.
 """
 
 import argparse
+import base64
 import shutil
 import sys
 from pathlib import Path
@@ -142,6 +147,11 @@ def main():
         print(f"updated the reference {arguments.reference}; review the change in its PR")
         return 0
     if not arguments.reference.exists():
+        # Also print the picture into the log, for when CI artifacts can't be
+        # downloaded: decode the lines between the markers with base64.
+        print("BEGIN RENDERED PNG (base64)")
+        print(base64.encodebytes(rendered_path.read_bytes()).decode("ascii"), end="")
+        print("END RENDERED PNG")
         print(f"RENDER TEST FAILED: no reference image at {arguments.reference}; "
               f"review {rendered_path} and commit it with --update-reference")
         return 1
