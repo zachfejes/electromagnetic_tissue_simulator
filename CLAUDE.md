@@ -13,7 +13,8 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 | Run all tests | `ctest --preset clang` (or `gcc`) |
 | Run one test executable, filtered | `./build/clang/tests/ets_unit_tests --gtest_filter='LibraryVersion.*'` |
 | Run tests by CTest name or label | `ctest --preset clang -R '<regex>'`, `ctest --preset clang -L unit` |
-| Rigorous tests (refinement studies, benchmarks) | `ctest --preset clang -L rigorous`; on a PR, add the `run-rigorous` label (required before merging) |
+| Rigorous tests (refinement studies, benchmarks, rendering test) | `ctest --preset clang -L rigorous`; on a PR, add the `run-rigorous` label (required before merging). The rendering test needs `pvbatch`, so it runs only in the rendering image (`docker/render/`) |
+| Update the rendering test's reference image (in the rendering image; review it in the PR) | `cmake --build --preset clang --target update-render-reference` |
 | Coverage gate (100% lines and branches) | `tools/coverage/run_coverage.sh` |
 | Static analysis | `run-clang-tidy -quiet -p build/clang "$(pwd)/(src\|tests\|include\|apps)/"` (needs a configured `clang` build) |
 | Formatting check | `clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')` |
@@ -23,7 +24,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 
 Always rebuild before running tests; a stale binary gives false results.
 
-CTest labels: `unit` (fast unit tests), `integration` (end-to-end chains such as `.msh` → `.vtu`, every PR, D-111), `validation` (analytical benchmarks on coarse meshes, every PR), `rigorous` (full refinement studies and benchmarks; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
+CTest labels: `unit` (fast unit tests), `integration` (end-to-end chains such as `.msh` → `.vtu`, every PR, D-111), `validation` (analytical benchmarks on coarse meshes, every PR), `rigorous` (full refinement studies, benchmarks and the rendering test; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
 
 Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat warnings as errors, matching CI.
 
