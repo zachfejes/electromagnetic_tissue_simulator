@@ -1,0 +1,62 @@
+# Builds the rendering image (docker/render/Dockerfile, D-117): the CI image plus a
+# headless ParaView, for the rigorous rendering test (D-116). The build ends with a
+# smoke render, so a PR that breaks rendering fails here. On main it publishes the
+# image to GitHub Container Registry; the rigorous job uses it by digest.
+name: Render image
+
+on:
+  push:
+    branches: [main]
+    paths: ["docker/render/**", ".github/workflows/render-image.yml"]
+  pull_request:
+    paths: ["docker/render/**", ".github/workflows/render-image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/zachfejes/ets-ci-render
+
+jobs:
+  render-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Log in on PRs too: the build pulls the CI image from GHCR as its base.
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build, and publish on main
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker/render
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha,scope=render-image
+          cache-to: type=gha,mode=max,scope=render-image
+
+      - name: Report the image digest
+        if: github.event_name != 'pull_request'
+        run: |
+          {
+            echo "### Published rendering image"
+            echo
+            echo "Reference it in the rigorous workflow as:"
+            echo
+            echo '```'
+            echo "${IMAGE}@${{ steps.build.outputs.digest }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

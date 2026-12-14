@@ -37,6 +37,7 @@ tests/integration/       end-to-end tests chaining several parts of the library
 tests/support/           test-only helpers shared by the test executables
 tests/fixtures/          test input files, and reviewed expected output files
 cmake/                   CMake modules (compiler options, dependencies, install)
+docker/render/           rendering image for the rigorous tests (CI image plus headless ParaView)
 docs/                    Doxygen config and documentation pages
 tools/                   project tooling (coverage gate)
 ```
