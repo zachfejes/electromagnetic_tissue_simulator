@@ -45,6 +45,9 @@ from vtkmodules.vtkIOImage import vtkPNGReader, vtkPNGWriter
 IMAGE_SIZE = (640, 480)
 CHANNEL_TOLERANCE = 16
 PIXEL_FRACTION_TOLERANCE = 0.005
+# Region colours as RGB in 0–1, by region index: muscle (red), fat (yellow), skin
+# (blue), so each layer is unmistakable.
+REGION_COLOURS = ((0.80, 0.15, 0.15), (0.95, 0.80, 0.25), (0.25, 0.45, 0.85))
 
 
 def render(mesh_path, image_path):
@@ -56,9 +59,12 @@ def render(mesh_path, image_path):
     display = Show(reader, view)
     display.Representation = "Surface With Edges"
     ColorBy(display, ("CELLS", "region"))
+    # One fixed colour per region index, set explicitly rather than from a named
+    # preset, so the picture doesn't depend on ParaView's preset list.
     lookup = GetColorTransferFunction("region")
-    lookup.ApplyPreset("Viridis (matplotlib)", True)
-    lookup.RescaleTransferFunction(0.0, 2.0)
+    lookup.AutomaticRescaleRangeMode = "Never"
+    lookup.RGBPoints = [value for index, colour in enumerate(REGION_COLOURS)
+                        for value in (float(index), *colour)]
     # Look at the box from above one corner, with z up, then fit it in the view.
     view.CameraFocalPoint = [0.01, 0.01, 0.005]
     view.CameraPosition = [0.06, -0.03, 0.045]

@@ -5,7 +5,7 @@ D-118). Each one is what ParaView should draw for a mesh the library writes.
 
 | Image | Test | What it shows |
 |---|---|---|
-| `box-regions.png` | `RenderBox.MatchesReference` | A 20 mm × 20 mm × 10 mm box of three layers (muscle, fat, skin), drawn as surfaces with edges and coloured by region, from above one corner. |
+| `box-regions.png` | `RenderBox.MatchesReference` | A 20 mm × 20 mm × 10 mm box of three layers (muscle, fat, skin), drawn as surfaces with edges and coloured by region (muscle red, fat yellow, skin blue), from above one corner. |
 
 ## How the comparison works
 
