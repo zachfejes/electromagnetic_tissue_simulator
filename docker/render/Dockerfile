@@ -31,9 +31,11 @@ RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
       libpciaccess0 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=paraview /opt/paraview /opt/paraview
-# Fail with the full list if any ParaView program or library still can't find a
-# shared library, instead of one missing library per build.
-RUN missing=$(for f in /opt/paraview/bin/*-real /opt/paraview/lib/*.so*; do \
+# Fail with the full list if pvbatch or pvpython, or anything they load, still can't
+# find a shared library, instead of one missing library per build. The bundle's
+# desktop-only parts (the Qt GUI, X11, GPU drivers) are not checked: headless
+# rendering doesn't load them.
+RUN missing=$(for f in /opt/paraview/bin/pvbatch-real /opt/paraview/bin/pvpython-real; do \
                ldd "$f" 2>/dev/null | grep 'not found'; done | sort -u) \
  && if [ -n "${missing}" ]; then echo "Missing shared libraries:" >&2; echo "${missing}" >&2; exit 1; fi
 ENV PATH=/opt/paraview/bin:${PATH}
