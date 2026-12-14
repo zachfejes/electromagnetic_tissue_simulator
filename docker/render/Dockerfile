@@ -45,8 +45,14 @@ ENV VTK_DEFAULT_OPENGL_WINDOW=vtkOSOpenGLRenderWindow
 # Smoke test: render a sphere off screen and check a non-empty PNG comes out, so an
 # image that can't render fails here rather than in the rigorous job.
 COPY smoke_render.py /tmp/smoke_render.py
+# On failure, print the backend options and re-run with detailed logging, so one
+# build gives enough to diagnose.
 RUN pvbatch --version \
- && pvbatch /tmp/smoke_render.py /tmp/smoke.png \
+ && if ! pvbatch --opengl-window-backend OSMesa /tmp/smoke_render.py /tmp/smoke.png; then \
+      pvbatch --help | grep -i -B1 -A4 'backend' || true; \
+      pvbatch --opengl-window-backend OSMesa --verbosity=TRACE /tmp/smoke_render.py /tmp/smoke.png 2>&1 | tail -80; \
+      exit 1; \
+    fi \
  && test -s /tmp/smoke.png \
  && rm /tmp/smoke_render.py /tmp/smoke.png
 
