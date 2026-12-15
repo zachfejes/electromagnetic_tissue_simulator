@@ -208,6 +208,16 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-116 | ParaView (BSD-3-Clause) is approved, by the owner on 2026-12-10, for the end-to-end rendering test only: run as a separate program (`pvpython`/`pvbatch`), never linked. Reference images for that test live with the other reviewed expected outputs, in `tests/fixtures/render/`, with a README saying how each was produced and reviewed. | Rendering is the one check that a person would see what the file means; ParaView is the viewer the project targets (FR-9, FR-12). Keeping reference images beside the golden `.vtu` files keeps every reviewed expected output in one place. |
 | D-117 | The rendering test runs in its own image, `ghcr.io/zachfejes/ets-ci-render`: the main CI image plus Kitware's official headless-capable ParaView Linux binary, pinned by version and SHA-256 and rendering in software through OSMesa. It is built from `docker/render/Dockerfile` by `.github/workflows/render-image.yml`, which ends the build with a smoke render, and is used only by the `rigorous` job. Doxygen stays in the main image. | ParaView adds several hundred MB; keeping it out of the main image means the jobs that run on every push don't pull it, and a slow or failing ParaView download only affects this image (compare D-115). Ubuntu's `paraview` package is the desktop application, not a headless build. The bundle (2.8 GB unpacked) is kept intact: its desktop, Qt and GPU parts are at most about 0.5 GB, the rest is libraries headless rendering uses, and a deletion list would need maintaining on every upgrade. Doxygen is one small package whose libraries the compilers already need, so a separate docs image would cost upkeep for almost no gain; revisit if the docs gain heavy tools. |
 | D-118 | End-to-end rendering test: `ets_render_box` generates a three-layer box and writes it as binary `.vtu`; `pvbatch` (OSMesa) reads it, draws it as surfaces with edges coloured by `region` from a fixed camera at 640 × 480 on white, and compares the picture with `tests/fixtures/render/box-regions.png`. A pixel differs when any colour channel differs by more than 16 of 255; the test fails when more than 0.5% of pixels differ, and then writes a difference image. CTest tests `RenderBox.WriteMesh` and `RenderBox.MatchesReference`, labelled `rigorous`, registered only when `pvbatch` is found; the rigorous job sets `ETS_REQUIRE_RENDER_TEST` so a missing `pvbatch` fails the build instead of dropping the test. Every run uploads the rendered images as a CI artifact, and a failed run also prints the rendering to the log as base64 (from a workflow step: printing it from `pvbatch` stalled the job). The two tests have timeouts of 60 s and 300 s. A reference image changes only by building the `update-render-reference` target (or taking `rendered.png` from a CI artifact), committing it with the reason, and reviewing old and new side by side in the PR; agreed by the owner on 2026-12-14. | Catches what the byte-level `.vtu` tests can't: that ParaView itself reads our files and shows the right regions. A per-pixel rule with two stated tolerances is easy to explain and to reason about, unlike `vtkImageDifference`'s aggregate error; the tolerances absorb antialiasing and small rasteriser changes, while a wrong colour, a missing layer or a moved camera changes far more than 0.5% of the picture. Uploading every rendering lets a reviewer see the picture without the rendering image. The explicit target makes updating the reference a deliberate, reviewed act. |
+| D-119 | Materials live in `ets::physics` (target `ets_physics`, namespace `ets`), which depends on `ets::core`. A material has three properties: conductivity σ (S/m, absolute), relative permittivity εᵣ and relative permeability μᵣ (dimensionless). Accessors give absolute values with the CODATA 2022 constants ε₀ = 8.8541878188 × 10⁻¹² F/m and μ₀ = 1.25663706127 × 10⁻⁶ H/m. Properties are real numbers. | Published data gives εᵣ and μᵣ; μ₀ is no longer exactly 4π × 10⁻⁷ H/m. Displacement currents are not modelled (D-2), so no complex permittivity is needed. |
+| D-120 | Every property is a full 3 × 3 tensor (`Tensor3`, nine components, row-major); isotropic values are `Tensor3::isotropic(v)`. The material API accepts non-symmetric tensors. A tensor counts as symmetric when every \|Tᵢⱼ − Tⱼᵢ\| ≤ 10⁻¹² × its largest \|component\|, and solvers then use its symmetric part. v1 solvers reject a non-symmetric material with an error naming the material and property. Approved by the owner on 2026-12-15. | The Hall effect (and gyrotropic ε or μ) needs non-symmetric tensors; a general type now avoids breaking the API later. A non-symmetric global matrix rules out CG and Cholesky (roughly twice the solve cost, and preconditioners such as AMS assume symmetry), so v1 keeps to symmetric materials until a milestone adds and validates the non-symmetric path. The tolerance stops rounding in a computed tensor from making it count as non-symmetric. |
+| D-121 | Passivity is checked on the symmetric part ½(T + Tᵀ): for σ it must be positive semidefinite (every eigenvalue ≥ −10⁻¹² × the largest \|eigenvalue\|); for εᵣ and μᵣ positive definite (every eigenvalue > 0). Every component must be finite. Eigenvalues of the 3 × 3 symmetric part are computed in closed form. | Dissipated power E · σE (and stored energy for ε and μ) depends only on the symmetric part; the antisymmetric part pushes current perpendicular to E and does no work. A non-symmetric matrix can have complex eigenvalues, so its own eigenvalues are the wrong test. σ = 0 is allowed for insulators; the tolerance keeps a rotated semidefinite tensor from failing on rounding. |
+| D-122 | Tensors are given in the global mesh frame, one per material. Orientation that varies per element (fibre directions) is future work. | Enough for uniformly anisotropic regions, with no extra API. |
+| D-123 | A property's dependence on frequency f (Hz, finite, ≥ 0; 0 means static) and temperature T (K, finite, > 0) is a `PropertyModel`: constant, formula or table. A formula is a C++ callable (f, T) → `Tensor3`, which must be pure and thread-safe; its result is validated on every evaluation. Formulas in scenario files are decided at milestone 7. | A callable covers any formula at the library level without an expression parser; assembly will call it from several threads. Biological dispersion models stay future work (D-1). |
+| D-124 | A property table has a frequency axis, a temperature axis, or both (a grid). Each axis has at least two strictly increasing, finite points; every entry is validated when the material is built. Values are interpolated linearly (bilinearly on a grid), component by component. Temperature is interpolated linearly in T. The frequency axis is interpolated linearly in log₁₀ f by default, or linearly in f if the table asks; a logarithmic axis must have every point > 0, so evaluating it at f = 0 throws. Evaluating outside a table's range throws: no clamping or extrapolation. Approved by the owner on 2026-12-15. | A weighted average of passive tensors is passive, so interpolated values need no further check. Material data spans decades of frequency, where interpolating linearly in f between sparse points is poor. Failing loudly beats silently using a value the data does not support; a static solve needs a material with a defined DC value. |
+| D-125 | `OperatingPoint` holds the frequency, a default temperature, and optional per-region temperatures by volume-region name. `MaterialAssignment` takes a mesh and a list of materials; each volume region uses the material of the same name (D-35), checked with the FR-13 rules and errors (D-92 to D-97). Material names must be non-empty and unique. A per-region temperature naming anything but a volume region of the mesh throws `InvalidArgumentError`. `evaluate(OperatingPoint)` returns every volume region's properties, indexed by `RegionIndex`. | One object answers "what are the properties of this element's region at this operating point?", which is all a solver needs. Reusing the FR-13 rules keeps mismatch reporting consistent. |
+| D-126 | Materials add no error type: invalid construction and invalid or out-of-range evaluation throw `InvalidArgumentError`, whose message names the material, the property and the offending value, plus the table's range for a table and f and T for a formula. `Material::vacuum(name)` (σ = 0, εᵣ = μᵣ = identity) is the only built-in material. | Messages say what is wrong and where (D-36). We cannot vouch for the accuracy of a built-in data library; the air box (D-34) needs vacuum. |
+| D-127 | Milestone 2 is built in four slices after the design PR: 1 the `ets::physics` library and `Tensor3` with its passivity checks; 2 `PropertyModel` (constant and formula), `Material` and `Material::vacuum`; 3 property tables; 4 `OperatingPoint` and `MaterialAssignment`, with an integration test that evaluates a three-layer box with per-region temperatures and writes σ to `.vtu`. | Each slice is a small, separately reviewable PR that builds on the last. |
+| D-128 | Reference material (data sets the owner has gathered, with an assessment of each) lives in `docs/reference/`: each data file has a Markdown note beside it recording what it contains, what was checked and its known issues. No build step or test reads it. The notes are Doxygen pages, and each data file is listed in `HTML_EXTRA_FILES` so the notes' links work in the published docs. Tissue data sets are examples; the library stays general (D-1). Revisit if a built-in library of materials and their properties is added; the reference material may then move into it or be removed. | Keeps the reasoning behind material choices with the data, so problems found once (such as inconsistent sources) aren't rediscovered. |
 
 ## Physics & modelling
 
@@ -222,8 +232,78 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 
 ### Tissue models & material properties
 
-- v1 materials are general: each has electrical and magnetic properties that may depend on frequency and temperature (FR-8). Materials are linear and may be isotropic or anisotropic; dependence is given by a formula or an interpolated table (D-17). Temperature is an input (D-16).
+- v1 materials are general: each has electrical and magnetic properties that may depend on frequency and temperature (FR-8). Materials are linear and may be isotropic or anisotropic; dependence is given by a formula or an interpolated table (D-17). Temperature is an input (D-16). The design is in [Material data model](#material-data-model).
+- Reference data and assessments are in `docs/reference/` (D-128); the first is a [scalp-to-brain layer set](docs/reference/scalp-to-brain-layers-em-properties.md).
 - Biological tissue (layered tissue, published tissue property data, dispersion models) is the eventual target and builds on this material model.
+
+### Material data model
+
+Defined before implementation, like the mesh data model (D-119 to D-126). One public type per header (D-41), in `ets::physics`, namespace `ets`. SI units throughout (NFR-9): frequency in Hz, temperature in K, conductivity in S/m; εᵣ and μᵣ are dimensionless.
+
+```cpp
+inline constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;  // ε₀, F/m (CODATA 2022)
+inline constexpr double VACUUM_PERMEABILITY = 1.25663706127e-6;  // μ₀, H/m (CODATA 2022)
+
+struct Tensor3 {                          // components[3 * i + j] = T_ij (row-major)
+  std::array<double, 9> components;
+  static Tensor3 isotropic(double value); // value × identity
+  bool isSymmetric() const;               // within the D-120 tolerance
+};
+
+enum class FrequencyScale { Linear, Logarithmic };
+
+class PropertyTable {                     // D-124
+ public:
+  static PropertyTable overFrequency(std::vector<double> frequencies, std::vector<Tensor3> values,
+                                     FrequencyScale scale = FrequencyScale::Logarithmic);
+  static PropertyTable overTemperature(std::vector<double> temperatures, std::vector<Tensor3> values);
+  // values[i * temperatures.size() + j] is the value at (frequencies[i], temperatures[j])
+  static PropertyTable overFrequencyAndTemperature(std::vector<double> frequencies,
+                                                   std::vector<double> temperatures,
+                                                   std::vector<Tensor3> values,
+                                                   FrequencyScale scale = FrequencyScale::Logarithmic);
+};
+
+class PropertyModel {                     // D-123
+ public:
+  using Formula = std::function<Tensor3(double frequency, double temperature)>;
+  static PropertyModel constant(Tensor3 value);
+  static PropertyModel formula(Formula formula);
+  static PropertyModel table(PropertyTable table);
+};
+
+struct MaterialProperties {               // one material at one (f, T)
+  Tensor3 conductivity;                   // σ, S/m
+  Tensor3 relativePermittivity;           // εᵣ
+  Tensor3 relativePermeability;           // μᵣ
+  Tensor3 permittivity() const;           // ε₀ εᵣ, F/m
+  Tensor3 permeability() const;           // μ₀ μᵣ, H/m
+};
+
+class Material {
+ public:
+  Material(std::string name, PropertyModel conductivity, PropertyModel relativePermittivity,
+           PropertyModel relativePermeability);   // validates constants and table entries (D-121)
+  static Material vacuum(std::string name);
+  const std::string& name() const;
+  MaterialProperties evaluate(double frequency, double temperature) const;
+};
+
+struct OperatingPoint {                   // D-125
+  double frequency;                                  // Hz, ≥ 0 (0 for statics)
+  double temperature;                                // K, for every region not listed below
+  std::map<std::string, double> regionTemperatures;  // K, by volume-region name
+};
+
+class MaterialAssignment {
+ public:
+  MaterialAssignment(const TetrahedralMesh& mesh, std::vector<Material> materials);
+  // indexed by RegionIndex; empty for surface regions
+  std::vector<std::optional<MaterialProperties>> evaluate(const OperatingPoint& point) const;
+};
+```
+
+**What a tensor's entries mean.** A property tensor maps a field to the material's response, for example Ohm's law @f$ \mathbf{J} = \sigma \mathbf{E} @f$, so @f$ \sigma_{ij} @f$ is the current density along axis i produced by a 1 V/m field along axis j. Diagonal entries are the response along each axis; off-diagonal entries couple axes and appear when the material's natural (principal) axes are not aligned with the mesh axes. For permittivity @f$ \mathbf{D} = \varepsilon_0 \varepsilon_r \mathbf{E} @f$ and for permeability @f$ \mathbf{B} = \mu_0 \mu_r \mathbf{H} @f$ the entries mean the same. Passive, unbiased materials give symmetric tensors; the Hall effect (conduction in a static magnetic field) adds an antisymmetric part that does no work (D-120, D-121).
 
 ### Numerical methods
 
@@ -362,6 +442,7 @@ examples/                              sample meshes, scenarios, Gmsh scripts
 cmake/                                 CMake modules: compiler options, dependencies, install
 docker/render/                         the rendering image for the rigorous tests (D-117)
 docs/                                  Doxygen config and main page
+docs/reference/                        reference data and their assessments (D-128)
 tools/                                 project tooling (the coverage gate)
 ```
 
@@ -504,7 +585,11 @@ Each milestone is a set of PRs, each one test-first.
    5. ✅ ASCII `.vtu` writer (`writeVtu`), with end-to-end tests under the `integration` label (D-102 to D-111).
    6. ~~Binary `.msh` reader.~~ Dropped (D-112).
    7. ✅ Binary `.vtu` writer (`VtuEncoding::Binary`, raw appended data; D-113, D-114).
-2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table.
+2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table. Requirements FR-1, FR-2 and FR-8; designed in [Material data model](#material-data-model) (D-119 to D-126) and built in four slices (D-127):
+   1. `ets::physics` library and `Tensor3` with passivity checks.
+   2. `PropertyModel` (constant and formula), `Material`, `Material::vacuum`.
+   3. Property tables.
+   4. `OperatingPoint` and `MaterialAssignment`, with an integration test writing σ to `.vtu`.
 3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.**
 4. **Steady current flow.** Conduction in conductors; resistance.
 5. **Magnetostatics.** Edge elements with a tree–cotree gauge; validated against an infinite wire and a current loop; inductance.
@@ -518,11 +603,17 @@ Releases: 0.x at milestone boundaries; 1.0 when FR-1 to FR-10 are implemented an
 
 - **How Gmsh is used.** Gmsh is GPL-2.0-or-later. Linking its API into the library would make the combined work GPL, which conflicts with Apache-2.0 (D-12). Using Gmsh only as a separate tool, with the library reading `.msh` files itself, avoids linking.
 
+- **Displacement current in tissue.** D-2 leaves out displacement current. For tissue, the ratio ωε₀εᵣ/σ is 0.1–0.3 in brain and bone from about 1 kHz to 1 MHz, and above 1 in dry skin from a few kHz (see the [scalp-to-brain assessment](docs/reference/scalp-to-brain-layers-em-properties.md)). Tissue solves in that range need the complex conductivity σ + jωε₀εᵣ in the steady-current and time-harmonic formulations. The material model already supplies σ and εᵣ separately (D-119), so only the formulations change. Decide before milestone 4.
+- **Per-element anisotropy.** One global-frame tensor per material (D-122) covers flat layered models, but white-matter fibre tracts (from diffusion MRI) and a curved skull need the tensor's orientation to vary per element. Decide whether this moves from Future ideas into v1, and if so at which milestone.
+- **Built-in tissue models in scenario files.** Scenario files can't hold C++ formulas (D-123). Candidates for named models at milestone 7: Gabriel's four-term Cole-Cole dispersion (14 parameters, giving εᵣ(f) and σ(f) together; valid 10 Hz to 100 GHz, unreliable below about 1 MHz) and a linear temperature coefficient, σ(T) = σ_ref (1 + α (T − T_ref)). Relates to D-1, which leaves dispersion models for later.
+
 ## Future ideas
 
 - Biological tissue: layered tissue models, published tissue property data, dispersion models.
 - Coupled electro-thermal and bioheat simulation (computed temperature).
 - Nonlinear materials.
+- Hall effect and other non-symmetric materials in the solvers: an applied static bias field, a non-symmetric solver path (BiCGSTAB or GMRES, LU) and a validation case such as a Hall bar (D-120). A Hall term driven by the computed field is nonlinear.
+- Anisotropy oriented per element (fibre directions), instead of one global-frame tensor per material (D-122).
 - Lumped circuit elements coupled to the field model.
 - Higher-order (curved) elements.
 - Full-wave electromagnetics and time-domain transient solves.
