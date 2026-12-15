@@ -17,3 +17,5 @@ target_link_libraries(ets_integration_tests PRIVATE ets::core ets_test_support G
                                                     GTest::gmock)
 ets_set_compiler_options(ets_integration_tests)
 gtest_discover_tests(ets_integration_tests PROPERTIES LABELS integration)
+
+add_subdirectory(render)

@@ -1,6 +1,8 @@
 # Rigorous tests (D-38, D-50, D-51, D-52, D-74): full mesh-refinement studies and
-# performance benchmarks, labelled `rigorous` in CTest. The `rigorous` job is a
-# required check for merging to main.
+# performance benchmarks, labelled `rigorous` in CTest, plus the end-to-end
+# rendering test (D-116, D-118). The `rigorous` job is a required check for
+# merging to main. It runs in the rendering image (D-117), which adds headless
+# ParaView to the CI image.
 #
 # On a PR it runs only while the PR has the `run-rigorous` label; without the
 # label it fails at once. It must fail rather than be skipped, because GitHub
@@ -27,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container:
-      image: ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+      image: ghcr.io/zachfejes/ets-ci-render@sha256:edaf6f7b0437ce953631d9b1e24029c9ff7b50ae8fe8fbf57c6e3ef773d3e830
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - name: Require the run-rigorous label on PRs
@@ -37,8 +39,26 @@ jobs:
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build
-        run: cmake --preset clang && cmake --build --preset clang
+        # ETS_REQUIRE_RENDER_TEST makes a missing pvbatch fail here, rather than
+        # silently leaving the rendering test out.
+        run: cmake --preset clang -DETS_REQUIRE_RENDER_TEST=ON && cmake --build --preset clang
       - name: Run the rigorous tests
-        # No rigorous tests exist until the first physics milestones, so an empty
-        # selection passes for now.
-        run: ctest --preset clang -L rigorous --no-tests=ignore
+        run: ctest --preset clang -L rigorous
+      - name: Print the rendered image
+        # For reviewers who can't download artifacts: decode the lines between the
+        # markers with base64. Printed here, not from pvbatch: printing it from
+        # pvbatch stalled the job (D-118).
+        if: ${{ failure() && hashFiles('build/clang/tests/render/output/rendered.png') != '' }}
+        run: |
+          echo "BEGIN RENDERED PNG (base64)"
+          base64 build/clang/tests/render/output/rendered.png
+          echo "END RENDERED PNG"
+      - name: Upload the rendered images
+        # Always, so a reviewer can look at the rendering even when it matches; on a
+        # mismatch this includes difference.png.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rendered-images
+          path: build/clang/tests/render/output/*.png
+          if-no-files-found: warn

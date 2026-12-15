@@ -14,6 +14,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(ETS_BUILD_TESTS "Build the ets test suite" ${PROJECT_IS_TOP_LEVEL})
 option(ETS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(ETS_ENABLE_COVERAGE "Instrument ets targets for Clang source-based coverage" OFF)
+option(ETS_REQUIRE_RENDER_TEST "Fail to configure if pvbatch, needed by the rendering test, is missing" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(GNUInstallDirs)
