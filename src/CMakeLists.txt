@@ -10,3 +10,13 @@ target_compile_features(ets_core PUBLIC cxx_std_20)
 ets_set_compiler_options(ets_core)
 
 configure_file(core/VersionString.hpp.in generated/VersionString.hpp @ONLY)
+
+add_library(ets_physics physics/Tensor3.cpp)
+add_library(ets::physics ALIAS ets_physics)
+set_target_properties(ets_physics PROPERTIES EXPORT_NAME physics)
+
+target_include_directories(ets_physics PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+                                              $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(ets_physics PUBLIC ets::core)
+target_compile_features(ets_physics PUBLIC cxx_std_20)
+ets_set_compiler_options(ets_physics)
