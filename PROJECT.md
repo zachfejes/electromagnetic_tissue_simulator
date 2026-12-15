@@ -217,6 +217,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-125 | `OperatingPoint` holds the frequency, a default temperature, and optional per-region temperatures by volume-region name. `MaterialAssignment` takes a mesh and a list of materials; each volume region uses the material of the same name (D-35), checked with the FR-13 rules and errors (D-92 to D-97). Material names must be non-empty and unique. A per-region temperature naming anything but a volume region of the mesh throws `InvalidArgumentError`. `evaluate(OperatingPoint)` returns every volume region's properties, indexed by `RegionIndex`. | One object answers "what are the properties of this element's region at this operating point?", which is all a solver needs. Reusing the FR-13 rules keeps mismatch reporting consistent. |
 | D-126 | Materials add no error type: invalid construction and invalid or out-of-range evaluation throw `InvalidArgumentError`, whose message names the material, the property and the offending value, plus the table's range for a table and f and T for a formula. `Material::vacuum(name)` (σ = 0, εᵣ = μᵣ = identity) is the only built-in material. | Messages say what is wrong and where (D-36). We cannot vouch for the accuracy of a built-in data library; the air box (D-34) needs vacuum. |
 | D-127 | Milestone 2 is built in four slices after the design PR: 1 the `ets::physics` library and `Tensor3` with its passivity checks; 2 `PropertyModel` (constant and formula), `Material` and `Material::vacuum`; 3 property tables; 4 `OperatingPoint` and `MaterialAssignment`, with an integration test that evaluates a three-layer box with per-region temperatures and writes σ to `.vtu`. | Each slice is a small, separately reviewable PR that builds on the last. |
+| D-128 | Reference material (data sets the owner has gathered, with an assessment of each) lives in `docs/reference/`: each data file has a Markdown note beside it recording what it contains, what was checked and its known issues. No build step or test reads it. The notes are Doxygen pages, and each data file is listed in `HTML_EXTRA_FILES` so the notes' links work in the published docs. Tissue data sets are examples; the library stays general (D-1). | Keeps the reasoning behind material choices with the data, so problems found once (such as inconsistent sources) aren't rediscovered. |
 
 ## Physics & modelling
 
@@ -232,6 +233,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 ### Tissue models & material properties
 
 - v1 materials are general: each has electrical and magnetic properties that may depend on frequency and temperature (FR-8). Materials are linear and may be isotropic or anisotropic; dependence is given by a formula or an interpolated table (D-17). Temperature is an input (D-16). The design is in [Material data model](#material-data-model).
+- Reference data and assessments are in `docs/reference/` (D-128); the first is a [scalp-to-brain layer set](docs/reference/scalp-to-brain-layers-em-properties.md).
 - Biological tissue (layered tissue, published tissue property data, dispersion models) is the eventual target and builds on this material model.
 
 ### Material data model
@@ -440,6 +442,7 @@ examples/                              sample meshes, scenarios, Gmsh scripts
 cmake/                                 CMake modules: compiler options, dependencies, install
 docker/render/                         the rendering image for the rigorous tests (D-117)
 docs/                                  Doxygen config and main page
+docs/reference/                        reference data and their assessments (D-128)
 tools/                                 project tooling (the coverage gate)
 ```
 
@@ -599,6 +602,10 @@ Releases: 0.x at milestone boundaries; 1.0 when FR-1 to FR-10 are implemented an
 ## Open questions
 
 - **How Gmsh is used.** Gmsh is GPL-2.0-or-later. Linking its API into the library would make the combined work GPL, which conflicts with Apache-2.0 (D-12). Using Gmsh only as a separate tool, with the library reading `.msh` files itself, avoids linking.
+
+- **Displacement current in tissue.** D-2 leaves out displacement current. For tissue, the ratio ωε₀εᵣ/σ is 0.1–0.3 in brain and bone from about 1 kHz to 1 MHz, and above 1 in dry skin from a few kHz (see the [scalp-to-brain assessment](docs/reference/scalp-to-brain-layers-em-properties.md)). Tissue solves in that range need the complex conductivity σ + jωε₀εᵣ in the steady-current and time-harmonic formulations. The material model already supplies σ and εᵣ separately (D-119), so only the formulations change. Decide before milestone 4.
+- **Per-element anisotropy.** One global-frame tensor per material (D-122) covers flat layered models, but white-matter fibre tracts (from diffusion MRI) and a curved skull need the tensor's orientation to vary per element. Decide whether this moves from Future ideas into v1, and if so at which milestone.
+- **Built-in tissue models in scenario files.** Scenario files can't hold C++ formulas (D-123). Candidates for named models at milestone 7: Gabriel's four-term Cole-Cole dispersion (14 parameters, giving εᵣ(f) and σ(f) together; valid 10 Hz to 100 GHz, unreliable below about 1 MHz) and a linear temperature coefficient, σ(T) = σ_ref (1 + α (T − T_ref)). Relates to D-1, which leaves dispersion models for later.
 
 ## Future ideas
 
