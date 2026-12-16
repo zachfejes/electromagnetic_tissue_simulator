@@ -24,6 +24,11 @@ design decisions (D-…) that the API documentation cites.
 
 - **Tensors.** `ets::Tensor3` is a general 3 × 3 property tensor, with checks for symmetry and
   for positive (semi)definiteness of its symmetric part.
+- **Materials.** `ets::Material` names a material and gives its conductivity, relative
+  permittivity and relative permeability, each an `ets::PropertyModel` (a constant, or a formula
+  of frequency and temperature). `Material::evaluate` returns `ets::MaterialProperties` at one
+  frequency and temperature, checking that every value is finite and passive.
+  `Material::vacuum` is the built-in vacuum (or air) material.
 
 ## Units
 

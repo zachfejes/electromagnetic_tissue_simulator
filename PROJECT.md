@@ -218,6 +218,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-126 | Materials add no error type: invalid construction and invalid or out-of-range evaluation throw `InvalidArgumentError`, whose message names the material, the property and the offending value, plus the table's range for a table and f and T for a formula. `Material::vacuum(name)` (σ = 0, εᵣ = μᵣ = identity) is the only built-in material. | Messages say what is wrong and where (D-36). We cannot vouch for the accuracy of a built-in data library; the air box (D-34) needs vacuum. |
 | D-127 | Milestone 2 is built in four slices after the design PR: 1 the `ets::physics` library and `Tensor3` with its passivity checks; 2 `PropertyModel` (constant and formula), `Material` and `Material::vacuum`; 3 property tables; 4 `OperatingPoint` and `MaterialAssignment`, with an integration test that evaluates a three-layer box with per-region temperatures and writes σ to `.vtu`. | Each slice is a small, separately reviewable PR that builds on the last. |
 | D-128 | Reference material (data sets the owner has gathered, with an assessment of each) lives in `docs/reference/`: each data file has a Markdown note beside it recording what it contains, what was checked and its known issues. No build step or test reads it. The notes are Doxygen pages, and each data file is listed in `HTML_EXTRA_FILES` so the notes' links work in the published docs. Tissue data sets are examples; the library stays general (D-1). Revisit if a built-in library of materials and their properties is added; the reference material may then move into it or be removed. | Keeps the reasoning behind material choices with the data, so problems found once (such as inconsistent sources) aren't rediscovered. |
+| D-129 | How slice 2 applies D-121, D-123 and D-126. `PropertyModel::formula` rejects an empty callable. `PropertyModel::evaluate(f, T)` returns the model's raw value; `knownValues()` gives the values fixed when the model was built (a constant's value, a table's entries, none for a formula). `Material`'s constructor rejects an empty name and checks every known value; `Material::evaluate` rejects a frequency that is not finite or is below 0 Hz and a temperature that is not finite or is not above 0 K, then checks each evaluated property, so a formula's result is checked on every call (constants are checked again, which is cheap). An exception thrown by a formula propagates unchanged. Messages start `material "<name>": ` and name the property, plus ` at f = … Hz, T = … K` for an evaluated value, then either `has a non-finite component` or `is not positive semidefinite\|definite: smallest eigenvalue of its symmetric part is …` (with ` S/m` for σ). The constants are in `PhysicalConstants.hpp`. | Validation lives in `Material`, which knows each property's name and passivity rule, so `PropertyModel` stays a plain value source and slice 3 tables need no checking code of their own. Wrapping a formula's own exception would hide its type and message from the caller. |
 
 ## Physics & modelling
 
@@ -241,6 +242,7 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 Defined before implementation, like the mesh data model (D-119 to D-126). One public type per header (D-41), in `ets::physics`, namespace `ets`. SI units throughout (NFR-9): frequency in Hz, temperature in K, conductivity in S/m; εᵣ and μᵣ are dimensionless.
 
 ```cpp
+// PhysicalConstants.hpp
 inline constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;  // ε₀, F/m (CODATA 2022)
 inline constexpr double VACUUM_PERMEABILITY = 1.25663706127e-6;  // μ₀, H/m (CODATA 2022)
 
@@ -274,6 +276,8 @@ class PropertyModel {                     // D-123
   static PropertyModel constant(Tensor3 value);
   static PropertyModel formula(Formula formula);
   static PropertyModel table(PropertyTable table);
+  Tensor3 evaluate(double frequency, double temperature) const;  // raw value, unchecked (D-129)
+  std::vector<Tensor3> knownValues() const;  // values fixed at construction (D-129)
 };
 
 struct MaterialProperties {               // one material at one (f, T)
@@ -405,6 +409,10 @@ Every message starts with the item and its index, for example `tetrahedron 3: is
 | Item | Purpose |
 |---|---|
 | `struct Tensor3 { std::array<double, 9> components; }` | A general 3 × 3 material-property tensor, row-major (D-120). `isotropic(v)`; `isSymmetric()` within 10⁻¹² of the largest \|component\|; `symmetricPart()`; `symmetricPartEigenvalues()`, ascending, by Jacobi iteration; `isPositiveDefinite()` and `isPositiveSemidefinite()` on the symmetric part (D-121). Every check returns false if a component is not finite. |
+| `VACUUM_PERMITTIVITY`, `VACUUM_PERMEABILITY` | ε₀ (F/m) and μ₀ (H/m), CODATA 2022 (D-119), in `PhysicalConstants.hpp`. |
+| `class PropertyModel` | How a property depends on frequency (Hz) and temperature (K) (D-123): `constant(Tensor3)` or `formula(Formula)`, where `Formula` is `std::function<Tensor3(double frequency, double temperature)>` and must not be empty. `evaluate(f, T)` gives the raw value; `knownValues()` the values fixed at construction (D-129). Tables come in slice 3. |
+| `struct MaterialProperties` | One material's `conductivity` (S/m), `relativePermittivity` and `relativePermeability` at one (f, T); `permittivity()` (F/m) and `permeability()` (H/m) scale by ε₀ and μ₀. |
+| `class Material` | A named material: `Material(name, conductivity, relativePermittivity, relativePermeability)` checks the name and every known value against D-121; `evaluate(f, T)` checks f and T, evaluates each property and checks the results; `vacuum(name)` gives σ = 0, εᵣ = μᵣ = identity (D-126). Every failure throws `InvalidArgumentError` naming the material, property and value (D-129). |
 
 
 ### Mesh read speed
@@ -597,7 +605,7 @@ Each milestone is a set of PRs, each one test-first.
    7. ✅ Binary `.vtu` writer (`VtuEncoding::Binary`, raw appended data; D-113, D-114).
 2. **Materials.** Linear isotropic and anisotropic materials, with frequency and temperature dependence by formula or table. Requirements FR-1, FR-2 and FR-8; designed in [Material data model](#material-data-model) (D-119 to D-126) and built in four slices (D-127):
    1. ✅ `ets::physics` library and `Tensor3` with passivity checks.
-   2. `PropertyModel` (constant and formula), `Material`, `Material::vacuum`.
+   2. ✅ `PropertyModel` (constant and formula), `Material`, `Material::vacuum`.
    3. Property tables.
    4. `OperatingPoint` and `MaterialAssignment`, with an integration test writing σ to `.vtu`.
 3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.**

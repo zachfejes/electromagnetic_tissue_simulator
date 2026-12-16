@@ -7,7 +7,7 @@ target_link_libraries(ets_test_support PUBLIC GTest::gtest)
 ets_set_compiler_options(ets_test_support)
 
 add_executable(ets_unit_tests unit/core/BoxMeshGeneratorTest.cpp unit/core/MeshScenarioCheckTest.cpp unit/core/MeshValidationErrorTest.cpp unit/core/MshReaderTest.cpp unit/core/TetrahedralMeshTest.cpp
-               unit/core/VersionTest.cpp unit/core/VtuWriterTest.cpp unit/physics/Tensor3Test.cpp)
+               unit/core/VersionTest.cpp unit/core/VtuWriterTest.cpp unit/physics/MaterialPropertiesTest.cpp unit/physics/MaterialTest.cpp unit/physics/PropertyModelTest.cpp unit/physics/Tensor3Test.cpp)
 target_link_libraries(ets_unit_tests PRIVATE ets::core ets::physics ets_test_support GTest::gtest_main GTest::gmock)
 ets_set_compiler_options(ets_unit_tests)
 gtest_discover_tests(ets_unit_tests PROPERTIES LABELS unit)
