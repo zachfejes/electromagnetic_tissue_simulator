@@ -6,7 +6,7 @@ design decisions (D-…) that the API documentation cites.
 
 ## Entry points
 
-So far the library is `ets::core` (link `ets::core`; headers under `ets/core/`):
+`ets::core` (link `ets::core`; headers under `ets/core/`) handles meshes:
 
 - **Meshes.** `ets::TetrahedralMesh` is an immutable first-order tetrahedral mesh with named
   volume and surface regions; its constructor checks every invariant.
@@ -19,6 +19,11 @@ So far the library is `ets::core` (link `ets::core`; headers under `ets/core/`):
 - **Writing.** `ets::writeVtu` writes a mesh and `ets::VtuField` arrays to a `.vtu` file for
   ParaView, as ASCII or raw binary (`ets::VtuEncoding`).
 - **Version.** `ets::libraryVersion` returns the library's version.
+
+`ets::physics` (link `ets::physics`; headers under `ets/physics/`) holds material properties:
+
+- **Tensors.** `ets::Tensor3` is a general 3 × 3 property tensor, with checks for symmetry and
+  for positive (semi)definiteness of its symmetric part.
 
 ## Units
 

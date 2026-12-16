@@ -44,7 +44,7 @@ docs/reference/          reference data (e.g. tissue properties) with a Markdown
 tools/                   project tooling (coverage gate)
 ```
 
-Libraries: `ets::core` (target `ets_core`) so far; `ets::physics` and `ets::solvers` come with the milestones that need them.
+Libraries: `ets::core` (target `ets_core`) and `ets::physics` (target `ets_physics`, which links `ets::core`); `ets::solvers` comes with the milestone that needs it.
 
 ## Conventions
 
