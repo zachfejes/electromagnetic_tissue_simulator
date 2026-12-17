@@ -165,12 +165,26 @@ Before finishing, mentally mutate the production code; at least one test should 
 
 A mutation nothing catches marks the behavior as unprotected — or the test as tautological. If it is unclear whether a mutation would be caught, apply it, run the tests, and then revert it rather than reasoning about it.
 
+- Run applied mutants with a time limit (for example `timeout 300`), since a mutant can make the code loop forever. A hang counts as killed only if it happens every time and you know why.
+- A mutant killed only by a crash or a hang, with no assertion failing, is a sign the behaviour has no direct test, or that the language let an invalid access go unchecked. Rerun it under the project's checked build (see Invalid Access and Undefined Behaviour). If the checked build reports it clearly, the kill counts; also consider adding a test that fails on an assertion.
+
+## Invalid Access and Undefined Behaviour
+
+A bug such as an out-of-range index, a read of freed or uninitialised memory, or a signed overflow is only caught reliably if the language or a tool checks for it. Know which kind of language you are in:
+
+- **Checked, loud** (Java, C#, Go, safe Rust, Kotlin, Swift): an invalid access raises an exception or panics every time. Tests catch it like any other failure. Data races are the exception; use the race detector where one exists (Go `-race`, Java/Kotlin thread-safety tooling, Rust's Miri or loom for `unsafe`/concurrent code).
+- **Checked, silent** (JavaScript and TypeScript, Python's negative indices, Lua): some invalid accesses return a value instead of failing (`arr[10]` is `undefined`; `xs[-1]` is the last element). The test fails only if an assertion notices the wrong value. Turn on the stricter checks the language offers (for example TypeScript's `noUncheckedIndexedAccess`) and write tests at the boundaries: empty, first, last, one past the end.
+- **Unchecked** (C, C++, Objective-C, Zig in release modes, `unsafe` Rust, Fortran without bounds checking): an invalid access is undefined behaviour. The program may crash, hang, return garbage or pass by luck, and the result can change with the compiler, flags or memory layout. A passing test proves nothing about it. Run the tests in a build that turns these into deterministic failures: library assertions (hardened standard library) in every test build, and a sanitizer build (AddressSanitizer, UndefinedBehaviorSanitizer, and MemorySanitizer or ThreadSanitizer where relevant). The language reference describes the details.
+
+In every kind, a test must fail on an assertion or a reported error, never only because the program happened to crash.
+
 ## Warning Signs
 
 If a test shows any of these, fix or delete it before finishing. If you keep one, report it and explain why.
 
 - Setup and assertion share the same object or constant, or the expected value is read from the input, guaranteeing equality
 - The test can fail only through a crash, uncaught exception, or missing selector
+- A mutant is killed only by a crash or hang that the project's checked build has not confirmed (see The Mutation Check)
 - The test fails on every intentional change, never on accidental breakage
 - Expected values are computed (by loops, builders, helpers, or the code under test) rather than written out. Looping over entities to check each one is fine, as long as each expectation is written out rather than computed.
 - The test greps source text, or asserts a removed symbol stays removed
