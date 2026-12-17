@@ -2,6 +2,7 @@
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/physics/MaterialProperties.hpp"
 #include "ets/physics/PropertyModel.hpp"
+#include "ets/physics/PropertyTable.hpp"
 #include "ets/physics/Tensor3.hpp"
 
 #include <gmock/gmock.h>
@@ -282,5 +283,96 @@ INSTANTIATE_TEST_SUITE_P(
     [](const ::testing::TestParamInfo<InvalidFormulaCase> &paramInfo) {
       return paramInfo.param.label;
     });
+
+// --- Tables and static values -------------------------------------------------------------
+
+// Conductivity 0.2 S/m at 10 Hz and 0.4 S/m at 1 kHz, logarithmic.
+PropertyModel conductivityTable() {
+  return PropertyModel::table(ets::PropertyTable::overFrequency(
+      {10.0, 1e3}, {Tensor3::isotropic(0.2), Tensor3::isotropic(0.4)}));
+}
+
+TEST(MaterialTable, InvalidEntryIsRejectedAtConstruction) {
+  EXPECT_THAT(
+      [] {
+        (void)Material("skull",
+                       PropertyModel::table(ets::PropertyTable::overFrequency(
+                           {10.0, 1e3}, {Tensor3::isotropic(0.2), INDEFINITE})),
+                       PropertyModel::constant(RELATIVE_PERMITTIVITY),
+                       PropertyModel::constant(RELATIVE_PERMEABILITY));
+      },
+      Throws<InvalidArgumentError>(
+          Property(&InvalidArgumentError::what,
+                   HasSubstr("material \"skull\": conductivity is not positive semidefinite"))));
+}
+
+TEST(MaterialTable, InvalidStaticValueIsRejectedAtConstruction) {
+  EXPECT_THAT(
+      [] {
+        (void)Material("skull", conductivityTable().withStatic(PropertyModel::constant(INDEFINITE)),
+                       PropertyModel::constant(RELATIVE_PERMITTIVITY),
+                       PropertyModel::constant(RELATIVE_PERMEABILITY));
+      },
+      Throws<InvalidArgumentError>(
+          Property(&InvalidArgumentError::what,
+                   HasSubstr("material \"skull\": conductivity is not positive semidefinite"))));
+}
+
+// A property evaluated outside its table, and the message expected.
+struct OutOfRangeCase {
+  std::string label;
+  double frequency;
+  double temperature;
+  std::string expectedMessagePart;
+};
+
+// GoogleTest finds the printer by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
+void PrintTo(const OutOfRangeCase &outOfRange, std::ostream *os) { *os << outOfRange.label; }
+
+class MaterialOutOfRange : public ::testing::TestWithParam<OutOfRangeCase> {};
+
+// Conductivity tabulated over frequency, relative permeability over temperature.
+Material tabulatedMaterial() {
+  return {"skull", conductivityTable(), PropertyModel::constant(RELATIVE_PERMITTIVITY),
+          PropertyModel::table(ets::PropertyTable::overTemperature(
+              {300.0, 320.0}, {Tensor3::isotropic(1.0), Tensor3::isotropic(1.0)}))};
+}
+
+TEST_P(MaterialOutOfRange, IsRejectedNamingMaterialPropertyPointAndRange) {
+  const OutOfRangeCase &outOfRange = GetParam();
+  const Material material = tabulatedMaterial();
+
+  EXPECT_THAT([&] { (void)material.evaluate(outOfRange.frequency, outOfRange.temperature); },
+              Throws<InvalidArgumentError>(Property(&InvalidArgumentError::what,
+                                                    HasSubstr(outOfRange.expectedMessagePart))));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Material, MaterialOutOfRange,
+    ::testing::Values(
+        OutOfRangeCase{"BelowTheFrequencyRange", 5.0, 310.0,
+                       "material \"skull\": conductivity at f = 5 Hz, T = 310 K is out of range: "
+                       "frequency must be within the table's range [10, 1000] Hz"},
+        OutOfRangeCase{"AtZeroHertz", 0.0, 310.0,
+                       "material \"skull\": conductivity at f = 0 Hz, T = 310 K is out of range: "
+                       "frequency must be within the table's range [10, 1000] Hz; for 0 Hz, give "
+                       "the property a static model with PropertyModel::withStatic"},
+        OutOfRangeCase{"AboveTheTemperatureRange", 100.0, 330.0,
+                       "material \"skull\": relative permeability at f = 100 Hz, T = 330 K is out "
+                       "of range: temperature must be within the table's range [300, 320] K"}),
+    [](const ::testing::TestParamInfo<OutOfRangeCase> &paramInfo) {
+      return paramInfo.param.label;
+    });
+
+TEST(MaterialTable, StaticValueIsUsedAtZeroHertz) {
+  const Material material(
+      "skull", conductivityTable().withStatic(PropertyModel::constant(Tensor3::isotropic(0.0145))),
+      PropertyModel::constant(RELATIVE_PERMITTIVITY),
+      PropertyModel::constant(RELATIVE_PERMEABILITY));
+
+  EXPECT_EQ(material.evaluate(0.0, 310.0).conductivity.components,
+            diagonal(0.0145, 0.0145, 0.0145).components);
+}
 
 } // namespace

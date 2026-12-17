@@ -30,8 +30,9 @@ public:
   /// @param relativePermittivity Relative permittivity @f$ \varepsilon_r @f$ (dimensionless).
   /// @param relativePermeability Relative permeability @f$ \mu_r @f$ (dimensionless).
   /// @throws InvalidArgumentError if the name is empty, or if a value known at construction (a
-  /// constant) breaks the rules above. The message names the material and the property and,
-  /// for an invalid tensor, gives the smallest eigenvalue of its symmetric part.
+  /// constant, a table entry or a static model's) breaks the rules above. The message names the
+  /// material and the property and, for an invalid tensor, gives the smallest eigenvalue of its
+  /// symmetric part.
   Material(std::string name, PropertyModel conductivity, PropertyModel relativePermittivity,
            PropertyModel relativePermeability);
 
@@ -50,9 +51,10 @@ public:
   /// @param frequency Frequency, in Hz: finite and at least 0 (0 for statics).
   /// @param temperature Temperature, in K: finite and greater than 0.
   /// @return The three properties, each checked against the rules above.
-  /// @throws InvalidArgumentError if the frequency or temperature is out of range, or if a
-  /// formula's value breaks the rules; the message names the material, the property, and the
-  /// frequency and temperature. An exception thrown by a formula propagates unchanged.
+  /// @throws InvalidArgumentError if the frequency or temperature is out of range, if it is
+  /// outside a property's table (the message gives the table's range), or if an evaluated
+  /// value breaks the rules; the message names the material, the property, and the frequency
+  /// and temperature. An exception thrown by a formula propagates unchanged.
   [[nodiscard]] MaterialProperties evaluate(double frequency, double temperature) const;
 
 private:

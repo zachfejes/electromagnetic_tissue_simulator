@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -57,6 +58,21 @@ void checkKnownValues(const std::string &material, const PropertyRule &rule,
   }
 }
 
+// Evaluates one property: throws InvalidArgumentError if the operating point is outside the
+// model's range (a table's, D-124) or the value breaks D-121, else returns the value. The range
+// is checked first, so an out-of-range point is never extrapolated.
+Tensor3 evaluateProperty(const std::string &material, const PropertyRule &rule,
+                         const PropertyModel &model, double frequency, double temperature,
+                         const std::string &where) {
+  if (const std::optional<std::string> reason = model.outOfRangeReason(frequency, temperature)) {
+    throw InvalidArgumentError(std::format("material \"{}\": {}{} is out of range: {}", material,
+                                           rule.name, where, *reason));
+  }
+  Tensor3 value = model.evaluate(frequency, temperature);
+  checkValue(material, rule, value, where);
+  return value;
+}
+
 } // namespace
 
 Material::Material(std::string name, PropertyModel conductivity, PropertyModel relativePermittivity,
@@ -91,14 +107,12 @@ MaterialProperties Material::evaluate(double frequency, double temperature) cons
         std::format("material \"{}\": temperature must be finite and greater than 0 K, got {} K",
                     name_, temperature));
   }
-  const MaterialProperties properties{conductivity_.evaluate(frequency, temperature),
-                                      relativePermittivity_.evaluate(frequency, temperature),
-                                      relativePermeability_.evaluate(frequency, temperature)};
   const std::string where = std::format(" at f = {} Hz, T = {} K", frequency, temperature);
-  checkValue(name_, CONDUCTIVITY, properties.conductivity, where);
-  checkValue(name_, RELATIVE_PERMITTIVITY, properties.relativePermittivity, where);
-  checkValue(name_, RELATIVE_PERMEABILITY, properties.relativePermeability, where);
-  return properties;
+  return {evaluateProperty(name_, CONDUCTIVITY, conductivity_, frequency, temperature, where),
+          evaluateProperty(name_, RELATIVE_PERMITTIVITY, relativePermittivity_, frequency,
+                           temperature, where),
+          evaluateProperty(name_, RELATIVE_PERMEABILITY, relativePermeability_, frequency,
+                           temperature, where)};
 }
 
 } // namespace ets
