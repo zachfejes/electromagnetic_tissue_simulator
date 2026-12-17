@@ -16,9 +16,12 @@ A test that does not compile or link is not a valid Red result. Add the minimum 
 
 - To temporarily revert a behavior, replace the function body with the same kind of neutral stub used in Red, keeping the signature, rebuild, confirm the test fails on its assertion, then restore the implementation.
 - The Verification slice revert check works the same way: keep every public declaration and signature the slice added and replace each body with a neutral stub, so the tests still compile and link.
+- Run revert checks and mutants in a build with standard library assertions on (see the `/testing` C++ reference), and under a time limit (`timeout 300 <test binary>`). A stub or mutant that reads out of range is undefined behaviour: in an unchecked build it may pass, crash at random or hang.
+- If a mutant is killed only by a crash or a hang, rerun it in the sanitizer build. Record the report it gives (assertion message, AddressSanitizer or UndefinedBehaviorSanitizer error and location). If neither build reports anything deterministic, treat the mutant as surviving and add a test.
 
 ## Verification
 
 - A successful test run is not a successful build. Build every target with the project's full warning set (warnings as errors) on every configured compiler, since the test build may use different flags.
 - Run the project's static analysis (e.g. clang-tidy) and formatting check (e.g. clang-format) on the changed files.
 - Check that no header the slice added is missing from the installed public headers, and that public headers include what they use.
+- Run the full test suite in the project's sanitizer build (AddressSanitizer and UndefinedBehaviorSanitizer) when the slice changes indexing, pointer arithmetic, lifetimes or ownership, and before finishing any slice that adds such code. Any report is a failure.

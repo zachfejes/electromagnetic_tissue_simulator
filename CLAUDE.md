@@ -15,6 +15,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 | Run tests by CTest name or label | `ctest --preset clang -R '<regex>'`, `ctest --preset clang -L unit` |
 | Rigorous tests (refinement studies, benchmarks, rendering test) | `ctest --preset clang -L rigorous`; on a PR, add the `run-rigorous` label (required before merging). The rendering test needs `pvbatch`, so it runs only in the rendering image (`docker/render/`) |
 | Update the rendering test's reference image (in the rendering image; review it in the PR) | `cmake --build --preset clang --target update-render-reference` |
+| Tests under AddressSanitizer and UndefinedBehaviorSanitizer | `cmake --preset sanitizers && cmake --build --preset sanitizers && ctest --preset sanitizers` |
 | Coverage gate (100% lines and branches) | `tools/coverage/run_coverage.sh` |
 | Static analysis | `run-clang-tidy -quiet -p build/clang "$(pwd)/(src\|tests\|include\|apps)/"` (needs a configured `clang` build) |
 | Formatting check | `clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')` |
@@ -26,7 +27,7 @@ Always rebuild before running tests; a stale binary gives false results.
 
 CTest labels: `unit` (fast unit tests), `integration` (end-to-end chains such as `.msh` → `.vtu`, every PR, D-111), `validation` (analytical benchmarks on coarse meshes, every PR), `rigorous` (full refinement studies, benchmarks and the rendering test; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
 
-Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat warnings as errors, matching CI.
+Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat warnings as errors, matching CI, and turn on libstdc++ assertions (`_GLIBCXX_ASSERTIONS`), so an out-of-range access aborts with a message instead of being undefined behaviour (D-133). The `sanitizers` preset adds AddressSanitizer and UndefinedBehaviorSanitizer; a sanitizer report is a test failure. Run it after changing indexing, pointers or lifetimes, and for mutation checks on such code.
 
 ## Layout
 

@@ -7,7 +7,11 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "ETS_WARNINGS_AS_ERRORS": "ON" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ETS_WARNINGS_AS_ERRORS": "ON",
+        "ETS_HARDENED_STDLIB": "ON"
+      }
     },
     {
       "name": "gcc",
@@ -26,12 +30,19 @@
       "displayName": "Clang with source-based coverage",
       "inherits": "clang",
       "cacheVariables": { "ETS_ENABLE_COVERAGE": "ON" }
+    },
+    {
+      "name": "sanitizers",
+      "displayName": "Clang with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "clang",
+      "cacheVariables": { "ETS_ENABLE_SANITIZERS": "ON" }
     }
   ],
   "buildPresets": [
     { "name": "gcc", "configurePreset": "gcc" },
     { "name": "clang", "configurePreset": "clang" },
-    { "name": "coverage", "configurePreset": "coverage" }
+    { "name": "coverage", "configurePreset": "coverage" },
+    { "name": "sanitizers", "configurePreset": "sanitizers" }
   ],
   "testPresets": [
     {
@@ -47,6 +58,15 @@
       "inherits": "base",
       "configurePreset": "coverage",
       "environment": { "LLVM_PROFILE_FILE": "${sourceDir}/build/coverage/profiles/%p-%m.profraw" }
+    },
+    {
+      "name": "sanitizers",
+      "inherits": "base",
+      "configurePreset": "sanitizers",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_string_checks=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+      }
     }
   ]
 }
