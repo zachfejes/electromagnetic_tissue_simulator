@@ -225,6 +225,13 @@ These are out of scope for v1. Most are listed under [Future ideas](#future-idea
 | D-133 | Undefined behaviour must fail tests deterministically. The `gcc`, `clang` and `coverage` presets define `_GLIBCXX_ASSERTIONS` (`ETS_HARDENED_STDLIB`) for ets targets, so a broken standard library precondition (an out-of-range `operator[]`, `front()` on an empty container) aborts with a message naming the call. A `sanitizers` preset (Clang, `ETS_ENABLE_SANITIZERS`) builds ets targets with AddressSanitizer and UndefinedBehaviorSanitizer (`-fno-sanitize-recover=all`, leak detection on), and a `sanitizers` CI job runs the whole suite with it; any report fails the job. Floating-point division by zero is not checked, since inf and NaN are legitimate values. Release builds are unaffected. Decided by the owner on 2026-12-17. | In C++ an invalid access is undefined behaviour: it may crash, hang or silently return garbage, so a test can pass by luck. In slice 3, two mutants that removed a guard crashed only by chance, and an off-by-one in `Tensor3` made the tests hang instead of failing. The library checks cost almost nothing and don't change the ABI; the sanitizers add one CI build of a few minutes and need no new dependency (they ship with the compilers, and the CI image already has `libclang-rt-dev`). Both matter more once the solvers bring heavy indexing (milestone 3). |
 | D-134 | How slice 4 applies D-125. `MaterialAssignment` checks volume regions only: it reuses `checkMeshAgainstScenario`, passing as boundaries every surface region not named by a material, so surfaces are never reported as unused (they belong to the boundary-condition check that comes with scenarios in milestone 7), while a material named after a surface is still reported as the wrong kind, and missing materials, unused volume regions and case-only differences are reported as in D-92 to D-97. A material name listed twice throws `InvalidArgumentError` ("MaterialAssignment: material \"skin\" is listed more than once") before that check. The assignment copies the mesh's regions, so the mesh need not outlive it. `evaluate` checks the operating point before evaluating anything, in this order, each failure an `InvalidArgumentError` starting "operating point: ": the frequency (finite, ≥ 0 Hz), the default temperature (finite, > 0 K), then each per-region temperature in name order (the name must be a volume region of the mesh, and the value finite and > 0 K, the message naming the region). `OperatingPoint::regionTemperatures` defaults to empty, so it can be left out of a designated initializer. `VtuField` accepts 9 components as well as 1 and 3: a 3×3 tensor, row by row (xx, xy, xz, yx, …, zz), the order ParaView reads, extending D-67. Decided by the owner on 2026-12-18. | Checking surfaces here would flag every boundary of every mesh, since materials never name them. `Material::evaluate` already rejects a bad frequency or temperature, but naming the material only; checking the operating point first says which input is wrong, and which region for a per-region temperature. Writing the full tensor keeps the off-diagonal terms that anisotropic materials and rotated meshes produce, and ParaView displays a 9-component array as a tensor natively. |
 | D-135 | The `rigorous` workflow no longer runs when a PR is opened; its PR triggers are push (`synchronize`), `reopened`, `labeled` and `unlabeled`. A PR opened without the `run-rigorous` label shows the `rigorous` check as waiting, which blocks merging just as a failure would; adding the label (at creation or later) starts the run. Refines D-74. If a required check ever shows a cancelled `rigorous` run after a burst of label events, removing the label and adding it again a minute later records a fresh result. Decided by the owner on 2026-12-18. | Opening a PR and labelling it a second later started two runs; the concurrency group cancels the older, and GitHub decides a required check from the check suite it created last, which need not be the run that went on to finish. On PR #37 the cancelled run was recorded last, so the PR was blocked although the labelled run passed. Without the `opened` trigger that pair no longer happens, and nothing passes without the label: no run means no result, and a push or label removal without the label still fails at once. |
+| D-137 | Milestone 3 is built in seven slices: 0 this design; 1 the `ets::solvers` library, Eigen, and the first-order element (volume, basis gradients, element matrix with a tensor coefficient); 2 assembly, surface conditions and the linear solve, with the patch test; 3 E, D and stored energy per element, and writing φ and E to `.vtu`; 4 terminal charges and the capacitance matrix; 5 the analytical validation benchmarks and refinement studies; 6 release 0.1. Decided by the owner on 2026-12-18. | Each slice is a small, separately reviewable PR, as in milestone 2 (D-127). The element and the patch test come before anything physical, because every later solver rests on them. |
+| D-138 | Three rules keep later physics from forcing a refactor. (1) Conductors are always meshed volume regions with their material, and every solver assembles over every volume region it governs; no solver treats a conductor as a hole. (2) A terminal is a named surface region; what it means belongs to each solver (a fixed potential in electrostatics, an applied voltage or current in steady current flow, and later perhaps a port or a perfect-conductor surface), so surface conditions are an open set of types, not a single kind. (3) Assembly takes its coefficient tensor per element, not per region, and accepts a volume source term; it solves −∇ · (k ∇u) = f, so electrostatics (k = ε₀εᵣ, f = 0), steady current flow (k = σ) and a later heat equation (k = thermal conductivity, f = Joule loss) share it. In v1 the per-element values are copied from each element's region; the public solution types don't promise real values only. Decided by the owner on 2026-12-18. | Steady current, eddy currents, Joule heating and full-wave solves all need fields inside conductors. Per-element coefficients let a computed temperature field feed σ(T) element by element, and let fibre-oriented anisotropy (open question) be added, without changing any solver; per-region temperatures stay the input API (FR-8.3). Complex coefficients, needed from milestone 6, then stay inside assembly. |
+| D-139 | Electrostatics solves −∇ · (ε₀ εᵣ ∇φ) = 0 for the potential φ (V) with first-order nodal elements over every volume region, conductors included (D-138); E = −∇φ and D = ε₀εᵣE per element. Materials are evaluated at 0 Hz (their static values, D-131) and at the operating point's temperatures: `solveElectrostatics` rejects a non-zero frequency, and a non-symmetric εᵣ (D-120), each with `InvalidArgumentError` naming what is wrong. σ is ignored. A conductor enters only through its terminal surface, held at a fixed potential; its interior comes out at that potential. Floating conductors (an isolated conductor at an unknown potential with zero net charge) are not supported in milestone 3 and are documented as such; they would be treated as dielectric. Decided by the owner on 2026-12-18. | The scalar potential is the standard, cheapest formulation for statics. Evaluating at 0 Hz makes a static solve use static data, never a high-frequency value. A floating terminal (one shared unknown potential and a zero-charge condition) fits D-138 later without a refactor. |
+| D-140 | Every surface region the electrostatic solve sees gets exactly one condition, by name: `FixedPotential{voltage}` (V; a grounded surface is 0 V) or `Natural` (no condition imposed: zero normal D on the outer boundary, continuity across an interior surface). Names are checked with the FR-13 rules (D-92 to D-97), so a surface left out, misspelt or naming a volume is reported in one `ScenarioMismatchError`. Each connected group of volume regions must touch at least one fixed-potential surface; otherwise the solve throws `InvalidArgumentError` naming the regions of that group, as D-130 does for conduction. The outer boundary's choice (grounded or natural) is made per surface by the caller. Decided by the owner on 2026-12-18. | Naming every surface keeps D-95: nothing is silently assumed. A group with no fixed potential leaves φ undetermined up to a constant and makes the matrix singular, so it fails loudly before the solver runs. Grounded and natural outer boundaries bracket the open-space answer, which the air-box test uses (D-34). |
+| D-141 | Capacitance is the full Maxwell capacitance matrix for the named terminals: Q = C V, C in F. Terminal j at 1 V and every other fixed-potential surface at 0 V gives column j; one solve per terminal. A terminal's charge is the sum of the assembled residual (the reaction) over its nodes, Q = Σ (K φ)ᵢ, which converges as fast as the stored energy; the energy ½ φᵀKφ = ½ VᵀCV is an independent check, tested. Grounded surfaces that aren't terminals are the reference and get no row. C is symmetric with positive diagonal; the two-terminal capacitance follows from it (documented). Decided by the owner on 2026-12-18. | The matrix covers any number of electrodes and contains the two-terminal value; N solves of a factorised matrix cost little more than one. The reaction charge avoids differentiating the field on the surface, which converges more slowly. |
+| D-142 | The first linear solver is Eigen's sparse direct `SimplicialLDLT`, behind an internal interface; no Eigen type appears in the public API (D-27). Conjugate gradients with a preconditioner are added when the benchmarks need them (D-32, milestone 9). Eigen is fetched with `FetchContent` and pinned to an exact release by commit hash (chosen in slice 1, kept current by Renovate). Decided by the owner on 2026-12-18. | A direct solver has no tolerance to choose, so tests compare against exact values; the matrix is symmetric positive definite once potentials are fixed, which LDLᵀ handles. The interface keeps the choice open. |
+| D-143 | Validation benchmarks (NFR-7), with Gmsh meshes made by checked-in `.geo` scripts and committed as fixtures with a README saying how each was made (as D-66): concentric spheres (C = 4πε r₁r₂ / (r₂ − r₁)); a coaxial section with natural end caps (C′ = 2πε / ln(b/a), so the 2D answer is exact); a sphere in a growing air box, whose capacitance approaches 4πε₀a, bracketed by grounded and natural outer boundaries (D-34). Coarse meshes run under `validation` on every PR; refinement studies under `rigorous` check the observed convergence rate of the capacitance and of the potential's L² error (expected 2 for first-order elements, accepted at 1.8 or more) within the 60-minute budget (D-52). Tolerances for the coarse checks are set from the first measured run and recorded with it. Decided by the owner on 2026-12-18. | Exact answers with curved geometry test the solver, the mesh reader and the geometry error together. Checking the convergence rate, not just one error, catches bugs that only show as the mesh is refined. |
 
 ## Physics & modelling
 
@@ -323,6 +330,53 @@ class MaterialAssignment {
 ```
 
 **What a tensor's entries mean.** A property tensor maps a field to the material's response, for example Ohm's law @f$ \mathbf{J} = \sigma \mathbf{E} @f$, so @f$ \sigma_{ij} @f$ is the current density along axis i produced by a 1 V/m field along axis j. Diagonal entries are the response along each axis; off-diagonal entries couple axes and appear when the material's natural (principal) axes are not aligned with the mesh axes. For permittivity @f$ \mathbf{D} = \varepsilon_0 \varepsilon_r \mathbf{E} @f$ and for permeability @f$ \mathbf{B} = \mu_0 \mu_r \mathbf{H} @f$ the entries mean the same. Passive, unbiased materials give symmetric tensors; the Hall effect (conduction in a static magnetic field) adds an antisymmetric part that does no work (D-120, D-121).
+
+### Electrostatics design
+
+Defined before implementation, like the material data model (D-137 to D-143). Public types in `ets::solvers`, namespace `ets`, one per header (D-41). SI units (NFR-9): potential in V, field in V/m, charge in C, energy in J, capacitance in F.
+
+**Equations.** In every volume region, with no free charge (sources are terminal voltages, D-18):
+
+−∇ · (ε₀ εᵣ ∇φ) = 0,  E = −∇φ,  D = ε₀ εᵣ E.
+
+The weak form, for every test function v that is zero on fixed-potential surfaces, is ∫ ∇v · (ε₀εᵣ ∇φ) dV = 0; the natural condition D · n = 0 comes out of it with nothing imposed. With first-order (linear) basis functions on a tetrahedron, ∇φ is constant per element, and the element matrix is Kₑ = Vₑ Gₑᵀ (ε₀εᵣ) Gₑ, where Vₑ is the volume and the columns of the 3 × 4 matrix Gₑ are the gradients of the four basis functions. The stored energy is W = ½ ∫ E · D dV = ½ φᵀKφ.
+
+**Conductors and terminals (D-138, D-139).** A conductor is a meshed volume region like any other; its terminal surface is held at a fixed potential, and its interior comes out at that potential because E = 0 there. σ plays no part in electrostatics.
+
+```cpp
+// Surface conditions (D-140)
+struct FixedPotential { double voltage; };          // V; 0 V for a grounded surface
+struct Natural {};                                   // nothing imposed: D · n = 0 on the outer boundary
+using SurfaceCondition = std::variant<FixedPotential, Natural>;   // grows with later solvers (D-138)
+
+struct ElectrostaticSolution {
+  std::vector<double> potential;        // V, per node
+  std::vector<Vector3> electricField;   // V/m, per tetrahedron
+  std::vector<Vector3> displacement;    // C/m², per tetrahedron
+  double energy;                        // J
+};
+
+// Throws ScenarioMismatchError if `conditions` doesn't name exactly the mesh's surface regions,
+// InvalidArgumentError for a non-zero frequency, a non-symmetric εᵣ, or a group of volume
+// regions with no fixed potential (naming them).
+ElectrostaticSolution solveElectrostatics(const TetrahedralMesh& mesh,
+                                          const MaterialAssignment& materials,
+                                          const OperatingPoint& point,
+                                          const std::map<std::string, SurfaceCondition>& conditions);
+
+// Maxwell capacitance matrix, in F, rows and columns in `terminals` order (D-141).
+// Each terminal is driven at 1 V in turn, with every other terminal and every FixedPotential
+// surface in `otherConditions` at 0 V (the reference); Natural surfaces stay natural.
+std::vector<std::vector<double>> capacitanceMatrix(const TetrahedralMesh& mesh,
+                                                   const MaterialAssignment& materials,
+                                                   const OperatingPoint& point,
+                                                   std::span<const std::string> terminals,
+                                                   const std::map<std::string, SurfaceCondition>& otherConditions);
+```
+
+Exact signatures are settled in the slices that add them and recorded in the API table. Assembly, the per-element coefficients (D-138) and the linear solver (D-142) are internal.
+
+**Not in milestone 3.** Floating conductors (D-139); free charge density; non-symmetric εᵣ (D-120); multithreading (OpenMP, milestone 9).
 
 ### Numerical methods
 
@@ -623,7 +677,14 @@ Each milestone is a set of PRs, each one test-first.
    2. ✅ `PropertyModel` (constant and formula), `Material`, `Material::vacuum`.
    3. ✅ Property tables, and separate static values per property (`withStatic`, D-131).
    4. ✅ `OperatingPoint` and `MaterialAssignment`, with an integration test writing σ to `.vtu` as a tensor field (D-134).
-3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.**
+3. **Electrostatics.** Nodal FEM; validated against a charged sphere and a coaxial cable; capacitance. **Release 0.1.** Requirements FR-3 and the capacitance part of FR-10; designed in [Electrostatics design](#electrostatics-design) (D-137 to D-143) and built in seven slices (D-137):
+   0. Design (this section and its decisions).
+   1. `ets::solvers` library, Eigen, and the first-order element: volume, basis gradients, element matrix with a tensor coefficient.
+   2. Assembly with per-element coefficients, surface conditions and the linear solve; the patch test.
+   3. E, D and stored energy; φ and E written to `.vtu`.
+   4. Terminal charges and the capacitance matrix.
+   5. Analytical validation benchmarks and refinement studies.
+   6. Release 0.1: CHANGELOG capabilities, version, tag.
 4. **Steady current flow.** Conduction in conductors; resistance.
 5. **Magnetostatics.** Edge elements with a tree–cotree gauge; validated against an infinite wire and a current loop; inductance.
 6. **Eddy currents.** Time-harmonic A–V; fields over one period; frequency sweeps; impedance; power loss; validated against skin depth and a conducting sphere.
@@ -648,6 +709,15 @@ Releases: 0.x at milestone boundaries; 1.0 when FR-1 to FR-10 are implemented an
 - Hall effect and other non-symmetric materials in the solvers: an applied static bias field, a non-symmetric solver path (BiCGSTAB or GMRES, LU) and a validation case such as a Hall bar (D-120). A Hall term driven by the computed field is nonlinear.
 - Anisotropy oriented per element (fibre directions), instead of one global-frame tensor per material (D-122).
 - Lumped circuit elements coupled to the field model.
+- Floating conductors in electrostatics and conduction: an isolated conductor at one unknown potential, with zero net charge (or zero net current); a constraint added to the terminal machinery (D-138, D-139).
+- Superconductors. Electrostatically a superconductor is an equipotential conductor, so it needs nothing beyond terminals and floating conductors. The rest is more demanding:
+  - *Steady current:* σ is infinite, which can't be put in the matrix; the region becomes an equipotential constraint, the same mechanism as a floating conductor, rather than a very large σ, which ruins conditioning.
+  - *Magnetics:* the Meissner effect expels B within the London penetration depth (about 50–500 nm), far below any mesh size, so the surface becomes a boundary condition (B · n = 0, or a surface impedance jωμ₀λ for AC) rather than a meshed material: a new surface-condition type (D-138), shared with perfect conductors and good conductors whose skin depth is too thin to mesh.
+  - *Topology:* a superconducting ring keeps its trapped flux and can carry a persistent current, so multiply connected superconductors need a global flux constraint per hole (cohomology or cuts), beyond the tree–cotree gauge (D-33).
+  - *Linear AC (two-fluid model):* the complex conductivity σ₁ − j/(ωμ₀λ²) is equivalent to a negative permittivity, which D-121 rejects; D-121 would need a per-formulation passivity rule (Re σ ≥ 0 rather than εᵣ positive definite).
+  - *Real type-II behaviour:* a strongly nonlinear, hysteretic E–J power law with a critical current depending on B and T, and quench when T, J or B exceeds its critical value. That needs nonlinear (Newton) and time-domain solves, usually an H or T–A formulation, and electro-thermal coupling (D-138 rule 3).
+
+  Relevant to tissue work through MRI magnets and the SQUID sensors of magnetoencephalography.
 - Higher-order (curved) elements.
 - Full-wave electromagnetics and time-domain transient solves.
 - 2D and rotationally symmetric solvers for speed.
