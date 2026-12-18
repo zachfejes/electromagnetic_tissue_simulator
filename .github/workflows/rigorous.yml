@@ -6,14 +6,18 @@
 #
 # On a PR it runs only while the PR has the `run-rigorous` label; without the
 # label it fails at once. It must fail rather than be skipped, because GitHub
-# counts a skipped required job as passing. Runs started from the Actions tab or
+# counts a skipped required job as passing. Opening a PR doesn't start a run
+# (D-135): adding the label does, and until then the required check waits, which
+# also blocks merging. An `opened` run would race the `labeled` run that follows
+# a second later; the concurrency group cancels one of them, and if the
+# cancelled run is the one GitHub recorded last, it decides the required check. Runs started from the Actions tab or
 # by the nightly dispatcher don't count toward a PR's required check, but test
 # main and branches without a PR.
 name: Rigorous tests
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
