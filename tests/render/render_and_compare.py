@@ -23,6 +23,7 @@ Prints ``RENDER TEST PASSED`` on success; CTest checks for that line.
 """
 
 import argparse
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -155,4 +156,11 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    status = main()
+    # pvbatch sometimes hangs while shutting ParaView down after this script has finished: in CI on
+    # 2026-12-18 it printed "RENDER TEST PASSED" and then ran into the test's 300 s timeout, twice
+    # in three runs. Everything the test needs is written and printed by now, so leave straight
+    # away and skip that teardown.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(status)
