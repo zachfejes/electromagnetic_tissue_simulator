@@ -16,8 +16,8 @@ design decisions (D-…) that the API documentation cites.
   optionally rotated, translated and perturbed, for tests and simple models.
 - **Checking.** `ets::checkMeshAgainstScenario` checks that a mesh's regions are exactly the
   materials and boundaries a scenario names.
-- **Writing.** `ets::writeVtu` writes a mesh and `ets::VtuField` arrays to a `.vtu` file for
-  ParaView, as ASCII or raw binary (`ets::VtuEncoding`).
+- **Writing.** `ets::writeVtu` writes a mesh and `ets::VtuField` arrays (scalars, vectors or
+  3 × 3 tensors) to a `.vtu` file for ParaView, as ASCII or raw binary (`ets::VtuEncoding`).
 - **Version.** `ets::libraryVersion` returns the library's version.
 
 `ets::physics` (link `ets::physics`; headers under `ets/physics/`) holds material properties:
@@ -31,6 +31,10 @@ design decisions (D-…) that the API documentation cites.
   `Material::evaluate` returns `ets::MaterialProperties` at one frequency and temperature,
   checking that every value is finite and passive and that tables cover the point.
   `Material::vacuum` is the built-in vacuum (or air) material.
+- **Assigning materials to a mesh.** `ets::MaterialAssignment` fills each volume region of a mesh
+  with the material of the same name, reporting every mismatch at once in an
+  `ets::ScenarioMismatchError`. Its `evaluate` gives every region's properties at an
+  `ets::OperatingPoint`: a frequency, a default temperature and optional per-region temperatures.
 
 ## Units
 
