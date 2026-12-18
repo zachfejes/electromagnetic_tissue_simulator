@@ -209,6 +209,24 @@ TEST_P(VtuWriterFields, DeclaresAVectorFieldsThreeComponents) {
   EXPECT_THAT(ets::test::doublesOf(current), ElementsAre(1.0, 2.0, 3.0, -4.0, -5.0, -6.0));
 }
 
+TEST_P(VtuWriterFields, DeclaresATensorFieldsNineComponents) {
+  // Row by row, as ParaView reads a 9-component array as a 3×3 tensor.
+  const std::vector<ets::VtuField> fields{{"conductivity_tensor",
+                                           ets::FieldLocation::Cell,
+                                           9,
+                                           {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, -1.0, -2.0,
+                                            -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0}}};
+
+  const ets::test::VtuFile file = writeAndRead(twoRegionMesh(), fields, GetParam());
+
+  const ets::test::VtuArray &tensor = ets::test::arrayNamed(file.cellData, "conductivity_tensor");
+  EXPECT_THAT(tensor.attributes, Contains(Pair("NumberOfComponents", "9")));
+  EXPECT_THAT(tensor.attributes, Contains(Pair("format", formatFor(GetParam()))));
+  EXPECT_THAT(ets::test::doublesOf(tensor),
+              ElementsAre(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, -1.0, -2.0, -3.0, -4.0, -5.0,
+                          -6.0, -7.0, -8.0, -9.0));
+}
+
 TEST_P(VtuWriterNumbers, WritesFieldValuesThatReadBackExactly) {
   // Values whose shortest exact text needs many digits, or is easy to get wrong.
   const std::vector<double> values{0.1,
@@ -342,15 +360,15 @@ class VtuWriterRejectedComponents : public ::testing::TestWithParam<BadComponent
 TEST_P(VtuWriterRejectedComponents, ThrowsInvalidArgumentErrorNamingTheField) {
   const ets::VtuField field{"field", ets::FieldLocation::Cell, GetParam().components, {}};
 
-  expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].components: must be 1 or 3");
+  expectFieldsRejected({VALID_POINT_FIELD, field}, "fields[1].components: must be 1, 3 or 9");
 }
 
-INSTANTIATE_TEST_SUITE_P(VtuWriter, VtuWriterRejectedComponents,
-                         ::testing::Values(BadComponentsCase{"Zero", 0},
-                                           BadComponentsCase{"Two", 2},
-                                           BadComponentsCase{"Four", 4},
-                                           BadComponentsCase{"Negative", -1}),
-                         [](const auto &paramInfo) { return paramInfo.param.name; });
+INSTANTIATE_TEST_SUITE_P(
+    VtuWriter, VtuWriterRejectedComponents,
+    ::testing::Values(BadComponentsCase{"Zero", 0}, BadComponentsCase{"Two", 2},
+                      BadComponentsCase{"Four", 4}, BadComponentsCase{"Eight", 8},
+                      BadComponentsCase{"Ten", 10}, BadComponentsCase{"Negative", -1}),
+    [](const auto &paramInfo) { return paramInfo.param.name; });
 
 struct BadValueCountCase {
   std::string name;
@@ -493,7 +511,7 @@ INSTANTIATE_TEST_SUITE_P(
                                      "fields[0].name: must not be empty"},
                       CheckOrderCase{"ComponentsBeforeValueCount",
                                      {{"potential", ets::FieldLocation::Cell, 2, {1.0, 2.0}}},
-                                     "fields[0].components: must be 1 or 3, not 2"},
+                                     "fields[0].components: must be 1, 3 or 9, not 2"},
                       CheckOrderCase{"ValueCountBeforeValues",
                                      {{"potential",
                                        ets::FieldLocation::Cell,

@@ -49,8 +49,8 @@ void checkFieldName(std::size_t index, const VtuField &field,
 /// Checks a field's component count, its value count against the mesh (D-67), and that
 /// every value is finite (D-105), in that order.
 void checkFieldValues(std::size_t index, const VtuField &field, const TetrahedralMesh &mesh) {
-  if (field.components != 1 && field.components != 3) {
-    rejectField(index, "components", "must be 1 or 3, not " + std::to_string(field.components));
+  if (field.components != 1 && field.components != 3 && field.components != 9) {
+    rejectField(index, "components", "must be 1, 3 or 9, not " + std::to_string(field.components));
   }
   const bool atPoints = field.location == FieldLocation::Point;
   const std::size_t items = atPoints ? mesh.nodes().size() : mesh.tetrahedra().size();
