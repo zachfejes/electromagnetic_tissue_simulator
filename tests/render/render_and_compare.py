@@ -23,6 +23,7 @@ Prints ``RENDER TEST PASSED`` on success; CTest checks for that line.
 """
 
 import argparse
+import ctypes
 import os
 import shutil
 import sys
@@ -157,10 +158,15 @@ def main():
 
 if __name__ == "__main__":
     status = main()
-    # pvbatch sometimes hangs while shutting ParaView down after this script has finished: in CI on
-    # 2026-12-18 it printed "RENDER TEST PASSED" and then ran into the test's 300 s timeout, twice
-    # in three runs. Everything the test needs is written and printed by now, so leave straight
-    # away and skip that teardown.
+    # Leave with os._exit, never by returning or sys.exit (D-145). A normal exit runs the C++
+    # global destructors, and ParaView's session singleton (vtkProcessModule) is one of them: it
+    # destroys the render view, which releases its OpenGL resources through Mesa's OSMesa while
+    # the process is shutting down. In 6 of 80 runs in CI, Mesa then waited forever on a lock
+    # (futex_wait in st_framebuffers_purge), so the test printed RENDER TEST PASSED and hit its
+    # 300 s timeout. os._exit skips those destructors. Everything the test needs is complete by
+    # now: the PNGs are written and closed, and the result is printed; flush Python's streams and
+    # the C library's (fflush(NULL)), which os._exit would otherwise discard.
     sys.stdout.flush()
     sys.stderr.flush()
+    ctypes.CDLL(None).fflush(None)
     os._exit(status)
