@@ -11,7 +11,7 @@ ets_set_compiler_options(ets_core)
 
 configure_file(core/VersionString.hpp.in generated/VersionString.hpp @ONLY)
 
-add_library(ets_physics physics/Material.cpp physics/MaterialProperties.cpp physics/PropertyModel.cpp physics/PropertyTable.cpp physics/Tensor3.cpp)
+add_library(ets_physics physics/Material.cpp physics/MaterialAssignment.cpp physics/MaterialProperties.cpp physics/PropertyModel.cpp physics/PropertyTable.cpp physics/Tensor3.cpp)
 add_library(ets::physics ALIAS ets_physics)
 set_target_properties(ets_physics PROPERTIES EXPORT_NAME physics)
 
