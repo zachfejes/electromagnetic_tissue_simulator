@@ -1,10 +1,10 @@
 # Installs the ets libraries as a CMake package, so other projects can use
-# find_package(ets) and link ets::core and ets::physics (NFR-2, D-10).
+# find_package(ets) and link ets::core, ets::physics and ets::solvers (NFR-2, D-10).
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
-install(TARGETS ets_core ets_physics EXPORT etsTargets)
+install(TARGETS ets_core ets_physics ets_solvers EXPORT etsTargets)
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 install(

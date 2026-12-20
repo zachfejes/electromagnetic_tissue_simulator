@@ -20,3 +20,15 @@ target_include_directories(ets_physics PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE
 target_link_libraries(ets_physics PUBLIC ets::core)
 target_compile_features(ets_physics PUBLIC cxx_std_20)
 ets_set_compiler_options(ets_physics)
+
+add_library(ets_solvers solvers/ConnectedGroups.cpp solvers/ElectrostaticSolver.cpp solvers/FixedNodePotentials.cpp solvers/LinearTetrahedron.cpp solvers/ReducedSystem.cpp solvers/SparseSolve.cpp)
+add_library(ets::solvers ALIAS ets_solvers)
+set_target_properties(ets_solvers PROPERTIES EXPORT_NAME solvers)
+
+target_include_directories(ets_solvers PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+                                              $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+# Eigen is used only inside the library (D-27): linked privately and only in the build tree, so
+# the installed package doesn't depend on it.
+target_link_libraries(ets_solvers PUBLIC ets::physics PRIVATE $<BUILD_INTERFACE:Eigen3::Eigen>)
+target_compile_features(ets_solvers PUBLIC cxx_std_20)
+ets_set_compiler_options(ets_solvers)

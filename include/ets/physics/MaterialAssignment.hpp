@@ -10,6 +10,7 @@
 #include "ets/physics/OperatingPoint.hpp"
 
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace ets {
@@ -45,6 +46,11 @@ public:
   /// value is invalid.
   [[nodiscard]] std::vector<std::optional<MaterialProperties>>
   evaluate(const OperatingPoint &point) const;
+
+  /// @brief The regions of the mesh the assignment was made for.
+  /// @return A copy of the mesh's regions, indexed by `RegionIndex`, taken when the assignment was
+  /// made; a solver compares them with its mesh's regions to check that both belong together.
+  [[nodiscard]] std::span<const Region> regions() const noexcept;
 
 private:
   std::vector<Region> regions_;

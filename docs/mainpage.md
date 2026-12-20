@@ -36,6 +36,16 @@ design decisions (D-…) that the API documentation cites.
   `ets::ScenarioMismatchError`. Its `evaluate` gives every region's properties at an
   `ets::OperatingPoint`: a frequency, a default temperature and optional per-region temperatures.
 
+`ets::solvers` (link `ets::solvers`; headers under `ets/solvers/`) holds the field solvers:
+
+- **Electrostatics.** `ets::solveElectrostatics` solves
+  @f$ -\nabla \cdot (\varepsilon_0 \varepsilon_r \nabla \varphi) = 0 @f$ with first-order
+  tetrahedra for the potential at every node (`ets::ElectrostaticSolution`), given a
+  `ets::MaterialAssignment`, a static `ets::OperatingPoint` and an `ets::SurfaceCondition`
+  (`ets::FixedPotential`) for every surface region. It rejects invalid or inconsistent input
+  before solving, and throws `ets::SolverError` if the linear solve fails or its backward error
+  exceeds @f$ 10^{-10} @f$.
+
 ## Units
 
 Every quantity is in SI units: lengths and coordinates in metres, angles in radians. Each

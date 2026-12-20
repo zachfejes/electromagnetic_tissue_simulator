@@ -4,6 +4,7 @@
 #include "ets/core/BoxMeshSpec.hpp"
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/MeshIndex.hpp"
+#include "ets/core/Region.hpp"
 #include "ets/core/ScenarioMismatchError.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/physics/Material.hpp"
@@ -28,9 +29,12 @@ using ets::MaterialAssignment;
 using ets::MaterialProperties;
 using ets::OperatingPoint;
 using ets::PropertyModel;
+using ets::Region;
+using ets::RegionKind;
 using ets::Tensor3;
 using ::testing::AllOf;
 using ::testing::ElementsAre;
+using ::testing::Field;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Property;
@@ -55,6 +59,11 @@ Material constantMaterial(const std::string &name, double conductivity, double p
   return {name, PropertyModel::constant(Tensor3::isotropic(conductivity)),
           PropertyModel::constant(Tensor3::isotropic(permittivity)),
           PropertyModel::constant(Tensor3::isotropic(1.0))};
+}
+
+// Matches a region with the given name and kind.
+auto regionNamed(const std::string &name, RegionKind kind) {
+  return AllOf(Field("name", &Region::name, name), Field("kind", &Region::kind, kind));
 }
 
 // Conductivity diag(f, T, 1), so the frequency and temperature used can be read back exactly.
@@ -157,6 +166,19 @@ TEST(MaterialAssignment, DoesNotNeedTheMeshToOutliveIt) {
   // The generator is deterministic, so a second mesh has the same region indices.
   EXPECT_EQ(propertiesOf(properties, regionOf(twoLayerMesh(), "skin")).conductivity.components,
             (Tensor3{{2000.0, 0.0, 0.0, 0.0, 312.5, 0.0, 0.0, 0.0, 1.0}}.components));
+}
+
+TEST(MaterialAssignment, KeepsTheMeshsRegionsInMeshOrder) {
+  const MaterialAssignment assignment(
+      twoLayerMesh(), {constantMaterial("bone", 0.02, 12.0), constantMaterial("skin", 0.1, 40.0)});
+
+  EXPECT_THAT(
+      assignment.regions(),
+      ElementsAre(
+          regionNamed("skin", RegionKind::Volume), regionNamed("bone", RegionKind::Volume),
+          regionNamed("xmin", RegionKind::Surface), regionNamed("xmax", RegionKind::Surface),
+          regionNamed("ymin", RegionKind::Surface), regionNamed("ymax", RegionKind::Surface),
+          regionNamed("zmin", RegionKind::Surface), regionNamed("zmax", RegionKind::Surface)));
 }
 
 TEST(MaterialAssignmentConstruction, ReportsAMaterialNoRegionHas) {

@@ -21,6 +21,7 @@ option(ETS_REQUIRE_RENDER_TEST "Fail to configure if pvbatch, needed by the rend
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(GNUInstallDirs)
 include(EtsCompilerOptions)
+include(EtsDependencies)
 
 add_subdirectory(src)
 

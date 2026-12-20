@@ -21,6 +21,9 @@ WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/(include|src|tests|apps|benchmarks)/.*'
 FormatStyle: file
 CheckOptions:
+  # Eigen's public headers (Eigen/SparseCore …) are umbrella headers over its internal ones, which
+  # include-cleaner would otherwise ask for by name.
+  misc-include-cleaner.IgnoreHeaders: 'Eigen/.*'
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase

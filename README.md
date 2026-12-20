@@ -26,5 +26,5 @@ Install it, then use it from another CMake project:
 
 ```cmake
 find_package(ets REQUIRED)
-target_link_libraries(my_app PRIVATE ets::core)
+target_link_libraries(my_app PRIVATE ets::solvers) # or ets::core, ets::physics
 ```
