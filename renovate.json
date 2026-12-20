@@ -26,6 +26,17 @@
       "depNameTemplate": "googletest",
       "packageNameTemplate": "https://github.com/google/googletest",
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Eigen version and commit in cmake/EtsDependencies.cmake",
+      "managerFilePatterns": ["/^cmake/EtsDependencies\\.cmake$/"],
+      "matchStrings": [
+        "set\\(ETS_EIGEN_VERSION (?<currentValue>[0-9.]+)\\)\\s+set\\(ETS_EIGEN_COMMIT (?<currentDigest>[0-9a-f]{40})\\)"
+      ],
+      "datasourceTemplate": "git-tags",
+      "depNameTemplate": "eigen",
+      "packageNameTemplate": "https://gitlab.com/libeigen/eigen"
     }
   ]
 }

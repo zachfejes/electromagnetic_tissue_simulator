@@ -1,0 +1,669 @@
+#include "ets/solvers/ElectrostaticSolver.hpp"
+
+#include "ets/core/BoxMeshGenerator.hpp"
+#include "ets/core/BoxMeshSpec.hpp"
+#include "ets/core/InvalidArgumentError.hpp"
+#include "ets/core/MeshIndex.hpp"
+#include "ets/core/Region.hpp"
+#include "ets/core/ScenarioMismatchError.hpp"
+#include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
+#include "ets/core/Triangle.hpp"
+#include "ets/core/Vector3.hpp"
+#include "ets/physics/Material.hpp"
+#include "ets/physics/MaterialAssignment.hpp"
+#include "ets/physics/OperatingPoint.hpp"
+#include "ets/physics/PropertyModel.hpp"
+#include "ets/physics/Tensor3.hpp"
+#include "ets/solvers/ElectrostaticSolution.hpp"
+#include "ets/solvers/FixedPotential.hpp"
+#include "ets/solvers/SolverError.hpp"
+#include "ets/solvers/SurfaceCondition.hpp"
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <limits>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using ets::BoxMeshSpec;
+using ets::ElectrostaticSolution;
+using ets::FixedPotential;
+using ets::InvalidArgumentError;
+using ets::Material;
+using ets::MaterialAssignment;
+using ets::OperatingPoint;
+using ets::PropertyModel;
+using ets::Region;
+using ets::RegionIndex;
+using ets::RegionKind;
+using ets::ScenarioMismatchError;
+using ets::SolverError;
+using ets::SurfaceCondition;
+using ets::Tensor3;
+using ets::TetrahedralMesh;
+using ets::Triangle;
+using ets::Vector3;
+using ::testing::AllOf;
+using ::testing::ContainsRegex;
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
+
+// A static operating point at room temperature.
+const OperatingPoint STATIC_POINT{.frequency = 0.0, .temperature = 293.15};
+
+// The mesh made by `spec` with only the faces in `faces` (of xmin … zmax) kept as surface regions.
+// The other faces are dropped, so nothing is imposed on them (D-63) and they act as natural
+// boundaries, D · n = 0.
+TetrahedralMesh boxWithFaces(const BoxMeshSpec &spec, const std::vector<std::string> &faces) {
+  const TetrahedralMesh box = ets::generateBoxMesh(spec);
+  std::vector<Region> regions;
+  std::map<RegionIndex, RegionIndex> newIndex;
+  for (std::size_t old = 0; old < box.regions().size(); ++old) {
+    const Region &region = box.regions()[old];
+    if (region.kind == RegionKind::Volume || std::ranges::find(faces, region.name) != faces.end()) {
+      newIndex[static_cast<RegionIndex>(old)] = static_cast<RegionIndex>(regions.size());
+      regions.push_back(region);
+    }
+  }
+  std::vector<ets::Tetrahedron> tetrahedra(box.tetrahedra().begin(), box.tetrahedra().end());
+  for (ets::Tetrahedron &tetrahedron : tetrahedra) {
+    tetrahedron.region = newIndex.at(tetrahedron.region);
+  }
+  std::vector<Triangle> triangles;
+  for (const Triangle &triangle : box.boundaryTriangles()) {
+    if (newIndex.contains(triangle.region)) {
+      triangles.push_back({.nodes = triangle.nodes, .region = newIndex.at(triangle.region)});
+    }
+  }
+  return {std::vector<Vector3>(box.nodes().begin(), box.nodes().end()), std::move(tetrahedra),
+          std::move(triangles), std::move(regions)};
+}
+
+// The mesh made by `spec` with only its zmin and zmax faces kept: plates on the box's bottom and
+// top, with natural side faces. A potential that varies only along the box's z axis then satisfies
+// every boundary condition with constant-voltage plates.
+TetrahedralMesh plateMesh(const BoxMeshSpec &spec) { return boxWithFaces(spec, {"zmin", "zmax"}); }
+
+using Matrix3 = std::array<std::array<double, 3>, 3>;
+
+// The rotation by `angle` (rad) about the unit vector `k`, by Rodrigues' formula
+// R = I + sin θ [k]× + (1 − cos θ) [k]×², written out entry by entry.
+Matrix3 rotation(const Vector3 &k, double angle) {
+  const double s = std::sin(angle);
+  const double c = 1.0 - std::cos(angle);
+  return {{{1.0 - c * (k.y * k.y + k.z * k.z), -s * k.z + c * k.x * k.y, s * k.y + c * k.x * k.z},
+           {s * k.z + c * k.x * k.y, 1.0 - c * (k.x * k.x + k.z * k.z), -s * k.x + c * k.y * k.z},
+           {-s * k.y + c * k.x * k.z, s * k.x + c * k.y * k.z, 1.0 - c * (k.x * k.x + k.y * k.y)}}};
+}
+
+// R diag(d) Rᵀ, row by row: a symmetric tensor whose principal axes are the columns of R, with
+// principal values d.
+Tensor3 rotatedDiagonal(const Matrix3 &r, const std::array<double, 3> &d) {
+  Tensor3 result{};
+  for (std::size_t i = 0; i < 3; ++i) {
+    for (std::size_t j = 0; j < 3; ++j) {
+      double sum = 0.0;
+      for (std::size_t m = 0; m < 3; ++m) {
+        sum += r.at(i).at(m) * d.at(m) * r.at(j).at(m);
+      }
+      result.components.at((3 * i) + j) = sum;
+    }
+  }
+  return result;
+}
+
+// The rotation axis used by the tilted plates below: (1, 2, 2) / 3, a unit vector.
+constexpr Vector3 TILT_AXIS{1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0};
+// The rotation angle used by the tilted plates, in rad: not a multiple of π/2, so no edge of the
+// box stays parallel to a coordinate axis.
+constexpr double TILT_ANGLE = 0.7;
+// The translation applied to the tilted plates after the rotation, in m.
+constexpr Vector3 TILT_SHIFT{0.02, -0.01, 0.005};
+
+// Distance of `point` from the plane through `TILT_SHIFT` normal to `normal`, in m: the box's z
+// coordinate before it was rotated and translated.
+double heightAlong(const Vector3 &normal, const Vector3 &point) {
+  return ((point.x - TILT_SHIFT.x) * normal.x) + ((point.y - TILT_SHIFT.y) * normal.y) +
+         ((point.z - TILT_SHIFT.z) * normal.z);
+}
+
+// The largest acceptable difference, in V, between a computed potential and an exact potential
+// that first-order elements represent exactly. Only rounding separates them: the potentials are
+// about 1 V, and a direct solve of these small, well-conditioned systems (condition number below
+// about 10⁴) loses at most a few digits of double precision's 10⁻¹⁶. The largest difference
+// measured in these tests is 1.6 × 10⁻¹⁵ V.
+constexpr double EXACT_SOLUTION_TOLERANCE = 1e-12;
+
+// A material with relative permittivity `permittivity`; σ and μᵣ play no part in electrostatics.
+Material dielectric(const std::string &name, const Tensor3 &permittivity) {
+  return {name, PropertyModel::constant(Tensor3::isotropic(0.0)),
+          PropertyModel::constant(permittivity), PropertyModel::constant(Tensor3::isotropic(1.0))};
+}
+
+// A plate of thickness `size` m and cross-section `size` × `size` m, 2 × 2 × 2 cells, with zmin
+// and zmax as its only surfaces, filled with region "slab". Interior nodes are unknowns.
+TetrahedralMesh cubePlate(double size) {
+  return plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = size, .cells = 2}},
+      .crossSectionSize = {size, size},
+      .crossSectionCells = {2, 2},
+      .transform = std::nullopt,
+      .perturbation = std::nullopt,
+  });
+}
+
+TEST(ElectrostaticSolver, GivesEveryNodeOnAFixedSurfaceThatSurfacesVoltage) {
+  // One cell thick, so every node is on zmin or zmax and there is nothing to solve for.
+  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = 0.001, .cells = 1}},
+      .crossSectionSize = {0.004, 0.003},
+      .crossSectionCells = {2, 2},
+      .transform = std::nullopt,
+      .perturbation = std::nullopt,
+  });
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(4.0))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 0.25}}, {"zmax", FixedPotential{.voltage = 2.0}}});
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double expected = mesh.nodes()[node].z == 0.0 ? 0.25 : 2.0;
+    EXPECT_EQ(solution.potential[node], expected) << "node " << node;
+  }
+}
+
+TEST(ElectrostaticSolver, ReproducesALinearPotentialExactlyOnATiltedIrregularMesh) {
+  // The patch test (D-143): a linear potential is in the space of first-order elements, so the
+  // finite element solution must equal it at every node, whatever the element shapes. Plates at
+  // 1.5 V (bottom) and −0.5 V (top) of a slab of thickness L tilted by R give
+  // φ = 1.5 − 2 h / L, where h is the height along the plate normal n = R e_z. The relative
+  // permittivity R diag(2, 3, 5) Rᵀ has n as a principal axis, so ε₀εᵣ∇φ is parallel to n:
+  // its divergence is 0 and its normal component on the four side faces (normal to n) is 0, which
+  // is the natural condition there. The tensor has off-diagonal entries in mesh coordinates.
+  const double thickness = 0.003;
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const Vector3 normal{r[0][2], r[1][2], r[2][2]};
+  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = thickness, .cells = 4}},
+      .crossSectionSize = {0.004, 0.005},
+      .crossSectionCells = {3, 3},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 7},
+  });
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 1.5}}, {"zmax", FixedPotential{.voltage = -0.5}}});
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double expected = 1.5 - (2.0 * heightAlong(normal, mesh.nodes()[node]) / thickness);
+    EXPECT_NEAR(solution.potential[node], expected, EXACT_SOLUTION_TOLERANCE) << "node " << node;
+  }
+}
+
+TEST(ElectrostaticSolver, GivesEachLayerOfASeriesDielectricItsOwnPermittivity) {
+  // Two layers between plates: the normal displacement D = ε₀ εₙₙ g is the same in both, where
+  // g is the potential gradient along the normal n and εₙₙ = nᵀεᵣn the layer's principal value
+  // along n, so g₁ εₙₙ₁ = g₂ εₙₙ₂ and g₁ t₁ + g₂ t₂ = V₁ − V₀ fix the piecewise linear potential.
+  // With εₙₙ = 5 and 20 and thicknesses 2 mm and 1 mm, g₁ = 4 g₂ and 9 mm × g₂ = −3 V across the
+  // stack (3 V at the bottom, 0 V at the top), so g₂ = −1/3 V/mm, g₁ = −4/3 V/mm and the
+  // interface is at 1/3 V. The interface is a face of the mesh, so first-order elements represent
+  // this potential exactly. The two layers' tangential principal values differ and play no part.
+  const double bottomThickness = 0.002;
+  const double topThickness = 0.001;
+  const double bottomGradient = -4.0 / 3.0 * 1000.0; // V/m
+  const double topGradient = -1.0 / 3.0 * 1000.0;    // V/m
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const Vector3 normal{r[0][2], r[1][2], r[2][2]};
+  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "bottom", .thickness = bottomThickness, .cells = 2},
+                 {.name = "top", .thickness = topThickness, .cells = 2}},
+      .crossSectionSize = {0.004, 0.004},
+      .crossSectionCells = {2, 3},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 11},
+  });
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("bottom", rotatedDiagonal(r, {2.0, 3.0, 5.0})),
+                                      dielectric("top", rotatedDiagonal(r, {7.0, 1.0, 20.0}))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 3.0}}, {"zmax", FixedPotential{.voltage = 0.0}}});
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double height = heightAlong(normal, mesh.nodes()[node]);
+    const double expected =
+        height <= bottomThickness
+            ? 3.0 + (bottomGradient * height)
+            : 3.0 + (bottomGradient * bottomThickness) + (topGradient * (height - bottomThickness));
+    EXPECT_NEAR(solution.potential[node], expected, EXACT_SOLUTION_TOLERANCE) << "node " << node;
+  }
+}
+
+TEST(ElectrostaticSolver, AcceptsSurfacesThatShareNodesAndHaveTheSameVoltage) {
+  // Neighbouring faces of a box share their edge nodes. With every face at 1.5 V the potential is
+  // 1.5 V everywhere, inside too.
+  const TetrahedralMesh mesh = ets::generateBoxMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = 0.01, .cells = 3}},
+      .crossSectionSize = {0.01, 0.01},
+      .crossSectionCells = {3, 3},
+      .transform = std::nullopt,
+      .perturbation = std::nullopt,
+  });
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+  std::map<std::string, SurfaceCondition> conditions;
+  for (const char *face : {"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"}) {
+    conditions.emplace(face, FixedPotential{.voltage = 1.5});
+  }
+
+  const ElectrostaticSolution solution =
+      ets::solveElectrostatics(mesh, materials, STATIC_POINT, conditions);
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    EXPECT_NEAR(solution.potential[node], 1.5, EXACT_SOLUTION_TOLERANCE) << "node " << node;
+  }
+}
+
+// The largest acceptable difference, in V, between a computed potential and an exact potential
+// that first-order elements represent exactly, when the materials differ by a factor of 10⁷.
+// Rounding still separates them, but the error in φ grows with the matrix's condition number κ,
+// which the contrast raises about 10⁷-fold: κ u ‖φ‖ ≲ 10⁹ × 10⁻¹⁶ × 1 V ≈ 10⁻⁷ V at worst. The
+// largest difference measured is 3.8 × 10⁻¹⁰ V.
+constexpr double HIGH_CONTRAST_TOLERANCE = 1e-8;
+
+TEST(ElectrostaticSolverAccuracy, AcceptsAnAccurateSolveWithHighMaterialContrast) {
+  // Tissue reaches εᵣ ≈ 10⁷ beside air (εᵣ = 1). A core of εᵣ = 10⁷ between two air gaps, each
+  // 1 mm, with the plates at 1 V and 0 V: the matrix entries of the core are 10⁷ times those of the
+  // gaps, which alone couple the plates to the unknowns, so ‖b‖ is about 10⁻⁷ ‖K‖. Rounding leaves
+  // a residual of about 10⁻¹⁶ ‖K‖‖φ‖, so ‖b − Kφ‖ / ‖b‖ is about 10⁻⁹, while the backward error,
+  // which also scales by ‖K‖‖φ‖, stays near 10⁻¹⁶ (D-144). The solve must be accepted and match
+  // the series solution: with gradients g ∝ 1/εᵣ, the core takes 1 mm × 10⁻⁷ / (2 mm + 1 mm ×
+  // 10⁻⁷) of the voltage, so φ falls by (1 − δ)/2 across each gap, δ = 10⁻⁷ / (2 + 10⁻⁷).
+  const double gap = 0.001;
+  const double coreVoltage = 1e-7 / (2.0 + 1e-7); // V, the drop across the core
+  const double gapVoltage = (1.0 - coreVoltage) / 2.0;
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const Vector3 normal{r[0][2], r[1][2], r[2][2]};
+  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "lowerAir", .thickness = gap, .cells = 2},
+                 {.name = "tissue", .thickness = gap, .cells = 2},
+                 {.name = "upperAir", .thickness = gap, .cells = 2}},
+      .crossSectionSize = {0.003, 0.003},
+      .crossSectionCells = {2, 2},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 3},
+  });
+  const MaterialAssignment materials(mesh, {dielectric("lowerAir", Tensor3::isotropic(1.0)),
+                                            dielectric("tissue", Tensor3::isotropic(1e7)),
+                                            dielectric("upperAir", Tensor3::isotropic(1.0))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 1.0}}, {"zmax", FixedPotential{.voltage = 0.0}}});
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double height = heightAlong(normal, mesh.nodes()[node]);
+    double expected = 0.0;
+    if (height <= gap) {
+      expected = 1.0 - (gapVoltage * height / gap);
+    } else if (height <= 2.0 * gap) {
+      expected = 1.0 - gapVoltage - (coreVoltage * (height - gap) / gap);
+    } else {
+      expected = gapVoltage * (3.0 * gap - height) / gap;
+    }
+    EXPECT_NEAR(solution.potential[node], expected, HIGH_CONTRAST_TOLERANCE) << "node " << node;
+  }
+}
+
+TEST(ElectrostaticSolverAccuracy, GivesZeroPotentialWhenEverySurfaceIsGrounded) {
+  // b = 0, so the exact answer is φ = 0 and the backward error's denominator ‖K‖‖φ‖ + ‖b‖ is 0;
+  // the backward error is then defined as 0 (D-144), so the solve succeeds.
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 0.0}}, {"zmax", FixedPotential{.voltage = 0.0}}});
+
+  EXPECT_THAT(solution.potential, ::testing::Each(0.0));
+  EXPECT_EQ(solution.potential.size(), mesh.nodes().size());
+}
+
+TEST(ElectrostaticSolverAccuracy, ThrowsWhenTheSolveIsNotAccurate) {
+  // Valid input at the edge of double precision: element matrix entries are about
+  // ε₀ εᵣ × edge length ≈ 10⁻¹¹ × 10³⁰⁰ × 10³⁰ m, beyond the largest double (about 1.8 × 10³⁰⁸), so
+  // they overflow to infinity and the solve gives NaN. The backward error check must catch it
+  // (D-144) instead of returning NaN potentials.
+  const TetrahedralMesh mesh = cubePlate(1e30);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(1e300))});
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(
+            mesh, materials, STATIC_POINT,
+            {{"zmin", FixedPotential{.voltage = 0.0}}, {"zmax", FixedPotential{.voltage = 1.0}}}));
+      },
+      ThrowsMessage<SolverError>(AllOf(ContainsRegex("backward error -?nan "),
+                                       HasSubstr("limit 1e-10"), HasSubstr("9 unknowns"))));
+}
+
+TEST(ElectrostaticSolverAccuracy, ThrowsWhenTheMatrixCannotBeFactorised) {
+  // Valid input at the other edge of double precision: element matrix entries are about
+  // ε₀ εᵣ × edge length ≈ 10⁻¹¹ × 10⁻³⁰⁰ × 10⁻¹⁶ m, below the smallest double (about 4.9 × 10⁻³²⁴),
+  // so they underflow to 0. The matrix is then zero, the LDLᵀ factorisation meets a zero pivot,
+  // and the solve must fail loudly instead of returning an arbitrary potential.
+  const TetrahedralMesh mesh = cubePlate(1e-16);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(1e-300))});
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(
+            mesh, materials, STATIC_POINT,
+            {{"zmin", FixedPotential{.voltage = 0.0}}, {"zmax", FixedPotential{.voltage = 1.0}}}));
+      },
+      ThrowsMessage<SolverError>(
+          AllOf(HasSubstr("solveElectrostatics: the LDLT factorisation failed"),
+                HasSubstr("9 unknowns"))));
+}
+
+// Fixed potentials on both plates of a plate mesh.
+std::map<std::string, SurfaceCondition> plates() {
+  return {{"zmin", FixedPotential{.voltage = 0.0}}, {"zmax", FixedPotential{.voltage = 1.0}}};
+}
+
+TEST(ElectrostaticSolverValidation, RejectsANonZeroFrequency) {
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(
+            mesh, materials, OperatingPoint{.frequency = 50.0, .temperature = 293.15}, plates()));
+      },
+      ThrowsMessage<InvalidArgumentError>(HasSubstr(
+          "solveElectrostatics: the operating point's frequency must be 0 Hz, got 50 Hz")));
+}
+
+TEST(ElectrostaticSolverValidation, RejectsMaterialsForAMeshWithADifferentNumberOfRegions) {
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const TetrahedralMesh other = ets::generateBoxMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = 0.01, .cells = 1}},
+      .crossSectionSize = {0.01, 0.01},
+      .crossSectionCells = {1, 1},
+      .transform = std::nullopt,
+      .perturbation = std::nullopt,
+  });
+  const MaterialAssignment materials(other, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  EXPECT_THAT(
+      [&] { static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT, plates())); },
+      ThrowsMessage<InvalidArgumentError>(
+          HasSubstr("solveElectrostatics: the material assignment was made for a different mesh: "
+                    "it has 7 regions, the mesh has 3")));
+}
+
+// `mesh` with its regions renamed, in region order, to `names`.
+TetrahedralMesh renamedRegions(const TetrahedralMesh &mesh, const std::vector<std::string> &names) {
+  std::vector<Region> regions(mesh.regions().begin(), mesh.regions().end());
+  for (std::size_t region = 0; region < regions.size(); ++region) {
+    regions[region].name = names.at(region);
+  }
+  return {std::vector<Vector3>(mesh.nodes().begin(), mesh.nodes().end()),
+          std::vector<ets::Tetrahedron>(mesh.tetrahedra().begin(), mesh.tetrahedra().end()),
+          std::vector<Triangle>(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end()),
+          std::move(regions)};
+}
+
+TEST(ElectrostaticSolverValidation, RejectsMaterialsForAMeshWithDifferentRegionNames) {
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const TetrahedralMesh other = renamedRegions(mesh, {"core", "zmin", "zmax"});
+  const MaterialAssignment materials(other, {dielectric("core", Tensor3::isotropic(3.0))});
+
+  EXPECT_THAT(
+      [&] { static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT, plates())); },
+      ThrowsMessage<InvalidArgumentError>(
+          HasSubstr("solveElectrostatics: the material assignment was made for a different mesh: "
+                    "its region 0 is \"core\" (volume), the mesh's is \"slab\" (volume)")));
+}
+
+// `mesh` with its regions put in the order of `names`, which lists every region name once.
+TetrahedralMesh reorderedRegions(const TetrahedralMesh &mesh,
+                                 const std::vector<std::string> &names) {
+  std::vector<Region> regions;
+  std::map<RegionIndex, RegionIndex> newIndex;
+  for (const std::string &name : names) {
+    const RegionIndex old = mesh.findRegion(name).value();
+    newIndex[old] = static_cast<RegionIndex>(regions.size());
+    regions.push_back(mesh.regions()[old]);
+  }
+  std::vector<ets::Tetrahedron> tetrahedra(mesh.tetrahedra().begin(), mesh.tetrahedra().end());
+  for (ets::Tetrahedron &tetrahedron : tetrahedra) {
+    tetrahedron.region = newIndex.at(tetrahedron.region);
+  }
+  std::vector<Triangle> triangles(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end());
+  for (Triangle &triangle : triangles) {
+    triangle.region = newIndex.at(triangle.region);
+  }
+  return {std::vector<Vector3>(mesh.nodes().begin(), mesh.nodes().end()), std::move(tetrahedra),
+          std::move(triangles), std::move(regions)};
+}
+
+TEST(ElectrostaticSolverValidation, RejectsMaterialsForAMeshWhoseRegionsDifferInKind) {
+  // Both meshes have regions "zmin", "slab", "zmax" in that order, but "zmin" is the volume in
+  // one and a surface in the other.
+  const TetrahedralMesh mesh = reorderedRegions(cubePlate(0.01), {"zmin", "slab", "zmax"});
+  const TetrahedralMesh other = renamedRegions(cubePlate(0.01), {"zmin", "slab", "zmax"});
+  const MaterialAssignment materials(other, {dielectric("zmin", Tensor3::isotropic(3.0))});
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(
+            mesh, materials, STATIC_POINT,
+            {{"zmin", FixedPotential{.voltage = 0.0}}, {"zmax", FixedPotential{.voltage = 1.0}}}));
+      },
+      ThrowsMessage<InvalidArgumentError>(
+          HasSubstr("solveElectrostatics: the material assignment was made for a different mesh: "
+                    "its region 0 is \"zmin\" (volume), the mesh's is \"zmin\" (surface)")));
+}
+
+// Runs `solve` and returns the ScenarioMismatchError it throws; fails the test if it throws
+// nothing or something else.
+template <typename Solve> ScenarioMismatchError scenarioMismatchFrom(Solve solve) {
+  try {
+    solve();
+  } catch (const ScenarioMismatchError &error) {
+    return error;
+  }
+  ADD_FAILURE() << "no ScenarioMismatchError was thrown";
+  return {{}, ""};
+}
+
+TEST(ElectrostaticSolverValidation, ReportsAConditionNamingNoRegionAndTheSurfaceLeftOut) {
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  const ScenarioMismatchError error = scenarioMismatchFrom([&] {
+    static_cast<void>(ets::solveElectrostatics(
+        mesh, materials, STATIC_POINT,
+        {{"zmin", FixedPotential{.voltage = 0.0}}, {"Zmax", FixedPotential{.voltage = 1.0}}}));
+  });
+
+  EXPECT_THAT(error.missingBoundaries(), ElementsAre("Zmax"));
+  EXPECT_THAT(error.unusedRegions(), ElementsAre("zmax"));
+  EXPECT_THAT(error.missingMaterials(), IsEmpty());
+  EXPECT_THAT(error.wrongKind(), IsEmpty());
+}
+
+TEST(ElectrostaticSolverValidation, ReportsAConditionNamingAVolumeRegionAsTheWrongKind) {
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  const ScenarioMismatchError error = scenarioMismatchFrom([&] {
+    static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                                               {{"zmin", FixedPotential{.voltage = 0.0}},
+                                                {"zmax", FixedPotential{.voltage = 1.0}},
+                                                {"slab", FixedPotential{.voltage = 2.0}}}));
+  });
+
+  EXPECT_THAT(error.wrongKind(), ElementsAre("slab"));
+  EXPECT_THAT(error.unusedRegions(), IsEmpty());
+  EXPECT_THAT(error.missingBoundaries(), IsEmpty());
+  EXPECT_THAT(error.missingMaterials(), IsEmpty());
+}
+
+TEST(ElectrostaticSolverValidation, RejectsANonFiniteVoltage) {
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(
+            mesh, materials, STATIC_POINT,
+            {{"zmin", FixedPotential{.voltage = 0.0}},
+             {"zmax", FixedPotential{.voltage = std::numeric_limits<double>::infinity()}}}));
+      },
+      ThrowsMessage<InvalidArgumentError>(HasSubstr(
+          "solveElectrostatics: the voltage of surface \"zmax\" must be finite, got inf V")));
+}
+
+TEST(ElectrostaticSolverValidation, RejectsANonSymmetricPermittivityNamingItsRegion) {
+  // Passive (its symmetric part is positive definite), so Material accepts it (D-120, D-121),
+  // but not symmetric, which the electrostatic formulation needs (D-139).
+  const TetrahedralMesh mesh = renamedRegions(cubePlate(0.01), {"gel", "zmin", "zmax"});
+  const MaterialAssignment materials(
+      mesh, {dielectric("gel", Tensor3{{3.0, 0.5, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 3.0}})});
+
+  EXPECT_THAT(
+      [&] { static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT, plates())); },
+      ThrowsMessage<InvalidArgumentError>(
+          HasSubstr("solveElectrostatics: the relative permittivity of region \"gel\" must be "
+                    "symmetric")));
+}
+
+TEST(ElectrostaticSolverValidation, RejectsANodeOnTwoSurfacesWithDifferentVoltages) {
+  // xmin and zmin share the box's edge along y at x = 0, z = 0.
+  const TetrahedralMesh mesh = boxWithFaces(
+      BoxMeshSpec{
+          .minCorner = {0.0, 0.0, 0.0},
+          .layerAxis = ets::Axis::Z,
+          .layers = {{.name = "slab", .thickness = 0.01, .cells = 2}},
+          .crossSectionSize = {0.01, 0.01},
+          .crossSectionCells = {2, 2},
+          .transform = std::nullopt,
+          .perturbation = std::nullopt,
+      },
+      {"xmin", "zmin"});
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(
+            mesh, materials, STATIC_POINT,
+            {{"xmin", FixedPotential{.voltage = 0.5}}, {"zmin", FixedPotential{.voltage = 2.0}}}));
+      },
+      ThrowsMessage<InvalidArgumentError>(
+          ContainsRegex("solveElectrostatics: node [0-9]+ at \\(0, [0-9.e-]+, 0\\) m is on "
+                        "surfaces \"xmin\" \\(0\\.5 V\\) and \"zmin\" \\(2 V\\), which fix "
+                        "different potentials")));
+}
+
+// One mesh holding both `first` and `second` as they are (they must not overlap), with the
+// regions of `first` before those of `second`.
+TetrahedralMesh merged(const TetrahedralMesh &first, const TetrahedralMesh &second) {
+  std::vector<Vector3> nodes(first.nodes().begin(), first.nodes().end());
+  nodes.insert(nodes.end(), second.nodes().begin(), second.nodes().end());
+  std::vector<ets::Tetrahedron> tetrahedra(first.tetrahedra().begin(), first.tetrahedra().end());
+  std::vector<Triangle> triangles(first.boundaryTriangles().begin(),
+                                  first.boundaryTriangles().end());
+  std::vector<Region> regions(first.regions().begin(), first.regions().end());
+  regions.insert(regions.end(), second.regions().begin(), second.regions().end());
+  const auto nodeOffset = static_cast<ets::NodeIndex>(first.nodes().size());
+  const auto regionOffset = static_cast<RegionIndex>(first.regions().size());
+  for (ets::Tetrahedron tetrahedron : second.tetrahedra()) {
+    for (ets::NodeIndex &node : tetrahedron.nodes) {
+      node += nodeOffset;
+    }
+    tetrahedron.region += regionOffset;
+    tetrahedra.push_back(tetrahedron);
+  }
+  for (Triangle triangle : second.boundaryTriangles()) {
+    for (ets::NodeIndex &node : triangle.nodes) {
+      node += nodeOffset;
+    }
+    triangle.region += regionOffset;
+    triangles.push_back(triangle);
+  }
+  return {std::move(nodes), std::move(tetrahedra), std::move(triangles), std::move(regions)};
+}
+
+TEST(ElectrostaticSolverValidation, RejectsAConnectedGroupOfRegionsWithNoFixedPotential) {
+  // A two-layer block with no surfaces at all, and apart from it a plate between fixed surfaces:
+  // nothing fixes the block's potential, which is undetermined up to a constant (D-140). The
+  // block comes first in the mesh, so its nodes come before the plate's.
+  const TetrahedralMesh block = boxWithFaces(
+      BoxMeshSpec{
+          .minCorner = {1.0, 0.0, 0.0},
+          .layerAxis = ets::Axis::X,
+          .layers = {{.name = "inner", .thickness = 0.01, .cells = 1},
+                     {.name = "outer", .thickness = 0.01, .cells = 1}},
+          .crossSectionSize = {0.01, 0.01},
+          .crossSectionCells = {1, 1},
+          .transform = std::nullopt,
+          .perturbation = std::nullopt,
+      },
+      {});
+  const TetrahedralMesh mesh = merged(block, cubePlate(0.01));
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0)),
+                                            dielectric("outer", Tensor3::isotropic(2.0)),
+                                            dielectric("inner", Tensor3::isotropic(5.0))});
+
+  EXPECT_THAT(
+      [&] { static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT, plates())); },
+      ThrowsMessage<InvalidArgumentError>(HasSubstr(
+          "solveElectrostatics: the connected group of volume regions \"inner\", \"outer\" "
+          "touches no fixed-potential surface, so its potential is undetermined (D-140)")));
+}
+
+} // namespace
