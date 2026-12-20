@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,5 +93,7 @@ MaterialAssignment::evaluate(const OperatingPoint &point) const {
   }
   return properties;
 }
+
+std::span<const Region> MaterialAssignment::regions() const noexcept { return regions_; }
 
 } // namespace ets
