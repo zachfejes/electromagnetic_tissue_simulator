@@ -45,7 +45,7 @@ docs/reference/          reference data (e.g. tissue properties) with a Markdown
 tools/                   project tooling (coverage gate)
 ```
 
-Libraries: `ets::core` (target `ets_core`) and `ets::physics` (target `ets_physics`, which links `ets::core`); `ets::solvers` comes with the milestone that needs it.
+Libraries: `ets::core` (target `ets_core`), `ets::physics` (target `ets_physics`, which links `ets::core`) and `ets::solvers` (target `ets_solvers`, which links `ets::physics`, and Eigen privately; D-150). Internal headers live next to their sources in `src/<library>/` (namespace `ets::detail`) and are not installed.
 
 ## Conventions
 
