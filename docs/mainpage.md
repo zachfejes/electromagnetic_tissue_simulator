@@ -42,7 +42,7 @@ design decisions (D-…) that the API documentation cites.
   @f$ -\nabla \cdot (\varepsilon_0 \varepsilon_r \nabla \varphi) = 0 @f$ with first-order
   tetrahedra for the potential at every node (`ets::ElectrostaticSolution`), given a
   `ets::MaterialAssignment`, a static `ets::OperatingPoint` and an `ets::SurfaceCondition`
-  (`ets::FixedPotential`) for every surface region. It rejects invalid or inconsistent input
+  (`ets::FixedPotential` or `ets::Natural`) for every surface region. It rejects invalid or inconsistent input
   before solving, and throws `ets::SolverError` if the linear solve fails or its backward error
   exceeds @f$ 10^{-10} @f$.
 
