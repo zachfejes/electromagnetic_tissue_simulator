@@ -303,7 +303,12 @@ TEST(ElectrostaticSolver, AcceptsSurfacesThatShareNodesAndHaveTheSameVoltage) {
 // that first-order elements represent exactly, when the materials differ by a factor of 10⁷.
 // Rounding still separates them, but the error in φ grows with the matrix's condition number κ,
 // which the contrast raises about 10⁷-fold: κ u ‖φ‖ ≲ 10⁹ × 10⁻¹⁶ × 1 V ≈ 10⁻⁷ V at worst. The
-// largest difference measured is 3.8 × 10⁻¹⁰ V.
+// largest difference measured is 7.3 × 10⁻¹⁰ V. It is a uniform shift of the high-permittivity
+// core's potential: every core and interface node is off by the same 7.3 × 10⁻¹⁰ V, and the error
+// in each air gap falls linearly to 0 at its plate. The core's level is set only through the air
+// gaps, whose matrix entries are 10⁷ times smaller than the core's, so rounding of relative size u
+// in the core's entries moves it by about u × 10⁷ × 0.5 V ≈ 10⁻⁹ V; the field inside the core is
+// unaffected.
 constexpr double HIGH_CONTRAST_TOLERANCE = 1e-8;
 
 TEST(ElectrostaticSolverAccuracy, AcceptsAnAccurateSolveWithHighMaterialContrast) {
