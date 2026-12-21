@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace ets::detail {
@@ -23,7 +24,11 @@ fixedNodePotentials(const TetrahedralMesh &mesh,
   std::vector<RegionIndex> fixedBy(mesh.nodes().size()); // The surface that fixed each node.
   for (const Triangle &triangle : mesh.boundaryTriangles()) {
     const std::string &surface = mesh.regions()[triangle.region].name;
-    const double voltage = std::get<FixedPotential>(conditions.at(surface)).voltage;
+    const auto *fixedPotential = std::get_if<FixedPotential>(&conditions.at(surface));
+    if (fixedPotential == nullptr) {
+      continue; // A Natural surface imposes nothing.
+    }
+    const double voltage = fixedPotential->voltage;
     for (const NodeIndex node : triangle.nodes) {
       std::optional<double> &potential = potentials[node];
       if (potential.has_value() && *potential != voltage) {
