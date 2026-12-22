@@ -27,8 +27,9 @@ All notable changes to this project are recorded here. The project follows [Sema
 - `vtuFields(solution)`: an electrostatic solution's potential (per node), electric field and displacement (per tetrahedron) as `VtuField`s, ready for `writeVtu`.
 - Rigorous ParaView field-reading test: an electrostatic solve with an exact answer is written to ASCII and binary `.vtu`, and ParaView's own reader must return every value of the potential, field and displacement.
 - `ElectrostaticSolution::surfaceCharges`: the charge on each fixed-potential surface, from the reactions at its nodes; a node shared by two fixed surfaces has its charge shared by their area around it.
+- `capacitanceMatrix(mesh, materials, point, terminals, otherConditions)`: the Maxwell capacitance matrix of any number of terminals, in F, as a `CapacitanceMatrix` (terminal names and entries, with checked lookup by index or name); other fixed-potential surfaces are the 0 V reference.
 
 ### Capabilities
 
 - Element order: first-order (linear) tetrahedra.
-- Electrostatic potential, with E, D, stored energy and surface charges, for fixed-potential and natural surfaces; verified by the patch test (a linear potential, and its field, displacement and energy, reproduced to rounding error on rotated, irregular meshes with anisotropic and layered permittivity). The analytical validation benchmarks come later in milestone 3.
+- Electrostatic potential, with E, D, stored energy, surface charges and the capacitance matrix, for fixed-potential and natural surfaces; verified by the patch test (a linear potential, and its field, displacement and energy, reproduced to rounding error on rotated, irregular meshes with anisotropic and layered permittivity). The analytical validation benchmarks come later in milestone 3.
