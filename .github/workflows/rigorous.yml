@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container:
-      image: ghcr.io/zachfejes/ets-ci-render@sha256:edaf6f7b0437ce953631d9b1e24029c9ff7b50ae8fe8fbf57c6e3ef773d3e830
+      image: ghcr.io/zachfejes/ets-ci-render@sha256:0d24af82ef75ed402a07f0bf90e08d8f5b734fb6c38414374c2b708cde917960
       credentials: { username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
     steps:
       - name: Require the run-rigorous label on PRs
