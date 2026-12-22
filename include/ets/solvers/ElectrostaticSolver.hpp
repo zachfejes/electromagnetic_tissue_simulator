@@ -41,6 +41,15 @@ namespace ets {
 /// (\lVert K \rVert_\infty \lVert \varphi \rVert_\infty + \lVert b \rVert_\infty) @f$
 /// is at most @f$ 10^{-10} @f$ (D-144); @f$ \eta = 0 @f$ when the denominator is 0.
 ///
+/// From the potential, the code computes in each tetrahedron the field
+/// @f$ \mathbf{E}_e = -\nabla\varphi = -G_e \varphi_e @f$, where @f$ \varphi_e @f$ holds the
+/// potentials of its four corners, and the displacement
+/// @f$ \mathbf{D}_e = \varepsilon_0 \varepsilon_r \mathbf{E}_e @f$; both are constant over the
+/// tetrahedron (D-139). The stored energy is
+/// @f$ W = \tfrac12 \int \mathbf{E} \cdot \mathbf{D}\, dV
+/// = \tfrac12 \sum_e V_e\, \mathbf{E}_e \cdot \mathbf{D}_e @f$, which equals
+/// @f$ \tfrac12 \varphi^{\mathsf T} K \varphi @f$ for the full (unreduced) matrix @f$ K @f$.
+///
 /// Conductivity and permeability play no part. The input is checked in the order of the
 /// `@throws` entries below.
 ///
@@ -51,7 +60,8 @@ namespace ets {
 /// the materials are evaluated.
 /// @param conditions The condition of every surface region of `mesh`, by region name:
 /// `FixedPotential` or `Natural`.
-/// @return The potential at every node, in V.
+/// @return The potential at every node (V), the field (V/m) and displacement (C/m²) in every
+/// tetrahedron, and the stored energy (J).
 /// @throws InvalidArgumentError if the frequency isn't 0 Hz (NaN included).
 /// @throws InvalidArgumentError if `materials` was made for a mesh with different regions,
 /// naming the first region that differs.

@@ -40,7 +40,8 @@ design decisions (D-…) that the API documentation cites.
 
 - **Electrostatics.** `ets::solveElectrostatics` solves
   @f$ -\nabla \cdot (\varepsilon_0 \varepsilon_r \nabla \varphi) = 0 @f$ with first-order
-  tetrahedra for the potential at every node (`ets::ElectrostaticSolution`), given a
+  tetrahedra for the potential at every node, and the field, displacement and stored energy
+  (`ets::ElectrostaticSolution`), given a
   `ets::MaterialAssignment`, a static `ets::OperatingPoint` and an `ets::SurfaceCondition`
   (`ets::FixedPotential` or `ets::Natural`) for every surface region. It rejects invalid or inconsistent input
   before solving, and throws `ets::SolverError` if the linear solve fails or its backward error
