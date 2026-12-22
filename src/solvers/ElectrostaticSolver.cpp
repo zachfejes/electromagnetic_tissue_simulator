@@ -5,6 +5,7 @@
 #include "FixedNodePotentials.hpp"
 #include "ReducedSystem.hpp"
 #include "SparseSolve.hpp"
+#include "SurfaceCharges.hpp"
 
 #include "ets/core/InvalidArgumentError.hpp"
 #include "ets/core/MeshScenarioCheck.hpp"
@@ -151,7 +152,8 @@ solveElectrostatics(const TetrahedralMesh &mesh, const MaterialAssignment &mater
   ElectrostaticSolution solution{.potential = std::vector<double>(fixed.size()),
                                  .electricField = {},
                                  .displacement = {},
-                                 .energy = 0.0};
+                                 .energy = 0.0,
+                                 .surfaceCharges = {}};
   for (std::size_t node = 0; node < fixed.size(); ++node) {
     solution.potential[node] = fixed[node].value_or(0.0);
   }
@@ -159,6 +161,7 @@ solveElectrostatics(const TetrahedralMesh &mesh, const MaterialAssignment &mater
     solution.potential[system.freeNodes[unknown]] = free[static_cast<Eigen::Index>(unknown)];
   }
   detail::addElementFields(mesh, permittivity, solution);
+  solution.surfaceCharges = detail::surfaceCharges(mesh, conditions, solution);
   return solution;
 }
 

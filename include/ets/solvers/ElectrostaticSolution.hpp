@@ -5,6 +5,8 @@
 
 #include "ets/core/Vector3.hpp"
 
+#include <map>
+#include <string>
 #include <vector>
 
 namespace ets {
@@ -51,6 +53,29 @@ struct ElectrostaticSolution {
   /// @f$ \varepsilon_r \approx 78 @f$, so the difference is not small: do not use this value for
   /// heat or energy-content bookkeeping (D-153).
   double energy;
+
+  /// @brief The charge on each `FixedPotential` surface, in C, by surface name; `Natural`
+  /// surfaces have no entry (D-156).
+  ///
+  /// The charge is the reaction: the net charge the fixed potential needs to hold, which is
+  /// @f$ \oint \mathbf{D} \cdot \mathbf{n}\, dA @f$ over the surface, with @f$ \mathbf{n} @f$
+  /// pointing out of the field region, but computed from the volume instead of the surface
+  /// (D-141). Each node @f$ i @f$ has the reaction
+  /// @f[ r_i = (K\varphi)_i = -\sum_e V_e\, \nabla\lambda_i \cdot \mathbf{D}_e, @f]
+  /// summed over the tetrahedra @f$ e @f$ around it, where @f$ \lambda_i @f$ is the node's basis
+  /// function; @f$ r_i = 0 @f$ at every node that isn't fixed. A surface's charge is the sum of the
+  /// reactions of its nodes. A node on several fixed surfaces, such as one on the edge where two
+  /// grounded faces meet, has one reaction, which is shared between them in proportion to their
+  /// area around the node: each triangle with that node takes the share
+  /// @f$ (A_t/3) / \sum_{t'} (A_{t'}/3) @f$, where @f$ A_t @f$ is the triangle's area and
+  /// @f$ t' @f$ runs over the fixed-potential triangles with that node. For a uniform
+  /// @f$ \mathbf{D} @f$, each surface then gets exactly @f$ -\mathbf{D} \cdot \mathbf{n} @f$
+  /// times its area.
+  ///
+  /// The charges converge as @f$ h^2 @f$, like `energy`, and they always satisfy
+  /// @f$ W = \tfrac12 \sum_s Q_s V_s @f$ over the fixed surfaces @f$ s @f$; with only `Natural`
+  /// surfaces besides the fixed ones, they sum to zero.
+  std::map<std::string, double> surfaceCharges;
 };
 
 } // namespace ets
