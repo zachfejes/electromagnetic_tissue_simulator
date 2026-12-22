@@ -23,8 +23,10 @@ namespace ets {
 /// with @f$ \varphi = V_s @f$ on each surface region @f$ s @f$ held at `FixedPotential{V_s}`.
 /// The weak form, for every test function @f$ v @f$ that is zero on those surfaces, is
 /// @f$ \int \nabla v \cdot (\varepsilon_0 \varepsilon_r \nabla \varphi)\, dV = 0 @f$; on
-/// any part of the mesh boundary that is in no surface region (D-63) it imposes the natural
-/// condition @f$ \mathbf{D} \cdot \mathbf{n} = 0 @f$.
+/// every surface region held at `Natural{}`, and on any part of the mesh boundary that is in no
+/// surface region (D-63), it imposes the natural condition: @f$ \mathbf{D} \cdot \mathbf{n} = 0
+/// @f$ on the outer boundary and continuity of @f$ \mathbf{D} \cdot \mathbf{n} @f$ across an
+/// interior surface. A node on both kinds of surface takes the fixed potential (D-152).
 ///
 /// The code discretises it with first-order (linear) tetrahedra: @f$ \varphi @f$ is linear in
 /// each tetrahedron, with the node values as unknowns. Each tetrahedron contributes the element
@@ -47,7 +49,8 @@ namespace ets {
 /// the same order). Every relative permittivity must be symmetric.
 /// @param point The operating point: frequency exactly 0 Hz, and the temperatures (K) at which
 /// the materials are evaluated.
-/// @param conditions The condition of every surface region of `mesh`, by region name.
+/// @param conditions The condition of every surface region of `mesh`, by region name:
+/// `FixedPotential` or `Natural`.
 /// @return The potential at every node, in V.
 /// @throws InvalidArgumentError if the frequency isn't 0 Hz (NaN included).
 /// @throws InvalidArgumentError if `materials` was made for a mesh with different regions,

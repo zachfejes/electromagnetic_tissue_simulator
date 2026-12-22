@@ -26,6 +26,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace ets {
@@ -82,11 +83,11 @@ void requireConditionForEverySurface(const TetrahedralMesh &mesh,
 // Throws InvalidArgumentError, naming the surface, for a fixed potential that isn't finite.
 void requireFiniteVoltages(const std::map<std::string, SurfaceCondition> &conditions) {
   for (const auto &[name, condition] : conditions) {
-    const double voltage = std::get<FixedPotential>(condition).voltage;
-    if (!std::isfinite(voltage)) {
+    const auto *fixedPotential = std::get_if<FixedPotential>(&condition);
+    if (fixedPotential != nullptr && !std::isfinite(fixedPotential->voltage)) {
       throw InvalidArgumentError(
           std::format("solveElectrostatics: the voltage of surface \"{}\" must be finite, got {} V",
-                      name, voltage));
+                      name, fixedPotential->voltage));
     }
   }
 }

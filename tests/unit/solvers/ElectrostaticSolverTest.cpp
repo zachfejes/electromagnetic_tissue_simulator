@@ -17,6 +17,7 @@
 #include "ets/physics/Tensor3.hpp"
 #include "ets/solvers/ElectrostaticSolution.hpp"
 #include "ets/solvers/FixedPotential.hpp"
+#include "ets/solvers/Natural.hpp"
 #include "ets/solvers/SolverError.hpp"
 #include "ets/solvers/SurfaceCondition.hpp"
 
@@ -42,6 +43,7 @@ using ets::FixedPotential;
 using ets::InvalidArgumentError;
 using ets::Material;
 using ets::MaterialAssignment;
+using ets::Natural;
 using ets::OperatingPoint;
 using ets::PropertyModel;
 using ets::Region;
@@ -268,6 +270,123 @@ TEST(ElectrostaticSolver, GivesEachLayerOfASeriesDielectricItsOwnPermittivity) {
         height <= bottomThickness
             ? 3.0 + (bottomGradient * height)
             : 3.0 + (bottomGradient * bottomThickness) + (topGradient * (height - bottomThickness));
+    EXPECT_NEAR(solution.potential[node], expected, EXACT_SOLUTION_TOLERANCE) << "node " << node;
+  }
+}
+
+TEST(ElectrostaticSolver, ImposesNothingOnNaturalOuterSurfaces) {
+  // The patch test of ReproducesALinearPotentialExactlyOnATiltedIrregularMesh, but with the four
+  // side faces kept as surface regions with Natural conditions instead of dropped: the linear
+  // potential has D · n = 0 on them, so it is still the exact solution. The edge nodes where a side
+  // meets a plate take the plate's voltage.
+  const double thickness = 0.003;
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const Vector3 normal{r[0][2], r[1][2], r[2][2]};
+  const TetrahedralMesh mesh = ets::generateBoxMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = thickness, .cells = 4}},
+      .crossSectionSize = {0.004, 0.005},
+      .crossSectionCells = {3, 3},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 5},
+  });
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
+
+  const ElectrostaticSolution solution =
+      ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                               {{"zmin", FixedPotential{.voltage = 1.5}},
+                                {"zmax", FixedPotential{.voltage = -0.5}},
+                                {"xmin", Natural{}},
+                                {"xmax", Natural{}},
+                                {"ymin", Natural{}},
+                                {"ymax", Natural{}}});
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double expected = 1.5 - (2.0 * heightAlong(normal, mesh.nodes()[node]) / thickness);
+    EXPECT_NEAR(solution.potential[node], expected, EXACT_SOLUTION_TOLERANCE) << "node " << node;
+  }
+}
+
+// `mesh` with a new surface region `name` made of every face of a tetrahedron in region
+// `volume` whose three nodes all have z = `height` (m): an interior surface where the layers of an
+// untilted box meet. The box generator keeps layer interfaces exactly flat (D-82).
+TetrahedralMesh withInteriorSurface(const TetrahedralMesh &mesh, const std::string &volume,
+                                    double height, const std::string &name) {
+  std::vector<Region> regions(mesh.regions().begin(), mesh.regions().end());
+  const auto surfaceIndex = static_cast<RegionIndex>(regions.size());
+  regions.push_back({.name = name, .kind = RegionKind::Surface, .gmshTag = std::nullopt});
+  std::vector<Triangle> triangles(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end());
+  for (const ets::Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+    if (mesh.regions()[tetrahedron.region].name != volume) {
+      continue;
+    }
+    for (std::size_t left = 0; left < 4; ++left) {
+      std::array<ets::NodeIndex, 3> face{};
+      std::size_t corner = 0;
+      for (std::size_t other = 0; other < 4; ++other) {
+        if (other != left) {
+          face.at(corner++) = tetrahedron.nodes.at(other);
+        }
+      }
+      if (std::ranges::all_of(
+              face, [&](ets::NodeIndex node) { return mesh.nodes()[node].z == height; })) {
+        triangles.push_back({.nodes = face, .region = surfaceIndex});
+      }
+    }
+  }
+  return {std::vector<Vector3>(mesh.nodes().begin(), mesh.nodes().end()),
+          std::vector<ets::Tetrahedron>(mesh.tetrahedra().begin(), mesh.tetrahedra().end()),
+          std::move(triangles), std::move(regions)};
+}
+
+TEST(ElectrostaticSolver, ImposesNothingOnANaturalInteriorSurface) {
+  // Two layers in series, εᵣ = 5 below (2 mm) and 20 above (1 mm), plates at 3 V and 0 V, natural
+  // sides: as in GivesEachLayerOfASeriesDielectricItsOwnPermittivity, φ falls by 4/3 V/mm in the
+  // lower layer and 1/3 V/mm in the upper one, 1/3 V at the interface. The interface is also a
+  // surface region with a Natural condition, which must change nothing: D · n stays continuous
+  // across it.
+  const double bottomThickness = 0.002;
+  const TetrahedralMesh mesh = withInteriorSurface(
+      ets::generateBoxMesh(BoxMeshSpec{
+          .minCorner = {0.0, 0.0, 0.0},
+          .layerAxis = ets::Axis::Z,
+          .layers = {{.name = "bottom", .thickness = bottomThickness, .cells = 2},
+                     {.name = "top", .thickness = 0.001, .cells = 2}},
+          .crossSectionSize = {0.004, 0.004},
+          .crossSectionCells = {3, 2},
+          .transform = std::nullopt,
+          .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 13},
+      }),
+      "bottom", bottomThickness, "interface");
+  // 3 × 2 cells, each face split into 2 triangles: the interface really is a surface region.
+  ASSERT_EQ(std::ranges::count_if(mesh.boundaryTriangles(),
+                                  [&](const Triangle &triangle) {
+                                    return mesh.regions()[triangle.region].name == "interface";
+                                  }),
+            12);
+  const MaterialAssignment materials(mesh, {dielectric("bottom", Tensor3::isotropic(5.0)),
+                                            dielectric("top", Tensor3::isotropic(20.0))});
+
+  const ElectrostaticSolution solution =
+      ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                               {{"zmin", FixedPotential{.voltage = 3.0}},
+                                {"zmax", FixedPotential{.voltage = 0.0}},
+                                {"xmin", Natural{}},
+                                {"xmax", Natural{}},
+                                {"ymin", Natural{}},
+                                {"ymax", Natural{}},
+                                {"interface", Natural{}}});
+
+  ASSERT_EQ(solution.potential.size(), mesh.nodes().size());
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double z = mesh.nodes()[node].z;
+    const double expected =
+        z <= bottomThickness ? 3.0 - (z * 4000.0 / 3.0) : (0.003 - z) * 1000.0 / 3.0;
     EXPECT_NEAR(solution.potential[node], expected, EXACT_SOLUTION_TOLERANCE) << "node " << node;
   }
 }
@@ -666,6 +785,39 @@ TEST(ElectrostaticSolverValidation, RejectsAConnectedGroupOfRegionsWithNoFixedPo
 
   EXPECT_THAT(
       [&] { static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT, plates())); },
+      ThrowsMessage<InvalidArgumentError>(HasSubstr(
+          "solveElectrostatics: the connected group of volume regions \"inner\", \"outer\" "
+          "touches no fixed-potential surface, so its potential is undetermined (D-140)")));
+}
+
+TEST(ElectrostaticSolverValidation, RejectsAGroupWhoseOnlySurfacesAreNatural) {
+  // A two-layer block whose six faces are all Natural, and apart from it a plate between fixed
+  // surfaces: a Natural surface fixes nothing, so the block's potential is undetermined (D-140).
+  const TetrahedralMesh block =
+      renamedRegions(ets::generateBoxMesh(BoxMeshSpec{
+                         .minCorner = {1.0, 0.0, 0.0},
+                         .layerAxis = ets::Axis::X,
+                         .layers = {{.name = "inner", .thickness = 0.01, .cells = 1},
+                                    {.name = "outer", .thickness = 0.01, .cells = 1}},
+                         .crossSectionSize = {0.01, 0.01},
+                         .crossSectionCells = {1, 1},
+                         .transform = std::nullopt,
+                         .perturbation = std::nullopt,
+                     }),
+                     {"inner", "outer", "left", "right", "front", "back", "bottom", "top"});
+  const TetrahedralMesh mesh = merged(block, cubePlate(0.01));
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0)),
+                                            dielectric("outer", Tensor3::isotropic(2.0)),
+                                            dielectric("inner", Tensor3::isotropic(5.0))});
+  std::map<std::string, SurfaceCondition> conditions = plates();
+  for (const char *face : {"left", "right", "front", "back", "bottom", "top"}) {
+    conditions.emplace(face, Natural{});
+  }
+
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(ets::solveElectrostatics(mesh, materials, STATIC_POINT, conditions));
+      },
       ThrowsMessage<InvalidArgumentError>(HasSubstr(
           "solveElectrostatics: the connected group of volume regions \"inner\", \"outer\" "
           "touches no fixed-potential surface, so its potential is undetermined (D-140)")));
