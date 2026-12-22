@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+# The `gmsh` command of Gmsh's official Python wheel (D-158), run with the image's
+# python3: the wheel's own script names `python`, which Ubuntu doesn't provide.
+import sys
+
+sys.path.insert(0, "/opt/gmsh")
+import gmsh  # noqa: E402
+
+gmsh.initialize(sys.argv, run=True)
+gmsh.finalize()
