@@ -25,6 +25,7 @@ All notable changes to this project are recorded here. The project follows [Sema
 - `Natural` surface condition for `solveElectrostatics`: a surface on which nothing is imposed (zero normal displacement on the outer boundary, continuity across an interior surface).
 - `ElectrostaticSolution` now also holds the electric field E and displacement D in every tetrahedron, and the stored energy W = ½ ∫ E · D dV.
 - `vtuFields(solution)`: an electrostatic solution's potential (per node), electric field and displacement (per tetrahedron) as `VtuField`s, ready for `writeVtu`.
+- Rigorous ParaView field-reading test: an electrostatic solve with an exact answer is written to ASCII and binary `.vtu`, and ParaView's own reader must return every value of the potential, field and displacement.
 
 ### Capabilities
 
