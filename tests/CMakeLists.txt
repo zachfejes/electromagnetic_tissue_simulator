@@ -1,9 +1,9 @@
 configure_file(TestFixtures.hpp.in generated/TestFixtures.hpp @ONLY)
 
 # Test-only helpers shared by the unit and integration tests.
-add_library(ets_test_support STATIC support/VtuTestReader.cpp)
+add_library(ets_test_support STATIC support/ElectrostaticTestMeshes.cpp support/VtuTestReader.cpp)
 target_include_directories(ets_test_support PUBLIC support ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(ets_test_support PUBLIC GTest::gtest)
+target_link_libraries(ets_test_support PUBLIC ets::core ets::physics GTest::gtest)
 ets_set_compiler_options(ets_test_support)
 
 add_executable(ets_unit_tests unit/core/BoxMeshGeneratorTest.cpp unit/core/MeshScenarioCheckTest.cpp unit/core/MeshValidationErrorTest.cpp unit/core/MshReaderTest.cpp unit/core/TetrahedralMeshTest.cpp
