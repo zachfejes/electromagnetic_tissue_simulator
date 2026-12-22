@@ -23,8 +23,9 @@ All notable changes to this project are recorded here. The project follows [Sema
 - `ets::physics`: `MaterialAssignment::regions()`, the regions of the mesh an assignment was made for.
 - `ets::solvers` library and the electrostatic solver `solveElectrostatics(mesh, materials, point, conditions)`: first-order tetrahedral elements with a full (symmetric) permittivity tensor per region, every surface held at a `FixedPotential`, a sparse direct LDLᵀ solve (Eigen 5.0.1, used internally only) and a backward-error check on every solve. Invalid input throws `InvalidArgumentError` or `ScenarioMismatchError` naming what is wrong (non-zero frequency, materials made for another mesh, surfaces without a condition, non-finite or conflicting voltages, a group of regions with no fixed potential, non-symmetric εᵣ); a solve that can't be done accurately throws `SolverError`.
 - `Natural` surface condition for `solveElectrostatics`: a surface on which nothing is imposed (zero normal displacement on the outer boundary, continuity across an interior surface).
+- `ElectrostaticSolution` now also holds the electric field E and displacement D in every tetrahedron, and the stored energy W = ½ ∫ E · D dV.
 
 ### Capabilities
 
 - Element order: first-order (linear) tetrahedra.
-- Electrostatic potential with fixed-potential and natural surfaces; verified by the patch test (a linear potential reproduced to rounding error on rotated, irregular meshes with anisotropic and layered permittivity). The analytical validation benchmarks come later in milestone 3.
+- Electrostatic potential, with E, D and stored energy, for fixed-potential and natural surfaces; verified by the patch test (a linear potential, and its field, displacement and energy, reproduced to rounding error on rotated, irregular meshes with anisotropic and layered permittivity). The analytical validation benchmarks come later in milestone 3.
