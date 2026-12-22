@@ -1,11 +1,11 @@
-# Rendering image for the rigorous tests (D-117): the main CI image plus a headless
-# ParaView, used by the end-to-end rendering test (D-116). Only the `rigorous` job
-# uses it, so the jobs that run on every push don't pull ParaView.
+# Rendering image for the rigorous tests (D-117): the main CI image (which has Gmsh,
+# D-158) plus a headless ParaView, used by the end-to-end rendering test (D-116). Only
+# the `rigorous` job uses it, so the jobs that run on every push don't pull ParaView.
 #
 # ParaView comes from Kitware's official Linux binary release, pinned by version
 # and SHA-256. Ubuntu's own package is the desktop application, not this build.
 
-ARG BASE_IMAGE=ghcr.io/zachfejes/ets-ci@sha256:5d09244073254e834d3324ac000a4ccd35f1eba2f1f5bb372e698ce547de96e0
+ARG BASE_IMAGE=ghcr.io/zachfejes/ets-ci@sha256:937f2b6b4732e26b4e5bd5d1d83adbb90095923d4d78e5f2478455c28f4ca92b
 
 # Download and unpack in a separate stage, so the archive itself never becomes a
 # layer of the final image.
@@ -58,6 +58,14 @@ RUN pvbatch --version \
     fi \
  && test -s /tmp/smoke.png \
  && rm /tmp/smoke_render.py /tmp/smoke.png
+
+# Gmsh comes from the CI image (D-158); the rigorous refinement studies mesh their .geo
+# scripts with it here. Check it still runs beside ParaView by meshing a sphere.
+RUN printf 'SetFactory("OpenCASCADE");\nSphere(1) = {0, 0, 0, 1};\nPhysical Volume("ball") = {1};\n' > /tmp/smoke.geo \
+ && gmsh -version \
+ && gmsh -3 /tmp/smoke.geo -o /tmp/smoke.msh -format msh41 > /dev/null \
+ && grep -q '"ball"' /tmp/smoke.msh \
+ && rm /tmp/smoke.geo /tmp/smoke.msh
 
 LABEL org.opencontainers.image.source="https://github.com/zachfejes/electromagnetic_tissue_simulator"
 LABEL org.opencontainers.image.description="ets CI image plus headless ParaView, for the rendering test"
