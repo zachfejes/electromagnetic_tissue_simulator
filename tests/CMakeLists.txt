@@ -20,3 +20,7 @@ ets_set_compiler_options(ets_integration_tests)
 gtest_discover_tests(ets_integration_tests PROPERTIES LABELS integration)
 
 add_subdirectory(render)
+
+if(ETS_BUILD_VALIDATION_TESTS)
+  add_subdirectory(validation)
+endif()

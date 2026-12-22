@@ -16,6 +16,9 @@ option(ETS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(ETS_ENABLE_COVERAGE "Instrument ets targets for Clang source-based coverage" OFF)
 option(ETS_HARDENED_STDLIB "Check standard library preconditions in ets targets (_GLIBCXX_ASSERTIONS)" OFF)
 option(ETS_ENABLE_SANITIZERS "Build ets targets with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ETS_BUILD_VALIDATION_TESTS
+       "Build the validation benchmarks, whose meshes Gmsh makes from .geo scripts (needs Gmsh)"
+       ${ETS_BUILD_TESTS})
 option(ETS_REQUIRE_RENDER_TEST "Fail to configure if pvbatch, needed by the rendering test, is missing" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")

@@ -15,6 +15,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 | Run tests by CTest name or label | `ctest --preset clang -R '<regex>'`, `ctest --preset clang -L unit` |
 | Rigorous tests (refinement studies, benchmarks, rendering and ParaView field-reading tests) | `ctest --preset clang -L rigorous`; on a PR, add the `run-rigorous` label (required before merging). The rendering and field-reading tests need `pvbatch`, so they run only in the rendering image (`docker/render/`) |
 | Update the rendering test's reference image (in the rendering image; review it in the PR) | `cmake --build --preset clang --target update-render-reference` |
+| Configure without Gmsh (skips the validation tests, whose meshes Gmsh 4.15.2 makes from `.geo` scripts at build time; D-159) | `cmake --preset clang -DETS_BUILD_VALIDATION_TESTS=OFF` |
 | Tests under AddressSanitizer and UndefinedBehaviorSanitizer | `cmake --preset sanitizers && cmake --build --preset sanitizers && ctest --preset sanitizers` |
 | Coverage gate (100% lines and branches) | `tools/coverage/run_coverage.sh` |
 | Static analysis | `run-clang-tidy -quiet -p build/clang "$(pwd)/(src\|tests\|include\|apps)/"` (needs a configured `clang` build) |
@@ -25,7 +26,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 
 Always rebuild before running tests; a stale binary gives false results.
 
-CTest labels: `unit` (fast unit tests), `integration` (end-to-end chains such as `.msh` → `.vtu`, every PR, D-111), `validation` (analytical benchmarks on coarse meshes, every PR), `rigorous` (full refinement studies, benchmarks, and the rendering and ParaView field-reading tests; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
+CTest labels: `unit` (fast unit tests), `integration` (end-to-end chains such as `.msh` → `.vtu`, every PR, D-111), `validation` (analytical benchmarks on coarse Gmsh meshes, every PR; built only when `ETS_BUILD_VALIDATION_TESTS` is on, the default, which needs Gmsh 4.15.2), `rigorous` (full refinement studies, benchmarks, and the rendering and ParaView field-reading tests; on PRs while labelled `run-rigorous`, plus nightly; 60-minute budget, D-52, D-74).
 
 Coverage needs Clang (`coverage` preset). The `gcc` and `clang` presets treat warnings as errors, matching CI, and turn on libstdc++ assertions (`_GLIBCXX_ASSERTIONS`), so an out-of-range access aborts with a message instead of being undefined behaviour (D-133). The `sanitizers` preset adds AddressSanitizer and UndefinedBehaviorSanitizer; a sanitizer report is a test failure. Run it after changing indexing, pointers or lifetimes, and for mutation checks on such code.
 
@@ -36,6 +37,7 @@ include/ets/<library>/   public headers (installed)
 src/<library>/           implementation, plus generated-file templates (*.in)
 tests/unit/<library>/    unit tests, one <ClassName>Test.cpp per source file
 tests/integration/       end-to-end tests chaining several parts of the library
+tests/validation/        analytical benchmarks on Gmsh meshes; meshes/ holds their .geo scripts
 tests/support/           test-only helpers shared by the test executables
 tests/fixtures/          test input files, and reviewed expected output files
 cmake/                   CMake modules (compiler options, dependencies, install)
