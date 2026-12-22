@@ -23,7 +23,8 @@ ElectrostaticSolution distinctSolution() {
   return {.potential = {1.5, -0.25, 3.0},
           .electricField = {{10.0, 20.0, 30.0}, {-40.0, 50.0, -60.0}},
           .displacement = {{1e-9, 2e-9, 3e-9}, {-4e-9, 5e-9, -6e-9}},
-          .energy = 7e-12};
+          .energy = 7e-12,
+          .surfaceCharges = {}};
 }
 
 TEST(ElectrostaticVtuFields, WritesThePotentialAsAScalarAtEachNode) {

@@ -21,7 +21,7 @@ target_link_libraries(ets_physics PUBLIC ets::core)
 target_compile_features(ets_physics PUBLIC cxx_std_20)
 ets_set_compiler_options(ets_physics)
 
-add_library(ets_solvers solvers/ConnectedGroups.cpp solvers/ElectrostaticFields.cpp solvers/ElectrostaticSolver.cpp solvers/ElectrostaticVtuFields.cpp solvers/FixedNodePotentials.cpp solvers/LinearTetrahedron.cpp solvers/ReducedSystem.cpp solvers/SparseSolve.cpp)
+add_library(ets_solvers solvers/ConnectedGroups.cpp solvers/ElectrostaticFields.cpp solvers/ElectrostaticSolver.cpp solvers/ElectrostaticVtuFields.cpp solvers/FixedNodePotentials.cpp solvers/LinearTetrahedron.cpp solvers/ReducedSystem.cpp solvers/SparseSolve.cpp solvers/SurfaceCharges.cpp)
 add_library(ets::solvers ALIAS ets_solvers)
 set_target_properties(ets_solvers PROPERTIES EXPORT_NAME solvers)
 

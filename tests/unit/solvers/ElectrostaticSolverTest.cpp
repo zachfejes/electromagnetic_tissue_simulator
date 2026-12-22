@@ -32,6 +32,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -62,6 +63,8 @@ using ::testing::ContainsRegex;
 using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
+using ::testing::Key;
+using ::testing::Pair;
 using ::testing::ThrowsMessage;
 
 // A static operating point at room temperature.
@@ -166,6 +169,13 @@ constexpr double EXACT_FIELD_TOLERANCE = 1e-12;
 // 4.3 × 10⁻¹⁶.
 constexpr double EXACT_ENERGY_TOLERANCE = 1e-12;
 
+// The largest acceptable relative difference between a computed surface charge and an exact one
+// that first-order elements represent exactly. A charge is a sum of nodal reactions, each a sum of
+// products of D (accurate to EXACT_FIELD_TOLERANCE or better) with basis gradients and volumes,
+// so it carries the same relative rounding error, plus a few roundings per term of the sums. The
+// largest difference measured in these tests is 3.4 × 10⁻¹⁶ of the charge.
+constexpr double EXACT_CHARGE_TOLERANCE = 1e-12;
+
 // `u` times `factor`.
 Vector3 scaled(const Vector3 &u, double factor) {
   return {u.x * factor, u.y * factor, u.z * factor};
@@ -234,6 +244,99 @@ TetrahedralMesh seriesStack() {
                                      .translation = TILT_SHIFT},
       .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 11},
   });
+}
+
+// The whole tilted, perturbed slab of tiltedSlab (but node perturbation seed 5) with all six of
+// its faces kept as surface regions, xmin … zmax: plates zmin and zmax and four side faces.
+TetrahedralMesh tiltedBox() {
+  return ets::generateBoxMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = 0.003, .cells = 4}},
+      .crossSectionSize = {0.004, 0.005},
+      .crossSectionCells = {3, 3},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 5},
+  });
+}
+
+// `mesh` with its surface region `surface` replaced by two: `left`, the triangles whose centroid
+// has x below `x` (m), and `right`, the others. They share the nodes along the dividing line.
+TetrahedralMesh withSplitSurface(const TetrahedralMesh &mesh, const std::string &surface, double x,
+                                 const std::string &left, const std::string &right) {
+  std::vector<Region> regions(mesh.regions().begin(), mesh.regions().end());
+  const auto split = static_cast<RegionIndex>(std::ranges::find(regions, surface, &Region::name) -
+                                              regions.begin());
+  regions[split].name = left;
+  const auto rightIndex = static_cast<RegionIndex>(regions.size());
+  regions.push_back({.name = right, .kind = RegionKind::Surface, .gmshTag = std::nullopt});
+  std::vector<Triangle> triangles(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end());
+  for (Triangle &triangle : triangles) {
+    double centroid = 0.0;
+    for (const ets::NodeIndex node : triangle.nodes) {
+      centroid += mesh.nodes()[node].x / 3.0;
+    }
+    if (triangle.region == split && centroid >= x) {
+      triangle.region = rightIndex;
+    }
+  }
+  return {std::vector<Vector3>(mesh.nodes().begin(), mesh.nodes().end()),
+          std::vector<ets::Tetrahedron>(mesh.tetrahedra().begin(), mesh.tetrahedra().end()),
+          std::move(triangles), std::move(regions)};
+}
+
+// `mesh` with each node in the interior of the plane z = `top` (m) moved within that plane by up
+// to `shift` (m) in x and in y, a different amount for each node, so the triangles on the plane
+// have unequal areas. Nodes on the plane's edges stay put; the plane stays flat.
+TetrahedralMesh withTopNodesMovedInPlane(const TetrahedralMesh &mesh, double top, double size,
+                                         double shift) {
+  std::vector<Vector3> nodes(mesh.nodes().begin(), mesh.nodes().end());
+  for (std::size_t node = 0; node < nodes.size(); ++node) {
+    Vector3 &p = nodes[node];
+    if (p.z == top && p.x > 0.0 && p.x < size && p.y > 0.0 && p.y < size) {
+      p.x += shift * std::sin(7.0 * static_cast<double>(node));
+      p.y += shift * std::cos(5.0 * static_cast<double>(node));
+    }
+  }
+  return {std::move(nodes),
+          std::vector<ets::Tetrahedron>(mesh.tetrahedra().begin(), mesh.tetrahedra().end()),
+          std::vector<Triangle>(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end()),
+          std::vector<Region>(mesh.regions().begin(), mesh.regions().end())};
+}
+
+// `mesh` with every node rotated by `r` about the origin.
+TetrahedralMesh rotatedMesh(const TetrahedralMesh &mesh, const Matrix3 &r) {
+  std::vector<Vector3> nodes;
+  for (const Vector3 &p : mesh.nodes()) {
+    nodes.push_back({(r[0][0] * p.x) + (r[0][1] * p.y) + (r[0][2] * p.z),
+                     (r[1][0] * p.x) + (r[1][1] * p.y) + (r[1][2] * p.z),
+                     (r[2][0] * p.x) + (r[2][1] * p.y) + (r[2][2] * p.z)});
+  }
+  return {std::move(nodes),
+          std::vector<ets::Tetrahedron>(mesh.tetrahedra().begin(), mesh.tetrahedra().end()),
+          std::vector<Triangle>(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end()),
+          std::vector<Region>(mesh.regions().begin(), mesh.regions().end())};
+}
+
+// The total area, in m², of the triangles of `mesh` in the surface region named `surface`.
+double surfaceArea(const TetrahedralMesh &mesh, const std::string &surface) {
+  double area = 0.0;
+  for (const Triangle &triangle : mesh.boundaryTriangles()) {
+    if (mesh.regions()[triangle.region].name != surface) {
+      continue;
+    }
+    const Vector3 &a = mesh.nodes()[triangle.nodes[0]];
+    const Vector3 &b = mesh.nodes()[triangle.nodes[1]];
+    const Vector3 &c = mesh.nodes()[triangle.nodes[2]];
+    const Vector3 u{b.x - a.x, b.y - a.y, b.z - a.z};
+    const Vector3 v{c.x - a.x, c.y - a.y, c.z - a.z};
+    const Vector3 n{(u.y * v.z) - (u.z * v.y), (u.z * v.x) - (u.x * v.z),
+                    (u.x * v.y) - (u.y * v.x)};
+    area += 0.5 * std::sqrt((n.x * n.x) + (n.y * n.y) + (n.z * n.z));
+  }
+  return area;
 }
 
 TEST(ElectrostaticSolver, GivesEveryNodeOnAFixedSurfaceThatSurfacesVoltage) {
@@ -440,17 +543,7 @@ TEST(ElectrostaticSolver, ImposesNothingOnNaturalOuterSurfaces) {
   const double thickness = 0.003;
   const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
   const Vector3 normal{r[0][2], r[1][2], r[2][2]};
-  const TetrahedralMesh mesh = ets::generateBoxMesh(BoxMeshSpec{
-      .minCorner = {0.0, 0.0, 0.0},
-      .layerAxis = ets::Axis::Z,
-      .layers = {{.name = "slab", .thickness = thickness, .cells = 4}},
-      .crossSectionSize = {0.004, 0.005},
-      .crossSectionCells = {3, 3},
-      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
-                                     .rotationAngle = TILT_ANGLE,
-                                     .translation = TILT_SHIFT},
-      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 5},
-  });
+  const TetrahedralMesh mesh = tiltedBox();
   const MaterialAssignment materials(mesh,
                                      {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
 
@@ -500,6 +593,231 @@ TetrahedralMesh withInteriorSurface(const TetrahedralMesh &mesh, const std::stri
   return {std::vector<Vector3>(mesh.nodes().begin(), mesh.nodes().end()),
           std::vector<ets::Tetrahedron>(mesh.tetrahedra().begin(), mesh.tetrahedra().end()),
           std::move(triangles), std::move(regions)};
+}
+
+TEST(ElectrostaticSolver, GivesEachPlateOfAParallelPlateCapacitorItsCharge) {
+  // The patch test with Natural side faces: a parallel-plate capacitor with a uniform field and no
+  // fringe, so its capacitance is exactly C = ε₀ εₙₙ A / L (Jackson, Classical Electrodynamics,
+  // §1.11), with plate area A = 4 mm × 5 mm, thickness L = 3 mm and εₙₙ = 5 the permittivity's
+  // principal value along the plate normal. With 1.5 V on the bottom plate and −0.5 V on the top
+  // one, the bottom plate carries Q = C × 2 V and the top one −Q. Natural surfaces carry no
+  // charge and have no entry. Neither plate is at 1 V or 0 V, so a charge read as a capacitance,
+  // or one that assumes a grounded plate, would show.
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const TetrahedralMesh mesh = tiltedBox();
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
+
+  const ElectrostaticSolution solution =
+      ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                               {{"zmin", FixedPotential{.voltage = 1.5}},
+                                {"zmax", FixedPotential{.voltage = -0.5}},
+                                {"xmin", Natural{}},
+                                {"xmax", Natural{}},
+                                {"ymin", Natural{}},
+                                {"ymax", Natural{}}});
+
+  const double capacitance = ets::VACUUM_PERMITTIVITY * 5.0 * (0.004 * 0.005) / 0.003; // F
+  const double charge = capacitance * 2.0;                                             // C
+  ASSERT_THAT(solution.surfaceCharges, ElementsAre(Key("zmax"), Key("zmin")));
+  EXPECT_NEAR(solution.surfaceCharges.at("zmin"), charge, EXACT_CHARGE_TOLERANCE * charge);
+  EXPECT_NEAR(solution.surfaceCharges.at("zmax"), -charge, EXACT_CHARGE_TOLERANCE * charge);
+}
+
+TEST(ElectrostaticSolver, SharesTheChargeOfNodesOnTwoSurfacesByArea) {
+  // The top plate of a parallel-plate capacitor split into two surfaces, both at 0 V, which share
+  // the nodes along the dividing line. The field is uniform, so the surface charge density
+  // σ = −D · n is the same everywhere on the plate and each part carries σ times its own area
+  // (D-156): a node's charge is shared between the surfaces in proportion to their area around it,
+  // here one triangle on one side and two on the other where the line meets the plate's edge.
+  // The plate is 4 mm × 4 mm, 2 mm from the bottom plate at 3 V, with εᵣ = 4 and the dividing line
+  // near x = 2 mm. Interior nodes are perturbed, and so are the top plate's nodes within its plane
+  // (by up to a quarter of the 1 mm cell), so its triangles have unequal areas and a share by
+  // number of triangles would differ from one by area. The whole mesh is then rotated so that the
+  // plate's normal has three non-zero components; with εᵣ isotropic the charges are unchanged. The
+  // potential stays exactly linear.
+  const TetrahedralMesh mesh = rotatedMesh(
+      withSplitSurface(withTopNodesMovedInPlane(
+                           plateMesh(BoxMeshSpec{
+                               .minCorner = {0.0, 0.0, 0.0},
+                               .layerAxis = ets::Axis::Z,
+                               .layers = {{.name = "slab", .thickness = 0.002, .cells = 2}},
+                               .crossSectionSize = {0.004, 0.004},
+                               .crossSectionCells = {4, 4},
+                               .transform = std::nullopt,
+                               .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 9},
+                           }),
+                           0.002, 0.004, 0.00025),
+                       "zmax", 0.002, "topLeft", "topRight"),
+      rotation(TILT_AXIS, TILT_ANGLE));
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(4.0))});
+
+  const ElectrostaticSolution solution =
+      ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                               {{"zmin", FixedPotential{.voltage = 3.0}},
+                                {"topLeft", FixedPotential{.voltage = 0.0}},
+                                {"topRight", FixedPotential{.voltage = 0.0}}});
+
+  const double density = -ets::VACUUM_PERMITTIVITY * 4.0 * 3.0 / 0.002; // σ on the top, C/m²
+  ASSERT_THAT(solution.surfaceCharges, ElementsAre(Key("topLeft"), Key("topRight"), Key("zmin")));
+  for (const std::string surface : {"topLeft", "topRight"}) {
+    const double expected = density * surfaceArea(mesh, surface);
+    EXPECT_NEAR(solution.surfaceCharges.at(surface), expected,
+                EXACT_CHARGE_TOLERANCE * std::abs(expected))
+        << surface;
+  }
+}
+
+TEST(ElectrostaticSolver, GivesChargesThatBalanceAndAccountForTheStoredEnergy) {
+  // Two identities that hold for any solve, not just one with an exact answer (D-141, D-156):
+  // - the charges sum to zero, since every flux line that leaves one plate ends on the other
+  //   (the sides are Natural): Σ (Kφ)ᵢ over all nodes is 0 because K's rows sum to 0, and the
+  //   reactions at free nodes are 0;
+  // - the stored energy W = ½ φᵀKφ = ½ Σ Qₛ Vₛ, since φᵢ = Vₛ on surface s and (Kφ)ᵢ = 0 at free
+  //   nodes.
+  // The permittivity's principal axes are tilted away from the plate normal, so the natural
+  // condition on the sides bends the field: the solution is not the patch test's.
+  const TetrahedralMesh mesh = tiltedBox();
+  const MaterialAssignment materials(
+      mesh, {dielectric("slab", rotatedDiagonal(rotation({1.0, 0.0, 0.0}, 0.5), {2.0, 7.0, 3.0}))});
+
+  const ElectrostaticSolution solution =
+      ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                               {{"zmin", FixedPotential{.voltage = 1.5}},
+                                {"zmax", FixedPotential{.voltage = -0.5}},
+                                {"xmin", Natural{}},
+                                {"xmax", Natural{}},
+                                {"ymin", Natural{}},
+                                {"ymax", Natural{}}});
+
+  // The field really is non-uniform: its z component differs between tetrahedra by over 10%.
+  const auto [weakest, strongest] = std::ranges::minmax(
+      solution.electricField | std::views::transform([](const Vector3 &e) { return e.z; }));
+  ASSERT_GT(strongest - weakest, 0.1 * std::abs(strongest));
+  const double bottom = solution.surfaceCharges.at("zmin");
+  const double top = solution.surfaceCharges.at("zmax");
+  EXPECT_NEAR(bottom + top, 0.0, EXACT_CHARGE_TOLERANCE * std::abs(bottom));
+  const double energy = 0.5 * ((bottom * 1.5) + (top * -0.5));
+  EXPECT_NEAR(solution.energy, energy, EXACT_ENERGY_TOLERANCE * energy);
+}
+
+// The bending capacitor of GivesChargesThatBalanceAndAccountForTheStoredEnergy: the tilted box
+// with a permittivity whose principal axes are tilted away from the plate normal, the plates at
+// `bottom` and `top` (V) and Natural sides.
+ElectrostaticSolution solveBendingCapacitor(double bottom, double top) {
+  const TetrahedralMesh mesh = tiltedBox();
+  const MaterialAssignment materials(
+      mesh, {dielectric("slab", rotatedDiagonal(rotation({1.0, 0.0, 0.0}, 0.5), {2.0, 7.0, 3.0}))});
+  return ets::solveElectrostatics(mesh, materials, STATIC_POINT,
+                                  {{"zmin", FixedPotential{.voltage = bottom}},
+                                   {"zmax", FixedPotential{.voltage = top}},
+                                   {"xmin", Natural{}},
+                                   {"xmax", Natural{}},
+                                   {"ymin", Natural{}},
+                                   {"ymax", Natural{}}});
+}
+
+// The largest acceptable difference between a value of one solve and the corresponding value of
+// another whose fixed voltages are scaled or shifted, relative to the largest magnitude of that
+// quantity. The two solves share the matrix and differ only by rounding in the right-hand side and
+// the solve, so they agree to a small multiple of the matrix's condition number times machine
+// epsilon. The largest difference measured is 1.5 × 10⁻¹⁵ for scaled voltages and 1.4 × 10⁻¹⁴
+// for shifted ones, whose fields come from potentials about 11 V that differ by about 2 V, so
+// they lose about a digit to cancellation.
+constexpr double RELATED_SOLVE_TOLERANCE = 1e-12;
+
+// The largest magnitude of the components of `vectors`.
+double largestComponent(const std::vector<Vector3> &vectors) {
+  double largest = 0.0;
+  for (const Vector3 &v : vectors) {
+    largest = std::max({largest, std::abs(v.x), std::abs(v.y), std::abs(v.z)});
+  }
+  return largest;
+}
+
+// Expects `actual` to equal `expected` component by component, to RELATED_SOLVE_TOLERANCE of
+// `scale`.
+void expectFieldsNear(const std::vector<Vector3> &actual, const std::vector<Vector3> &expected,
+                      double scale, const std::string &label) {
+  ASSERT_EQ(actual.size(), expected.size()) << label;
+  for (std::size_t index = 0; index < actual.size(); ++index) {
+    EXPECT_NEAR(actual[index].x, expected[index].x, RELATED_SOLVE_TOLERANCE * scale)
+        << label << index;
+    EXPECT_NEAR(actual[index].y, expected[index].y, RELATED_SOLVE_TOLERANCE * scale)
+        << label << index;
+    EXPECT_NEAR(actual[index].z, expected[index].z, RELATED_SOLVE_TOLERANCE * scale)
+        << label << index;
+  }
+}
+
+class ElectrostaticSolverScaling : public ::testing::TestWithParam<double> {};
+
+TEST_P(ElectrostaticSolverScaling, ScalesEveryResultWithTheVoltages) {
+  // The problem is linear: scaling every fixed voltage by α scales φ, E, D and the surface charges
+  // by α and the energy by α². α spans 18 orders of magnitude and both signs, so a hidden absolute
+  // threshold (a value treated as zero below some size) or a sign error in the charges would show.
+  // The negative α are drives of the opposite polarity, which must give charges of the opposite
+  // sign through the same capacitance.
+  const double alpha = GetParam();
+  const ElectrostaticSolution base = solveBendingCapacitor(1.5, -0.5);
+
+  const ElectrostaticSolution scaledSolution = solveBendingCapacitor(alpha * 1.5, alpha * -0.5);
+
+  const double size = std::abs(alpha);
+  ASSERT_EQ(scaledSolution.potential.size(), base.potential.size());
+  for (std::size_t node = 0; node < base.potential.size(); ++node) {
+    EXPECT_NEAR(scaledSolution.potential[node], alpha * base.potential[node],
+                RELATED_SOLVE_TOLERANCE * size * 1.5)
+        << "node " << node;
+  }
+  std::vector<Vector3> field;
+  std::vector<Vector3> displacement;
+  for (std::size_t index = 0; index < base.electricField.size(); ++index) {
+    field.push_back(scaled(base.electricField[index], alpha));
+    displacement.push_back(scaled(base.displacement[index], alpha));
+  }
+  expectFieldsNear(scaledSolution.electricField, field, size * largestComponent(base.electricField),
+                   "E ");
+  expectFieldsNear(scaledSolution.displacement, displacement,
+                   size * largestComponent(base.displacement), "D ");
+  ASSERT_THAT(scaledSolution.surfaceCharges, ElementsAre(Key("zmax"), Key("zmin")));
+  for (const auto &[surface, charge] : base.surfaceCharges) {
+    EXPECT_NEAR(scaledSolution.surfaceCharges.at(surface), alpha * charge,
+                RELATED_SOLVE_TOLERANCE * size * std::abs(charge))
+        << surface;
+  }
+  EXPECT_NEAR(scaledSolution.energy, alpha * alpha * base.energy,
+              RELATED_SOLVE_TOLERANCE * alpha * alpha * base.energy);
+}
+
+INSTANTIATE_TEST_SUITE_P(AcrossMagnitudesAndSigns, ElectrostaticSolverScaling,
+                         ::testing::Values(1e-9, 1e-3, 1e3, 1e9, -1.0, -1e9));
+
+TEST(ElectrostaticSolver, LeavesFieldsAndChargesUnchangedWhenEveryVoltageIsShifted) {
+  // Adding the same voltage to every fixed surface adds it to φ everywhere and changes nothing
+  // physical: E, D, the charges and the energy stay the same. Neither plate is at 0 V after the
+  // shift, so a charge or energy computed relative to an assumed ground would show.
+  const ElectrostaticSolution base = solveBendingCapacitor(1.5, -0.5);
+
+  const ElectrostaticSolution shifted = solveBendingCapacitor(11.5, 9.5);
+
+  ASSERT_EQ(shifted.potential.size(), base.potential.size());
+  for (std::size_t node = 0; node < base.potential.size(); ++node) {
+    EXPECT_NEAR(shifted.potential[node], base.potential[node] + 10.0,
+                RELATED_SOLVE_TOLERANCE * 11.5)
+        << "node " << node;
+  }
+  expectFieldsNear(shifted.electricField, base.electricField, largestComponent(base.electricField),
+                   "E ");
+  expectFieldsNear(shifted.displacement, base.displacement, largestComponent(base.displacement),
+                   "D ");
+  ASSERT_THAT(shifted.surfaceCharges, ElementsAre(Key("zmax"), Key("zmin")));
+  for (const auto &[surface, charge] : base.surfaceCharges) {
+    EXPECT_NEAR(shifted.surfaceCharges.at(surface), charge,
+                RELATED_SOLVE_TOLERANCE * std::abs(charge))
+        << surface;
+  }
+  EXPECT_NEAR(shifted.energy, base.energy, RELATED_SOLVE_TOLERANCE * base.energy);
 }
 
 TEST(ElectrostaticSolver, ImposesNothingOnANaturalInteriorSurface) {
@@ -649,6 +967,19 @@ TEST(ElectrostaticSolverAccuracy, GivesZeroPotentialWhenEverySurfaceIsGrounded) 
 
   EXPECT_THAT(solution.potential, ::testing::Each(0.0));
   EXPECT_EQ(solution.potential.size(), mesh.nodes().size());
+}
+
+TEST(ElectrostaticSolver, GivesZeroChargeOnEveryFixedSurfaceWhenAllAreGrounded) {
+  // With every surface at 0 V there is no field, so no surface carries charge; each
+  // FixedPotential surface still has an entry.
+  const TetrahedralMesh mesh = cubePlate(0.01);
+  const MaterialAssignment materials(mesh, {dielectric("slab", Tensor3::isotropic(3.0))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 0.0}}, {"zmax", FixedPotential{.voltage = 0.0}}});
+
+  EXPECT_THAT(solution.surfaceCharges, ElementsAre(Pair("zmax", 0.0), Pair("zmin", 0.0)));
 }
 
 TEST(ElectrostaticSolverAccuracy, ThrowsWhenTheSolveIsNotAccurate) {
