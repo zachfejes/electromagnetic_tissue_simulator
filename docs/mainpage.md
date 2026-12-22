@@ -45,7 +45,7 @@ design decisions (D-…) that the API documentation cites.
   `ets::MaterialAssignment`, a static `ets::OperatingPoint` and an `ets::SurfaceCondition`
   (`ets::FixedPotential` or `ets::Natural`) for every surface region. It rejects invalid or inconsistent input
   before solving, and throws `ets::SolverError` if the linear solve fails or its backward error
-  exceeds @f$ 10^{-10} @f$.
+  exceeds @f$ 10^{-10} @f$. `ets::vtuFields` turns a solution into fields for `ets::writeVtu`.
 
 ## Units
 
