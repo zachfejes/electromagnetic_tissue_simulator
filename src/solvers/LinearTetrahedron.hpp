@@ -2,6 +2,8 @@
 
 // Internal: the first-order (linear) tetrahedral element.
 
+#include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
 #include "ets/core/Vector3.hpp"
 #include "ets/physics/Tensor3.hpp"
 
@@ -25,6 +27,16 @@ struct LinearTetrahedron {
 
 // The geometry of the tetrahedron with corners `corners` (a, b, c, d), in m, positively oriented.
 LinearTetrahedron linearTetrahedron(const std::array<Vector3, 4> &corners);
+
+// The geometry of `tetrahedron`, an element of `mesh`.
+LinearTetrahedron linearTetrahedron(const TetrahedralMesh &mesh, const Tetrahedron &tetrahedron);
+
+// k u, for the 3 × 3 tensor k stored row by row.
+Vector3 times(const Tensor3 &k, const Vector3 &u);
+
+// The gradient ∇u = Σᵢ uᵢ ∇λᵢ of the linear function with value `values[i]` at corner i, in the
+// units of the values per metre. It is constant over the element.
+Vector3 gradient(const LinearTetrahedron &element, const std::array<double, 4> &values);
 
 // A 4 × 4 element matrix, by corner.
 using ElementMatrix = std::array<std::array<double, 4>, 4>;

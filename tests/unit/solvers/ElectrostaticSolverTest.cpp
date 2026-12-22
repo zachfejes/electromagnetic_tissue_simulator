@@ -13,6 +13,7 @@
 #include "ets/physics/Material.hpp"
 #include "ets/physics/MaterialAssignment.hpp"
 #include "ets/physics/OperatingPoint.hpp"
+#include "ets/physics/PhysicalConstants.hpp"
 #include "ets/physics/PropertyModel.hpp"
 #include "ets/physics/Tensor3.hpp"
 #include "ets/solvers/ElectrostaticSolution.hpp"
@@ -149,6 +150,38 @@ double heightAlong(const Vector3 &normal, const Vector3 &point) {
 // measured in these tests is 1.6 × 10⁻¹⁵ V.
 constexpr double EXACT_SOLUTION_TOLERANCE = 1e-12;
 
+// The largest acceptable difference between a component of a computed field (E or D) and of an
+// exact field that first-order elements represent exactly, as a fraction of the exact field's
+// magnitude. As for EXACT_SOLUTION_TOLERANCE, only rounding separates them: the field is a sum of
+// four nodal potentials times basis gradients, so it carries the potentials' relative rounding
+// error, amplified a little by the shape of the element. The largest difference measured in
+// these tests is 1.5 × 10⁻¹⁵ of the field's magnitude.
+constexpr double EXACT_FIELD_TOLERANCE = 1e-12;
+
+// The largest acceptable relative difference between a computed stored energy and an exact one
+// that first-order elements represent exactly. The energy is a sum of one positive term per
+// tetrahedron, each a product of fields accurate to EXACT_FIELD_TOLERANCE or better, so its
+// relative rounding error is about that of the fields; summing positive terms adds at most the
+// number of terms (here about 100) times 10⁻¹⁶. The difference measured in these tests is
+// 4.3 × 10⁻¹⁶.
+constexpr double EXACT_ENERGY_TOLERANCE = 1e-12;
+
+// `u` times `factor`.
+Vector3 scaled(const Vector3 &u, double factor) {
+  return {u.x * factor, u.y * factor, u.z * factor};
+}
+
+// Expects every component of `actual` to be within EXACT_FIELD_TOLERANCE × |expected| of
+// `expected`'s; `label` names the item in a failure.
+void expectVectorNear(const Vector3 &actual, const Vector3 &expected, const std::string &label) {
+  const double tolerance =
+      EXACT_FIELD_TOLERANCE *
+      std::sqrt((expected.x * expected.x) + (expected.y * expected.y) + (expected.z * expected.z));
+  EXPECT_NEAR(actual.x, expected.x, tolerance) << label << ", x";
+  EXPECT_NEAR(actual.y, expected.y, tolerance) << label << ", y";
+  EXPECT_NEAR(actual.z, expected.z, tolerance) << label << ", z";
+}
+
 // A material with relative permittivity `permittivity`; σ and μᵣ play no part in electrostatics.
 Material dielectric(const std::string &name, const Tensor3 &permittivity) {
   return {name, PropertyModel::constant(Tensor3::isotropic(0.0)),
@@ -166,6 +199,40 @@ TetrahedralMesh cubePlate(double size) {
       .crossSectionCells = {2, 2},
       .transform = std::nullopt,
       .perturbation = std::nullopt,
+  });
+}
+
+// A slab of thickness `thickness` m and cross-section 4 mm × 5 mm, 4 × 3 × 3 cells, filled with
+// region "slab", rotated by TILT_ANGLE about TILT_AXIS, shifted by TILT_SHIFT and with its nodes
+// perturbed, and with zmin and zmax as its only surfaces: the mesh of the patch test.
+TetrahedralMesh tiltedSlab(double thickness) {
+  return plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = thickness, .cells = 4}},
+      .crossSectionSize = {0.004, 0.005},
+      .crossSectionCells = {3, 3},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 7},
+  });
+}
+
+// A tilted, perturbed stack of two layers between plates, as tiltedSlab: "bottom", 2 mm thick,
+// under "top", 1 mm thick, each 2 cells thick, with a 4 mm × 4 mm cross-section of 2 × 3 cells.
+TetrahedralMesh seriesStack() {
+  return plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "bottom", .thickness = 0.002, .cells = 2},
+                 {.name = "top", .thickness = 0.001, .cells = 2}},
+      .crossSectionSize = {0.004, 0.004},
+      .crossSectionCells = {2, 3},
+      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
+                                     .rotationAngle = TILT_ANGLE,
+                                     .translation = TILT_SHIFT},
+      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 11},
   });
 }
 
@@ -204,17 +271,7 @@ TEST(ElectrostaticSolver, ReproducesALinearPotentialExactlyOnATiltedIrregularMes
   const double thickness = 0.003;
   const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
   const Vector3 normal{r[0][2], r[1][2], r[2][2]};
-  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
-      .minCorner = {0.0, 0.0, 0.0},
-      .layerAxis = ets::Axis::Z,
-      .layers = {{.name = "slab", .thickness = thickness, .cells = 4}},
-      .crossSectionSize = {0.004, 0.005},
-      .crossSectionCells = {3, 3},
-      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
-                                     .rotationAngle = TILT_ANGLE,
-                                     .translation = TILT_SHIFT},
-      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 7},
-  });
+  const TetrahedralMesh mesh = tiltedSlab(thickness);
   const MaterialAssignment materials(mesh,
                                      {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
 
@@ -229,6 +286,61 @@ TEST(ElectrostaticSolver, ReproducesALinearPotentialExactlyOnATiltedIrregularMes
   }
 }
 
+TEST(ElectrostaticSolver, GivesTheElectricFieldOfEachTetrahedron) {
+  // The patch test's potential φ = 1.5 − 2 h / L, with h the height along the plate normal n, has
+  // the uniform field E = −∇φ = (2 / L) n, which first-order elements represent exactly: every
+  // tetrahedron, whatever its shape, must have it.
+  const double thickness = 0.003;
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const Vector3 normal{r[0][2], r[1][2], r[2][2]};
+  const TetrahedralMesh mesh = tiltedSlab(thickness);
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 1.5}}, {"zmax", FixedPotential{.voltage = -0.5}}});
+
+  const Vector3 expected = scaled(normal, 2.0 / thickness);
+  ASSERT_EQ(solution.electricField.size(), mesh.tetrahedra().size());
+  for (std::size_t element = 0; element < mesh.tetrahedra().size(); ++element) {
+    expectVectorNear(solution.electricField[element], expected,
+                     "tetrahedron " + std::to_string(element));
+  }
+}
+
+TEST(ElectrostaticSolver, GivesTheDisplacementOfEachTetrahedronFromItsPermittivityTensor) {
+  // One cell thick, so every node is on a plate and the potential is fixed everywhere: 0.25 V at
+  // z = 0 and 2 V at z = 1 mm, so E = (0, 0, −1750) V/m in every tetrahedron, whatever the
+  // material. The relative permittivity has principal axes tilted away from z, so
+  // D = ε₀ εᵣ E = ε₀ E_z (εᵣ_xz, εᵣ_yz, εᵣ_zz) is not parallel to E: its x and y components test
+  // that the whole tensor is applied, not just its zz entry or a scalar.
+  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
+      .minCorner = {0.0, 0.0, 0.0},
+      .layerAxis = ets::Axis::Z,
+      .layers = {{.name = "slab", .thickness = 0.001, .cells = 1}},
+      .crossSectionSize = {0.004, 0.003},
+      .crossSectionCells = {2, 2},
+      .transform = std::nullopt,
+      .perturbation = std::nullopt,
+  });
+  const Tensor3 permittivity = rotatedDiagonal(rotation(TILT_AXIS, TILT_ANGLE), {2.0, 3.0, 5.0});
+  const MaterialAssignment materials(mesh, {dielectric("slab", permittivity)});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 0.25}}, {"zmax", FixedPotential{.voltage = 2.0}}});
+
+  const double field = -1750.0; // E_z, V/m
+  const std::array<double, 9> &t = permittivity.components;
+  const Vector3 expected = scaled({t[2], t[5], t[8]}, ets::VACUUM_PERMITTIVITY * field);
+  ASSERT_EQ(solution.displacement.size(), mesh.tetrahedra().size());
+  for (std::size_t element = 0; element < mesh.tetrahedra().size(); ++element) {
+    expectVectorNear(solution.displacement[element], expected,
+                     "tetrahedron " + std::to_string(element));
+  }
+}
+
 TEST(ElectrostaticSolver, GivesEachLayerOfASeriesDielectricItsOwnPermittivity) {
   // Two layers between plates: the normal displacement D = ε₀ εₙₙ g is the same in both, where
   // g is the potential gradient along the normal n and εₙₙ = nᵀεᵣn the layer's principal value
@@ -238,23 +350,11 @@ TEST(ElectrostaticSolver, GivesEachLayerOfASeriesDielectricItsOwnPermittivity) {
   // interface is at 1/3 V. The interface is a face of the mesh, so first-order elements represent
   // this potential exactly. The two layers' tangential principal values differ and play no part.
   const double bottomThickness = 0.002;
-  const double topThickness = 0.001;
   const double bottomGradient = -4.0 / 3.0 * 1000.0; // V/m
   const double topGradient = -1.0 / 3.0 * 1000.0;    // V/m
   const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
   const Vector3 normal{r[0][2], r[1][2], r[2][2]};
-  const TetrahedralMesh mesh = plateMesh(BoxMeshSpec{
-      .minCorner = {0.0, 0.0, 0.0},
-      .layerAxis = ets::Axis::Z,
-      .layers = {{.name = "bottom", .thickness = bottomThickness, .cells = 2},
-                 {.name = "top", .thickness = topThickness, .cells = 2}},
-      .crossSectionSize = {0.004, 0.004},
-      .crossSectionCells = {2, 3},
-      .transform = ets::BoxTransform{.rotationAxis = TILT_AXIS,
-                                     .rotationAngle = TILT_ANGLE,
-                                     .translation = TILT_SHIFT},
-      .perturbation = ets::BoxPerturbation{.fraction = 0.2, .seed = 11},
-  });
+  const TetrahedralMesh mesh = seriesStack();
   const MaterialAssignment materials(mesh,
                                      {dielectric("bottom", rotatedDiagonal(r, {2.0, 3.0, 5.0})),
                                       dielectric("top", rotatedDiagonal(r, {7.0, 1.0, 20.0}))});
@@ -272,6 +372,64 @@ TEST(ElectrostaticSolver, GivesEachLayerOfASeriesDielectricItsOwnPermittivity) {
             : 3.0 + (bottomGradient * bottomThickness) + (topGradient * (height - bottomThickness));
     EXPECT_NEAR(solution.potential[node], expected, EXACT_SOLUTION_TOLERANCE) << "node " << node;
   }
+}
+
+TEST(ElectrostaticSolver, GivesEachLayerOfASeriesDielectricItsOwnFieldAndTheSameDisplacement) {
+  // The two-layer stack of GivesEachLayerOfASeriesDielectricItsOwnPermittivity: the potential
+  // falls by 4/3 V/mm in the bottom layer (εₙₙ = 5) and by 1/3 V/mm in the top one (εₙₙ = 20)
+  // along the plate normal n, so E = (4000/3 V/m) n in every bottom tetrahedron and
+  // (1000/3 V/m) n in every top one. The normal displacement is continuous across the interface,
+  // with no free charge on it: D = ε₀ × 5 × 4000/3 n = ε₀ × 20 × 1000/3 n = (20000/3 V/m) ε₀ n in
+  // both layers. n is a principal axis of both tensors, so D is parallel to n.
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const Vector3 normal{r[0][2], r[1][2], r[2][2]};
+  const TetrahedralMesh mesh = seriesStack();
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("bottom", rotatedDiagonal(r, {2.0, 3.0, 5.0})),
+                                      dielectric("top", rotatedDiagonal(r, {7.0, 1.0, 20.0}))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 3.0}}, {"zmax", FixedPotential{.voltage = 0.0}}});
+
+  const Vector3 bottomField = scaled(normal, 4000.0 / 3.0);
+  const Vector3 topField = scaled(normal, 1000.0 / 3.0);
+  const Vector3 displacement = scaled(normal, ets::VACUUM_PERMITTIVITY * 20000.0 / 3.0);
+  ASSERT_EQ(solution.electricField.size(), mesh.tetrahedra().size());
+  ASSERT_EQ(solution.displacement.size(), mesh.tetrahedra().size());
+  for (std::size_t element = 0; element < mesh.tetrahedra().size(); ++element) {
+    const std::string &layer = mesh.regions()[mesh.tetrahedra()[element].region].name;
+    const std::string label = layer + " tetrahedron " + std::to_string(element);
+    expectVectorNear(solution.electricField[element], layer == "bottom" ? bottomField : topField,
+                     label);
+    expectVectorNear(solution.displacement[element], displacement, label);
+  }
+}
+
+TEST(ElectrostaticSolver, GivesTheStoredEnergyOfASeriesCapacitor) {
+  // The two-layer stack of GivesEachLayerOfASeriesDielectricItsOwnPermittivity is a parallel-plate
+  // capacitor with two dielectrics in series. Its capacitance is C = ε₀ A / (t₁/ε₁ + t₂/ε₂), with
+  // plate area A = 4 mm × 4 mm, t₁ = 2 mm, ε₁ = 5 (the bottom layer's principal value along the
+  // plate normal) and t₂ = 1 mm, ε₂ = 20, so with 3 V across it the stored energy is
+  // W = ½ C V² (Jackson, Classical Electrodynamics, §1.11). The field has no fringe: it is uniform
+  // in each layer, which first-order elements represent exactly, so W is exact up to rounding.
+  // The node perturbation keeps the outer faces and the interface flat, so the layer volumes are
+  // A t₁ and A t₂.
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const TetrahedralMesh mesh = seriesStack();
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("bottom", rotatedDiagonal(r, {2.0, 3.0, 5.0})),
+                                      dielectric("top", rotatedDiagonal(r, {7.0, 1.0, 20.0}))});
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 3.0}}, {"zmax", FixedPotential{.voltage = 0.0}}});
+
+  const double area = 0.004 * 0.004; // m²
+  const double capacitance =
+      ets::VACUUM_PERMITTIVITY * area / ((0.002 / 5.0) + (0.001 / 20.0)); // F
+  const double expected = 0.5 * capacitance * 3.0 * 3.0;                  // J
+  EXPECT_NEAR(solution.energy, expected, EXACT_ENERGY_TOLERANCE * expected);
 }
 
 TEST(ElectrostaticSolver, ImposesNothingOnNaturalOuterSurfaces) {

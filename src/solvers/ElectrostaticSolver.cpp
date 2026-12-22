@@ -1,6 +1,7 @@
 #include "ets/solvers/ElectrostaticSolver.hpp"
 
 #include "ConnectedGroups.hpp"
+#include "ElectrostaticFields.hpp"
 #include "FixedNodePotentials.hpp"
 #include "ReducedSystem.hpp"
 #include "SparseSolve.hpp"
@@ -147,13 +148,17 @@ solveElectrostatics(const TetrahedralMesh &mesh, const MaterialAssignment &mater
   const Eigen::VectorXd free = detail::solveSymmetricPositiveDefinite(
       system.matrix, system.rightHandSide, "solveElectrostatics");
 
-  ElectrostaticSolution solution{.potential = std::vector<double>(fixed.size())};
+  ElectrostaticSolution solution{.potential = std::vector<double>(fixed.size()),
+                                 .electricField = {},
+                                 .displacement = {},
+                                 .energy = 0.0};
   for (std::size_t node = 0; node < fixed.size(); ++node) {
     solution.potential[node] = fixed[node].value_or(0.0);
   }
   for (std::size_t unknown = 0; unknown < system.freeNodes.size(); ++unknown) {
     solution.potential[system.freeNodes[unknown]] = free[static_cast<Eigen::Index>(unknown)];
   }
+  detail::addElementFields(mesh, permittivity, solution);
   return solution;
 }
 

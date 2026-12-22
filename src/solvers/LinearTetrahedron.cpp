@@ -1,5 +1,7 @@
 #include "LinearTetrahedron.hpp"
 
+#include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
 #include "ets/core/Vector3.hpp"
 #include "ets/physics/Tensor3.hpp"
 
@@ -22,14 +24,21 @@ Vector3 scaled(const Vector3 &u, double factor) {
   return {u.x * factor, u.y * factor, u.z * factor};
 }
 
-// k u, for the 3 × 3 tensor k stored row by row.
+} // namespace
+
+LinearTetrahedron linearTetrahedron(const TetrahedralMesh &mesh, const Tetrahedron &tetrahedron) {
+  std::array<Vector3, 4> corners{};
+  for (std::size_t corner = 0; corner < 4; ++corner) {
+    corners.at(corner) = mesh.nodes()[tetrahedron.nodes.at(corner)];
+  }
+  return linearTetrahedron(corners);
+}
+
 Vector3 times(const Tensor3 &k, const Vector3 &u) {
   const std::array<double, 9> &t = k.components;
   return {(t[0] * u.x) + (t[1] * u.y) + (t[2] * u.z), (t[3] * u.x) + (t[4] * u.y) + (t[5] * u.z),
           (t[6] * u.x) + (t[7] * u.y) + (t[8] * u.z)};
 }
-
-} // namespace
 
 LinearTetrahedron linearTetrahedron(const std::array<Vector3, 4> &corners) {
   const Vector3 e1 = minus(corners[1], corners[0]);
@@ -42,6 +51,15 @@ LinearTetrahedron linearTetrahedron(const std::array<Vector3, 4> &corners) {
   const Vector3 g3 = scaled(cross(e1, e2), 1.0 / sixVolume);
   const Vector3 g0{-(g1.x + g2.x + g3.x), -(g1.y + g2.y + g3.y), -(g1.z + g2.z + g3.z)};
   return {.volume = sixVolume / 6.0, .gradients = {g0, g1, g2, g3}};
+}
+
+Vector3 gradient(const LinearTetrahedron &element, const std::array<double, 4> &values) {
+  Vector3 sum{0.0, 0.0, 0.0};
+  for (std::size_t corner = 0; corner < 4; ++corner) {
+    const Vector3 term = scaled(element.gradients.at(corner), values.at(corner));
+    sum = {sum.x + term.x, sum.y + term.y, sum.z + term.z};
+  }
+  return sum;
 }
 
 ElementMatrix stiffnessMatrix(const LinearTetrahedron &element, const Tensor3 &coefficient) {
