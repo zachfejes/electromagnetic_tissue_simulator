@@ -50,6 +50,20 @@ TetrahedralMesh unitCube() {
                   .perturbation = {{.fraction = 0.2, .seed = 11}}});
 }
 
+// The unit cube in two layers along z, "lower" (z < 0.5) and "upper" (z > 0.5), 2 × 2 cells
+// across and 1 cell through each layer.
+TetrahedralMesh twoLayerCube() {
+  return ets::generateBoxMesh(
+      BoxMeshSpec{.minCorner = {0.0, 0.0, 0.0},
+                  .layerAxis = ets::Axis::Z,
+                  .layers = {{.name = "lower", .thickness = 0.5, .cells = 1},
+                             {.name = "upper", .thickness = 0.5, .cells = 1}},
+                  .crossSectionSize = {1.0, 1.0},
+                  .crossSectionCells = {2, 2},
+                  .transform = {},
+                  .perturbation = {}});
+}
+
 std::vector<double> nodalValuesOf(const TetrahedralMesh &mesh,
                                   double (*function)(const Vector3 &)) {
   std::vector<double> values;
@@ -162,6 +176,22 @@ TEST(FieldL2Error, MeasuresTheDifferenceFromTheExactField) {
       fieldL2Error(mesh, uniform,
                    [](const Vector3 &point) { return Vector3{1.0 + point.x, 2.0, point.z}; }),
       ROOT_FOURTEEN_THIRDS, EXACT_RELATIVE_TOLERANCE * ROOT_FOURTEEN_THIRDS);
+}
+
+TEST(FieldL2Error, TakesEachTetrahedronsOwnValue) {
+  const TetrahedralMesh mesh = twoLayerCube();
+  std::vector<Vector3> values;
+  for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+    values.push_back(mesh.regions()[tetrahedron.region].name == "upper" ? Vector3{3.0, 2.0, -1.0}
+                                                                        : Vector3{1.0, 0.0, 0.0});
+  }
+
+  // Against E = (1, 0, 0) only the upper half, of volume 1/2, is off, by (2, 2, −1), of squared
+  // length 9: the error is √(9 · 1/2) = 3 / √2. Every component differs between the layers, so
+  // taking any component from the wrong tetrahedron changes the result.
+  constexpr double EXPECTED_ERROR = 3.0 / std::numbers::sqrt2;
+  EXPECT_NEAR(fieldL2Error(mesh, values, [](const Vector3 &) { return Vector3{1.0, 0.0, 0.0}; }),
+              EXPECTED_ERROR, EXACT_RELATIVE_TOLERANCE * EXPECTED_ERROR);
 }
 
 } // namespace
