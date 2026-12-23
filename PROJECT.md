@@ -559,6 +559,7 @@ Justification for NFR-12 (D-61):
 - A test shows the error caused by the air box falling as the box grows (D-34).
 - PRs run validation on coarse meshes on every push; the rigorous tests run full refinement studies nightly on changed branches and on demand, and must pass before merging (D-38, D-50, D-51).
 - Validation meshes are generated in CI from committed `.geo` scripts and cached (D-47).
+- Refinement studies refine their coarsest mesh by careful nesting (D-163, the *Careful nesting* documentation page), and must reach the theoretical orders within 5% with smooth orders (D-164). Heavy tests may solve a proven symmetric reduction (D-165).
 - Before its release, every solver milestone has an assumptions and limits table in its design, checks the backward error of its linear solves, and publishes a documentation page with its formulation, assumptions, benchmarks and measured results, tied to a commit and CI run (D-144).
 
 ### Accuracy gaps
@@ -821,7 +822,8 @@ Each milestone is a set of PRs, each one test-first.
    5. Analytical validation benchmarks (D-143, plus the two-layer spheres of D-144 and the anisotropic ellipsoids of D-158) and refinement studies, in six PRs (D-158):
       - 5a. ✅ Gmsh in the CI images and the `.geo` → `.msh` build rules (three PRs: CI image; rendering image and CI digests; rigorous digest and build rules).
       - 5b. ✅ Concentric spheres, with the shared benchmark tools, the `ETS_RIGOROUS_TESTS` option and the reasoning page `docs/validation.md` (D-160).
-      - 5c. Two-layer spheres and the coaxial section.
+      - 5b2. Careful nesting (D-163 to D-165), in two PRs: the refiner `refineNested`, its surface projections and the *Careful nesting* documentation page; then slice 5b's study moved onto it, with D-164's criteria.
+      - 5c. Two-layer spheres and the coaxial section, on careful nesting; then the *Careful nesting* page updated with the committed studies' errors against Gmsh's `RefineMesh`, independent meshes and theory.
       - 5d. Sphere in an air box.
       - 5e. Anisotropic concentric ellipsoids.
       - 5f. The *Electrostatics: formulation, assumptions and validation* documentation page (D-144), grown from `docs/validation.md`, with each benchmark's convergence table and plot and ParaView pictures of each benchmark's solution rendered in the rigorous run and not compared with references (D-160).
@@ -862,6 +864,7 @@ Releases: 0.x at milestone boundaries; 1.0 when FR-1 to FR-10 are implemented an
   - *Real type-II behaviour:* a strongly nonlinear, hysteretic E–J power law with a critical current depending on B and T, and quench when T, J or B exceeds its critical value. That needs nonlinear (Newton) and time-domain solves, usually an H or T–A formulation, and electro-thermal coupling (D-138 rule 3).
 
   Relevant to tissue work through MRI magnets and the SQUID sensors of magnetoencephalography.
+- Careful-nesting refinement (D-163) in the library, so users can make their own nested refinement families from a coarse mesh; it is test support now. Would revise the "own mesher" item in [Out of scope](#out-of-scope).
 - Higher-order (curved) elements (S2 in [Accuracy gaps](#accuracy-gaps), D-162).
 - Gradient recovery, error estimation and adaptive refinement (S1, S3 and S4 in [Accuracy gaps](#accuracy-gaps), D-162).
 - Full-wave electromagnetics and time-domain transient solves.

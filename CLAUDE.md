@@ -63,6 +63,7 @@ Libraries: `ets::core` (target `ets_core`), `ets::physics` (target `ets_physics`
 - Public functions throw exceptions for invalid input; internal code uses debug assertions (D-36).
 - Every public item has Doxygen documentation. Physics code states the equations it implements (LaTeX, `@f$ ... @f$` or `@f[ ... @f]`) and how the code relates to them (NFR-5).
 - Every new source file must be added to its CMake target.
+- Refinement studies refine their coarsest Gmsh mesh by careful nesting (`ets::test::refineNested`, with every curved boundary and interface a projected surface region), never with independent meshes or Gmsh's `RefineMesh`; their criteria are D-164's (D-163, `docs/careful-nesting.md`). A heavy test may solve a symmetric part of its problem only once the reduction is proven (D-165).
 
 ## Coverage exclusions (D-7)
 

@@ -72,3 +72,5 @@ Every physics component documents the equations it implements and how the code r
 
 @ref validation explains how the solver is checked against problems with exact solutions, which
 error measures and convergence rates are required, and why each check and benchmark is there.
+@ref careful-nesting explains how the refinement studies' meshes are made, why, and how to make
+meshes for your own convergence study.
