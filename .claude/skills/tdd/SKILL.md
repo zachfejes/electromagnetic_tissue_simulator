@@ -15,6 +15,7 @@ If no slice is given above, take it from the user's request.
 - Do not write production implementation for any behavior in the vertical slice before the test for that behavior has been written and has failed for the right reason (see Red, step 3).
 - Do not begin the cycle until the vertical slice is fully defined (see Before You Start).
 - Do not alter a test during the Green phase.
+- Work one behavior at a time. Finish its Red -> Green -> Refactor cycle, and commit it, before writing the test for the next behavior. Never write the tests for several behaviors first and then implement them together: a test is only evidence when it fails against the code the earlier cycles left, and implementation written for a batch of tests is not driven by any one of them.
 - If a test cannot be written first, explain the specific blocker, stop, and ask the user how to proceed. Do not work around it on your own.
 
 ## Language and Framework References
@@ -53,12 +54,12 @@ If no reference matches, follow this skill as written. Use the project's own com
 
 ## Core Workflow
 
-Repeat Red -> Green -> Refactor for each behavior on the list until every behavior is covered.
+Repeat Red -> Green -> Refactor -> Commit for each behavior on the list, one behavior at a time, until every behavior is covered. A cycle covers one behavior: one test, or one parameterized test whose cases all exercise the same rule.
 
 ### Red
 
 1. Take the next behavior from the behavior list.
-2. Write or update the test for that behavior. Group tests by feature or domain behavior, and have each test cover one meaningful behavior.
+2. Write or update the test for that behavior, and only that behavior: do not write tests ahead for later items on the list. Group tests by feature or domain behavior, and have each test cover one meaningful behavior.
 3. Run the new or affected test and confirm that the failure is caused by missing or incorrect production behavior. Quote the failing output.
    - A syntax error, missing test module, broken test configuration, or unrelated environment failure is not a valid red result; resolve or report that problem first.
    - In typed languages, you may add the minimum stub, signature, or placeholder needed for the test to compile. The test must still fail on its assertion, not on compilation. Keep track of every stub so it can be replaced or removed during Verification.
@@ -87,6 +88,16 @@ Proceed to this phase only when the new or affected test passes and the nearest 
    3. Restore the production change.
    4. Run the test again and confirm it passes.
 5. Do not move on to the next behavior until the tests and production behavior are both stable.
+
+### Commit
+
+Proceed to this phase only when Refactor is complete and the nearest relevant test target is green.
+
+1. Commit the cycle as one commit: the test, the production code that made it pass, and any refactor. The commits are the evidence that the work was done test-first, one behavior at a time: a reviewer can check each cycle on its own. Every commit also builds and passes its tests, so the history can be bisected.
+2. Name the behavior in the commit subject. In the body, quote the Red result in a line or two (the failing assertion, or the named mutation the test failed against), and say what Green added.
+3. Do not commit a failing test on its own, and do not fold several cycles into one commit.
+4. Work done after the cycles gets its own commits: a test strengthened by the mutation check (with its red check), stub or scaffolding removal, documentation, and project-tracking updates.
+5. If the project's instructions forbid commits, or the work is not in version control, skip this phase and list the cycles in the report instead.
 
 ## Testing Guidance
 
@@ -122,6 +133,7 @@ After every behavior on the list is covered:
 
 ## Report
 
+- The cycle commits, one per behavior, in order (or, where commits were not possible, the cycles in order).
 - The complete requirement-to-test mapping for the vertical slice (from the behavior list).
 - Which tests were added or changed.
 - The behavior each test verifies.
