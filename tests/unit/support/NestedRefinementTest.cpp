@@ -3,6 +3,7 @@
 
 #include "NestedRefinement.hpp"
 
+#include "ets/core/MeshIndex.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
@@ -12,6 +13,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <map>
@@ -144,5 +146,58 @@ TEST(RefineNestedTetrahedra, PutsEachChildInItsParentsRegion) {
     EXPECT_EQ(refined.regions()[child.region].name, expectedRegion);
   }
 }
+
+struct ShortestDiagonalCase {
+  const char *name;
+  std::array<Vector3, 4> corners; // positively oriented
+};
+
+class RefineNestedOctahedron : public ::testing::TestWithParam<ShortestDiagonalCase> {};
+
+TEST_P(RefineNestedOctahedron, IsCutAlongItsShortestDiagonal) {
+  // The midpoints of the opposite edges (0, 0, 0)–(1, 1, 1) and (1, 0, 0)–(0, 1, 0): 0.5 m apart,
+  // against √5/2 m for the octahedron's other two diagonals.
+  const Coordinates diagonalStart{0.5, 0.5, 0.5};
+  const Coordinates diagonalEnd{0.5, 0.5, 0.0};
+  constexpr std::size_t TETRAHEDRA_AROUND_DIAGONAL = 4;
+  const ShortestDiagonalCase &input = GetParam();
+  const TetrahedralMesh mesh{{input.corners.begin(), input.corners.end()},
+                             {{{0, 1, 2, 3}, 0}},
+                             {},
+                             {{"solid", RegionKind::Volume, {}}}};
+
+  const TetrahedralMesh refined = refineNested(mesh, NO_PROJECTIONS);
+
+  const auto isAt = [&](ets::NodeIndex node, const Coordinates &position) {
+    const Vector3 &actual = refined.nodes()[node];
+    return Coordinates{actual.x, actual.y, actual.z} == position;
+  };
+  std::size_t aroundDiagonal = 0;
+  for (const Tetrahedron &child : refined.tetrahedra()) {
+    const bool hasStart =
+        std::ranges::any_of(child.nodes, [&](auto node) { return isAt(node, diagonalStart); });
+    const bool hasEnd =
+        std::ranges::any_of(child.nodes, [&](auto node) { return isAt(node, diagonalEnd); });
+    aroundDiagonal += hasStart && hasEnd ? 1 : 0;
+  }
+  EXPECT_EQ(aroundDiagonal, TETRAHEDRA_AROUND_DIAGONAL);
+}
+
+// The same tetrahedron with its corners in three orders, so the short diagonal joins the
+// midpoints of local edges 0–1 and 2–3, 0–2 and 1–3, or 0–3 and 1–2. Each order is an even
+// permutation of the others, so all three are positively oriented.
+INSTANTIATE_TEST_SUITE_P(
+    Cases, RefineNestedOctahedron,
+    ::testing::Values(
+        ShortestDiagonalCase{
+            "Edges01And23", {{{0.0, 0.0, 0.0}, {1.0, 1.0, 1.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}}}},
+        ShortestDiagonalCase{
+            "Edges02And13", {{{0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 1.0, 1.0}, {1.0, 0.0, 0.0}}}},
+        ShortestDiagonalCase{
+            "Edges03And12",
+            {{{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 1.0, 1.0}}}}),
+    [](const ::testing::TestParamInfo<ShortestDiagonalCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
 
 } // namespace

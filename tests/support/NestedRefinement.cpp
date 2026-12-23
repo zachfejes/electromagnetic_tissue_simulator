@@ -21,14 +21,17 @@ namespace {
 
 double signedVolume(const std::vector<Vector3> &nodes, const std::array<NodeIndex, 4> &corners) {
   const Vector3 &a = nodes[corners[0]];
-  const Vector3 ab{nodes[corners[1]].x - a.x, nodes[corners[1]].y - a.y,
-                   nodes[corners[1]].z - a.z};
-  const Vector3 ac{nodes[corners[2]].x - a.x, nodes[corners[2]].y - a.y,
-                   nodes[corners[2]].z - a.z};
-  const Vector3 ad{nodes[corners[3]].x - a.x, nodes[corners[3]].y - a.y,
-                   nodes[corners[3]].z - a.z};
+  const Vector3 ab{nodes[corners[1]].x - a.x, nodes[corners[1]].y - a.y, nodes[corners[1]].z - a.z};
+  const Vector3 ac{nodes[corners[2]].x - a.x, nodes[corners[2]].y - a.y, nodes[corners[2]].z - a.z};
+  const Vector3 ad{nodes[corners[3]].x - a.x, nodes[corners[3]].y - a.y, nodes[corners[3]].z - a.z};
   return (ab.x * ((ac.y * ad.z) - (ac.z * ad.y))) + (ab.y * ((ac.z * ad.x) - (ac.x * ad.z))) +
          (ab.z * ((ac.x * ad.y) - (ac.y * ad.x)));
+}
+
+double squaredDistance(const std::vector<Vector3> &nodes, const std::array<NodeIndex, 2> &ends) {
+  const Vector3 &a = nodes[ends[0]];
+  const Vector3 &b = nodes[ends[1]];
+  return ((b.x - a.x) * (b.x - a.x)) + ((b.y - a.y) * (b.y - a.y)) + ((b.z - a.z) * (b.z - a.z));
 }
 
 // Appends the tetrahedron with these corners in `region`, swapping two corners if needed so it
@@ -74,15 +77,30 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
     addPositive(tetrahedra, nodes, {m01, corner[1], m12, m13}, parent.region);
     addPositive(tetrahedra, nodes, {m02, m12, corner[2], m23}, parent.region);
     addPositive(tetrahedra, nodes, {m03, m13, m23, corner[3]}, parent.region);
-    // The inner octahedron, cut along the diagonal m02–m13 into four tetrahedra around it; the
-    // ring m01, m03, m23, m12 goes round the diagonal.
-    const std::array<NodeIndex, 4> ring{m01, m03, m23, m12};
+    // The inner octahedron has three diagonals, each joining the midpoints of two opposite
+    // edges. It is cut into four tetrahedra around the shortest one; the ends of the other two
+    // diagonals, taken alternately, form the ring around it.
+    const std::array<std::array<NodeIndex, 2>, 3> diagonals{{{m01, m23}, {m02, m13}, {m03, m12}}};
+    std::size_t shortest = 0;
+    for (std::size_t candidate = 1; candidate < diagonals.size(); ++candidate) {
+      if (squaredDistance(nodes, diagonals[candidate]) <
+          squaredDistance(nodes, diagonals[shortest])) {
+        shortest = candidate;
+      }
+    }
+    const auto &firstOther = diagonals[(shortest + 1) % 3];
+    const auto &secondOther = diagonals[(shortest + 2) % 3];
+    const std::array<NodeIndex, 4> ring{firstOther[0], secondOther[0], firstOther[1],
+                                        secondOther[1]};
+    const auto &axis = diagonals[shortest];
     for (std::size_t step = 0; step < ring.size(); ++step) {
-      addPositive(tetrahedra, nodes, {m02, m13, ring[step], ring[(step + 1) % ring.size()]},
+      addPositive(tetrahedra, nodes, {axis[0], axis[1], ring[step], ring[(step + 1) % ring.size()]},
                   parent.region);
     }
   }
-  return {std::move(nodes), std::move(tetrahedra), {},
+  return {std::move(nodes),
+          std::move(tetrahedra),
+          {},
           std::vector<Region>(mesh.regions().begin(), mesh.regions().end())};
 }
 
