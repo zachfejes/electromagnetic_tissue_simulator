@@ -74,4 +74,11 @@ TEST(ConcentricSpheres, EnergyIsHalfTheInnerChargeTimesTheVoltage) {
               DISCRETE_IDENTITY_TOLERANCE * halfChargeTimesVoltage);
 }
 
+TEST(ConcentricSpheres, EnergyIsHalfTheExactCapacitanceTimesTheVoltageSquared) {
+  const double exactEnergy =
+      0.5 * spheres::exactCapacitance() * spheres::VOLTAGE * spheres::VOLTAGE;
+
+  EXPECT_NEAR(coarse().solution.energy, exactEnergy, CAPACITANCE_ERROR_BOUND * exactEnergy);
+}
+
 } // namespace
