@@ -13,7 +13,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 | Run all tests | `ctest --preset clang` (or `gcc`) |
 | Run one test executable, filtered | `./build/clang/tests/ets_unit_tests --gtest_filter='LibraryVersion.*'` |
 | Run tests by CTest name or label | `ctest --preset clang -R '<regex>'`, `ctest --preset clang -L unit` |
-| Rigorous tests (refinement studies, benchmarks, rendering and ParaView field-reading tests) | `ctest --preset clang -L rigorous`; on a PR, add the `run-rigorous` label (required before merging). The rendering and field-reading tests need `pvbatch`, so they run only in the rendering image (`docker/render/`) |
+| Rigorous tests (refinement studies, benchmarks, rendering and ParaView field-reading tests) | `cmake --preset clang -DETS_RIGOROUS_TESTS=ON && cmake --build --preset clang && ctest --preset clang -L rigorous` (the option registers the refinement studies, whose finest solves take minutes; D-160); on a PR, add the `run-rigorous` label (required before merging). The rendering and field-reading tests need `pvbatch`, so they run only in the rendering image (`docker/render/`) |
 | Update the rendering test's reference image (in the rendering image; review it in the PR) | `cmake --build --preset clang --target update-render-reference` |
 | Configure without Gmsh (skips the validation tests, whose meshes Gmsh 4.15.2 makes from `.geo` scripts at build time; D-159) | `cmake --preset clang -DETS_BUILD_VALIDATION_TESTS=OFF` |
 | Tests under AddressSanitizer and UndefinedBehaviorSanitizer | `cmake --preset sanitizers && cmake --build --preset sanitizers && ctest --preset sanitizers` |
@@ -37,7 +37,7 @@ include/ets/<library>/   public headers (installed)
 src/<library>/           implementation, plus generated-file templates (*.in)
 tests/unit/<library>/    unit tests, one <ClassName>Test.cpp per source file
 tests/integration/       end-to-end tests chaining several parts of the library
-tests/validation/        analytical benchmarks on Gmsh meshes; meshes/ holds their .geo scripts
+tests/validation/        analytical benchmarks on Gmsh meshes; meshes/ holds their .geo scripts; docs/validation.md explains every check
 tests/support/           test-only helpers shared by the test executables
 tests/fixtures/          test input files, and reviewed expected output files
 cmake/                   CMake modules (compiler options, dependencies, install)
