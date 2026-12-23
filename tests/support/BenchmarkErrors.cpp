@@ -34,6 +34,8 @@ double volume(const std::array<Vector3, 4> &corner) {
          6.0;
 }
 
+bool positiveFinite(double value) { return std::isfinite(value) && value > 0.0; }
+
 } // namespace
 
 double meanElementSize(const TetrahedralMesh &mesh) {
@@ -45,6 +47,11 @@ double meanElementSize(const TetrahedralMesh &mesh) {
 }
 
 double observedOrder(double coarseError, double fineError, double coarseSize, double fineSize) {
+  if (!positiveFinite(coarseError) || !positiveFinite(fineError) || !positiveFinite(coarseSize) ||
+      !positiveFinite(fineSize) || coarseSize == fineSize) {
+    throw std::invalid_argument("observedOrder: errors and sizes must be positive and finite, "
+                                "and the sizes must differ");
+  }
   return std::log(coarseError / fineError) / std::log(coarseSize / fineSize);
 }
 

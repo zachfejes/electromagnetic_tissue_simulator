@@ -61,4 +61,40 @@ TEST(ObservedOrder, IsTheLogarithmOfTheErrorRatioOverTheSizeRatio) {
   EXPECT_NEAR(observedOrder(0.27, 0.01, 0.3, 0.1), 3.0, EXACT_ABSOLUTE_TOLERANCE);
 }
 
+struct RejectedOrderCase {
+  const char *name;
+  double coarseError;
+  double fineError;
+  double coarseSize;
+  double fineSize;
+};
+
+class ObservedOrderRejects : public ::testing::TestWithParam<RejectedOrderCase> {};
+
+TEST_P(ObservedOrderRejects, InputsWithNoOrder) {
+  const RejectedOrderCase &input = GetParam();
+
+  EXPECT_THROW(static_cast<void>(observedOrder(input.coarseError, input.fineError, input.coarseSize,
+                                               input.fineSize)),
+               std::invalid_argument);
+}
+
+constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
+constexpr double INFINITE = std::numeric_limits<double>::infinity();
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ObservedOrderRejects,
+    ::testing::Values(RejectedOrderCase{"ZeroCoarseError", 0.0, 1e-3, 0.2, 0.1},
+                      RejectedOrderCase{"NegativeFineError", 4e-3, -1e-3, 0.2, 0.1},
+                      RejectedOrderCase{"NaNCoarseError", NOT_A_NUMBER, 1e-3, 0.2, 0.1},
+                      RejectedOrderCase{"InfiniteFineError", 4e-3, INFINITE, 0.2, 0.1},
+                      RejectedOrderCase{"ZeroCoarseSize", 4e-3, 1e-3, 0.0, 0.1},
+                      RejectedOrderCase{"NegativeFineSize", 4e-3, 1e-3, 0.2, -0.1},
+                      RejectedOrderCase{"InfiniteCoarseSize", 4e-3, 1e-3, INFINITE, 0.1},
+                      RejectedOrderCase{"NaNFineSize", 4e-3, 1e-3, 0.2, NOT_A_NUMBER},
+                      RejectedOrderCase{"EqualSizes", 4e-3, 1e-3, 0.1, 0.1}),
+    [](const ::testing::TestParamInfo<RejectedOrderCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
+
 } // namespace
