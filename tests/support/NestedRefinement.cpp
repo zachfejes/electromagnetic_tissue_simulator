@@ -1,15 +1,79 @@
 #include "NestedRefinement.hpp"
 
+#include "ets/core/MeshIndex.hpp"
+#include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
+#include "ets/core/Triangle.hpp"
+#include "ets/core/Vector3.hpp"
 
+#include <array>
+#include <cstddef>
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace ets::test {
 
+namespace {
+
+double signedVolume(const std::vector<Vector3> &nodes, const std::array<NodeIndex, 4> &corners) {
+  const Vector3 &a = nodes[corners[0]];
+  const Vector3 ab{nodes[corners[1]].x - a.x, nodes[corners[1]].y - a.y,
+                   nodes[corners[1]].z - a.z};
+  const Vector3 ac{nodes[corners[2]].x - a.x, nodes[corners[2]].y - a.y,
+                   nodes[corners[2]].z - a.z};
+  const Vector3 ad{nodes[corners[3]].x - a.x, nodes[corners[3]].y - a.y,
+                   nodes[corners[3]].z - a.z};
+  return (ab.x * ((ac.y * ad.z) - (ac.z * ad.y))) + (ab.y * ((ac.z * ad.x) - (ac.x * ad.z))) +
+         (ab.z * ((ac.x * ad.y) - (ac.y * ad.x)));
+}
+
+// Appends the tetrahedron with these corners in `region`, swapping two corners if needed so it
+// is positively oriented.
+void addPositive(std::vector<Tetrahedron> &tetrahedra, const std::vector<Vector3> &nodes,
+                 std::array<NodeIndex, 4> corners, RegionIndex region) {
+  if (signedVolume(nodes, corners) < 0.0) {
+    std::swap(corners[2], corners[3]);
+  }
+  tetrahedra.push_back({corners, region});
+}
+
+} // namespace
+
 TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
                              const std::map<std::string, SurfaceProjection> & /*projections*/) {
-  return mesh;
+  std::vector<Vector3> nodes(mesh.nodes().begin(), mesh.nodes().end());
+  std::vector<Tetrahedron> tetrahedra;
+  for (const Tetrahedron &parent : mesh.tetrahedra()) {
+    const auto midpoint = [&](std::size_t first, std::size_t second) {
+      const Vector3 &a = nodes[parent.nodes[first]];
+      const Vector3 &b = nodes[parent.nodes[second]];
+      nodes.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0});
+      return static_cast<NodeIndex>(nodes.size() - 1);
+    };
+    const NodeIndex m01 = midpoint(0, 1);
+    const NodeIndex m02 = midpoint(0, 2);
+    const NodeIndex m03 = midpoint(0, 3);
+    const NodeIndex m12 = midpoint(1, 2);
+    const NodeIndex m13 = midpoint(1, 3);
+    const NodeIndex m23 = midpoint(2, 3);
+    const auto &corner = parent.nodes;
+    addPositive(tetrahedra, nodes, {corner[0], m01, m02, m03}, parent.region);
+    addPositive(tetrahedra, nodes, {m01, corner[1], m12, m13}, parent.region);
+    addPositive(tetrahedra, nodes, {m02, m12, corner[2], m23}, parent.region);
+    addPositive(tetrahedra, nodes, {m03, m13, m23, corner[3]}, parent.region);
+    // The inner octahedron, cut along the diagonal m02–m13 into four tetrahedra around it; the
+    // ring m01, m03, m23, m12 goes round the diagonal.
+    const std::array<NodeIndex, 4> ring{m01, m03, m23, m12};
+    for (std::size_t step = 0; step < ring.size(); ++step) {
+      addPositive(tetrahedra, nodes, {m02, m13, ring[step], ring[(step + 1) % ring.size()]},
+                  parent.region);
+    }
+  }
+  return {std::move(nodes), std::move(tetrahedra), {},
+          std::vector<Region>(mesh.regions().begin(), mesh.regions().end())};
 }
 
 } // namespace ets::test

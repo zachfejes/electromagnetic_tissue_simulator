@@ -30,6 +30,19 @@ using ets::test::SurfaceProjection;
 
 const std::map<std::string, SurfaceProjection> NO_PROJECTIONS{};
 
+// Volumes and positions here are sums and products of a few numbers of order 1, so rounding
+// leaves them within a few units in the last place (about 1e-16) of the exact values.
+constexpr double ROUNDING_TOLERANCE = 1e-14;
+
+// The tetrahedron (0, 0, 0), (2, 0, 0), (0, 3, 0), (0, 0, 4), of volume 2 · 3 · 4 / 6 = 4 m³, in
+// region "solid".
+TetrahedralMesh oneTetrahedron() {
+  return {{{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}, {0.0, 3.0, 0.0}, {0.0, 0.0, 4.0}},
+          {{{0, 1, 2, 3}, 0}},
+          {},
+          {{"solid", RegionKind::Volume, {}}}};
+}
+
 // Two tetrahedra sharing the face (1, 2, 3): "lower" (0, 1, 2, 3) and "upper" (1, 2, 3, 4), both
 // positively oriented, with 5 nodes and 9 edges.
 TetrahedralMesh twoTetrahedra() {
@@ -37,6 +50,20 @@ TetrahedralMesh twoTetrahedra() {
           {{{0, 1, 2, 3}, 0}, {{1, 2, 3, 4}, 1}},
           {},
           {{"lower", RegionKind::Volume, {}}, {"upper", RegionKind::Volume, {}}}};
+}
+
+// The signed volume of a tetrahedron, (b − a) · ((c − a) × (d − a)) / 6, in m³.
+double signedVolume(const TetrahedralMesh &mesh, const Tetrahedron &tetrahedron) {
+  const Vector3 &a = mesh.nodes()[tetrahedron.nodes[0]];
+  const Vector3 &b = mesh.nodes()[tetrahedron.nodes[1]];
+  const Vector3 &c = mesh.nodes()[tetrahedron.nodes[2]];
+  const Vector3 &d = mesh.nodes()[tetrahedron.nodes[3]];
+  const Vector3 ab{b.x - a.x, b.y - a.y, b.z - a.z};
+  const Vector3 ac{c.x - a.x, c.y - a.y, c.z - a.z};
+  const Vector3 ad{d.x - a.x, d.y - a.y, d.z - a.z};
+  return (ab.x * ((ac.y * ad.z) - (ac.z * ad.y)) + ab.y * ((ac.z * ad.x) - (ac.x * ad.z)) +
+          ab.z * ((ac.x * ad.y) - (ac.y * ad.x))) /
+         6.0;
 }
 
 void expectSamePosition(const Vector3 &actual, const Vector3 &expected) {
@@ -54,6 +81,18 @@ TEST(RefineNestedNodes, KeepsEveryCoarseNodeAtItsIndexAndPosition) {
   ASSERT_GE(refined.nodes().size(), expectedCoarseNodes.size());
   for (std::size_t node = 0; node < expectedCoarseNodes.size(); ++node) {
     expectSamePosition(refined.nodes()[node], expectedCoarseNodes[node]);
+  }
+}
+
+TEST(RefineNestedTetrahedra, SplitsEachTetrahedronIntoEightOfAnEighthOfItsVolume) {
+  constexpr std::size_t EXPECTED_CHILDREN = 8;
+  constexpr double EXPECTED_CHILD_VOLUME = 0.5;
+
+  const TetrahedralMesh refined = refineNested(oneTetrahedron(), NO_PROJECTIONS);
+
+  ASSERT_EQ(refined.tetrahedra().size(), EXPECTED_CHILDREN);
+  for (const Tetrahedron &child : refined.tetrahedra()) {
+    EXPECT_NEAR(signedVolume(refined, child), EXPECTED_CHILD_VOLUME, ROUNDING_TOLERANCE);
   }
 }
 
