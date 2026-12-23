@@ -502,6 +502,26 @@ TEST(ElectrostaticSolver, GivesEachPlateOfAParallelPlateCapacitorItsCharge) {
   EXPECT_NEAR(solution.surfaceCharges.at("zmax"), -charge, EXACT_CHARGE_TOLERANCE * charge);
 }
 
+TEST(ElectrostaticSolver, CountsTheChargeOfTheMeshsFirstBoundaryTriangle) {
+  // The parallel-plate capacitor above, on the patch test's slab, whose only surfaces are its
+  // plates, so its first boundary triangle lies on the charged bottom plate zmin. A charge loop
+  // that skipped the first triangle would lose that triangle's share of the charge, which on the
+  // box mesh above lies on a Natural face and goes unnoticed.
+  const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
+  const TetrahedralMesh mesh = tiltedSlab(0.003);
+  const MaterialAssignment materials(mesh,
+                                     {dielectric("slab", rotatedDiagonal(r, {2.0, 3.0, 5.0}))});
+  ASSERT_EQ(mesh.regions()[mesh.boundaryTriangles()[0].region].name, "zmin");
+
+  const ElectrostaticSolution solution = ets::solveElectrostatics(
+      mesh, materials, STATIC_POINT,
+      {{"zmin", FixedPotential{.voltage = 1.5}}, {"zmax", FixedPotential{.voltage = -0.5}}});
+
+  const double capacitance = ets::VACUUM_PERMITTIVITY * 5.0 * (0.004 * 0.005) / 0.003; // F
+  const double charge = capacitance * 2.0;                                             // C
+  EXPECT_NEAR(solution.surfaceCharges.at("zmin"), charge, EXACT_CHARGE_TOLERANCE * charge);
+}
+
 TEST(ElectrostaticSolver, SharesTheChargeOfNodesOnTwoSurfacesByArea) {
   // The top plate of a parallel-plate capacitor split into two surfaces, both at 0 V, which share
   // the nodes along the dividing line. The field is uniform, so the surface charge density
