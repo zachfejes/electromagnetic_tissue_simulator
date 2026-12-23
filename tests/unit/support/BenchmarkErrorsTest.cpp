@@ -28,6 +28,7 @@ using ets::Vector3;
 using ets::test::l2Norm;
 using ets::test::meanElementSize;
 using ets::test::observedOrder;
+using ets::test::potentialL2Error;
 
 // The degree-5 rule integrates every polynomial of degree at most 5 exactly, so only rounding
 // separates these results from the closed forms: a few hundred terms of size 1e-2, each
@@ -112,6 +113,15 @@ TEST(L2Norm, IntegratesTheSquaredLengthOfAVectorFunction) {
   EXPECT_NEAR(
       l2Norm(unitCube(), [](const Vector3 &point) { return Vector3{point.x, 2.0, point.z}; }),
       ROOT_FOURTEEN_THIRDS, EXACT_RELATIVE_TOLERANCE * ROOT_FOURTEEN_THIRDS);
+}
+
+TEST(PotentialL2Error, MeasuresTheDifferenceFromTheExactPotential) {
+  const TetrahedralMesh mesh = unitCube();
+  const std::vector<double> zero(mesh.nodes().size(), 0.0);
+
+  // φ_h = 0 against φ = x²: the error is √(∫ x⁴ dV).
+  EXPECT_NEAR(potentialL2Error(mesh, zero, [](const Vector3 &point) { return point.x * point.x; }),
+              ROOT_ONE_FIFTH, EXACT_RELATIVE_TOLERANCE * ROOT_ONE_FIFTH);
 }
 
 } // namespace

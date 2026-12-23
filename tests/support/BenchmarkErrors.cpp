@@ -140,6 +140,11 @@ double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function) {
       }));
 }
 
+double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> /*nodalValues*/,
+                        const ScalarFunction &exact) {
+  return l2Norm(mesh, exact);
+}
+
 double meanElementSize(const TetrahedralMesh &mesh) {
   double total = 0.0;
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {

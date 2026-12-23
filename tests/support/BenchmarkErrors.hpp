@@ -27,6 +27,13 @@ double l2Norm(const TetrahedralMesh &mesh, const ScalarFunction &function);
 /// @f$, integrated like the scalar one.
 double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function);
 
+/// The L² error of a first-order potential, @f$ \| \varphi_h - \varphi \|_{L^2(\Omega)} @f$,
+/// in V·m^(3/2): @f$ \varphi_h @f$ is linear in each tetrahedron through `nodalValues`
+/// (indexed by node), and @f$ \varphi @f$ is `exact`. Throws `std::invalid_argument` unless there
+/// is one value per node.
+double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
+                        const ScalarFunction &exact);
+
 /// The mesh's mean element size, in m: @f$ h = (|\Omega_h| / N)^{1/3} @f$, the edge of a cube
 /// with a tetrahedron's mean volume. It halves when every element is split into eight, so it
 /// suits rates on unstructured meshes, whose largest edge says little about the rest.
