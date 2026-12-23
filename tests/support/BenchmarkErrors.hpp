@@ -13,6 +13,16 @@
 
 namespace ets::test {
 
+/// A scalar function of position (position in m).
+using ScalarFunction = std::function<double(const Vector3 &)>;
+/// A vector function of position (position in m).
+using VectorFunction = std::function<Vector3(const Vector3 &)>;
+
+/// The L² norm of `function` over the mesh, @f$ (\int_\Omega f^2\, dV)^{1/2} @f$, in the
+/// function's unit times m^(3/2). Integrated on each tetrahedron with the degree-5
+/// Grundmann–Möller rule.
+double l2Norm(const TetrahedralMesh &mesh, const ScalarFunction &function);
+
 /// The mesh's mean element size, in m: @f$ h = (|\Omega_h| / N)^{1/3} @f$, the edge of a cube
 /// with a tetrahedron's mean volume. It halves when every element is split into eight, so it
 /// suits rates on unstructured meshes, whose largest edge says little about the rest.

@@ -25,6 +25,7 @@ using ets::BoxMeshSpec;
 using ets::TetrahedralMesh;
 using ets::Tetrahedron;
 using ets::Vector3;
+using ets::test::l2Norm;
 using ets::test::meanElementSize;
 using ets::test::observedOrder;
 
@@ -46,6 +47,9 @@ TetrahedralMesh unitCube() {
                   .transform = {},
                   .perturbation = {{.fraction = 0.2, .seed = 11}}});
 }
+
+// √(∫ x⁴ dV) over the unit cube = √(1/5).
+constexpr double ROOT_ONE_FIFTH = 0.4472135954999579;
 
 TEST(MeanElementSize, IsTheCubeRootOfTheMeanTetrahedronVolume) {
   // 3 × 3 × 3 cells of 6 tetrahedra fill a volume of 1: h = (1/162)^(1/3).
@@ -96,5 +100,10 @@ INSTANTIATE_TEST_SUITE_P(
     [](const ::testing::TestParamInfo<RejectedOrderCase> &testCase) {
       return std::string(testCase.param.name);
     });
+
+TEST(L2Norm, IntegratesTheSquareOfAScalarFunction) {
+  EXPECT_NEAR(l2Norm(unitCube(), [](const Vector3 &point) { return point.x * point.x; }),
+              ROOT_ONE_FIFTH, EXACT_RELATIVE_TOLERANCE * ROOT_ONE_FIFTH);
+}
 
 } // namespace
