@@ -1,0 +1,58 @@
+// Projections onto exact surfaces for careful nesting (D-163), checked on points whose
+// projections can be written out.
+
+#include "SurfaceProjections.hpp"
+
+#include "ets/core/Vector3.hpp"
+
+#include <gtest/gtest.h>
+
+#include <string>
+
+namespace {
+
+using ets::Vector3;
+using ets::test::projectOntoSphere;
+
+// The projections take a square root and a few products of numbers of order 1, so rounding
+// leaves them within a few units in the last place (about 1e-15) of the exact values.
+constexpr double ROUNDING_TOLERANCE = 1e-14;
+
+void expectNear(const Vector3 &actual, const Vector3 &expected) {
+  EXPECT_NEAR(actual.x, expected.x, ROUNDING_TOLERANCE);
+  EXPECT_NEAR(actual.y, expected.y, ROUNDING_TOLERANCE);
+  EXPECT_NEAR(actual.z, expected.z, ROUNDING_TOLERANCE);
+}
+
+struct ProjectionCase {
+  const char *name;
+  Vector3 point;
+  Vector3 expected;
+};
+
+std::string caseName(const ::testing::TestParamInfo<ProjectionCase> &testCase) {
+  return testCase.param.name;
+}
+
+// A sphere of radius 2 m about (1, 2, 3) m.
+const Vector3 SPHERE_CENTRE{1.0, 2.0, 3.0};
+constexpr double SPHERE_RADIUS = 2.0;
+
+class ProjectOntoSphere : public ::testing::TestWithParam<ProjectionCase> {};
+
+TEST_P(ProjectOntoSphere, MovesAPointAlongItsRayFromTheCentreToTheSphere) {
+  const ProjectionCase &input = GetParam();
+
+  expectNear(projectOntoSphere(SPHERE_CENTRE, SPHERE_RADIUS)(input.point), input.expected);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ProjectOntoSphere,
+    ::testing::Values(
+        // 5 m from the centre along (0.6, 0.8, 0): to the centre plus 2 × (0.6, 0.8, 0).
+        ProjectionCase{"Outside", {4.0, 6.0, 3.0}, {2.2, 3.6, 3.0}},
+        // 0.5 m from the centre along (0, 0, -1): to the centre plus 2 × (0, 0, -1).
+        ProjectionCase{"Inside", {1.0, 2.0, 2.5}, {1.0, 2.0, 1.0}}),
+    caseName);
+
+} // namespace

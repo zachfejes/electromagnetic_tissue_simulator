@@ -1,0 +1,27 @@
+#include "SurfaceProjections.hpp"
+
+#include "NestedRefinement.hpp"
+
+#include "ets/core/Vector3.hpp"
+
+#include <cmath>
+#include <stdexcept>
+
+namespace ets::test {
+
+SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
+  return [centre, radius](const Vector3 &point) {
+    const Vector3 offset{point.x - centre.x, point.y - centre.y, point.z - centre.z};
+    const double scale =
+        radius / std::sqrt((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    return Vector3{centre.x + (scale * offset.x), centre.y + (scale * offset.y),
+                   centre.z + (scale * offset.z)};
+  };
+}
+
+SurfaceProjection projectOntoCylinder(const Vector3 & /*axisPoint*/,
+                                      const Vector3 & /*axisDirection*/, double /*radius*/) {
+  throw std::logic_error("Not implemented: projectOntoCylinder");
+}
+
+} // namespace ets::test
