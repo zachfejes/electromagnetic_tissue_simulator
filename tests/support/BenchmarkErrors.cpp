@@ -121,6 +121,14 @@ double integrate(const TetrahedralMesh &mesh, const Integrand &integrand) {
   return total;
 }
 
+void requireCount(std::size_t actual, std::size_t expected, const char *function,
+                  const char *what) {
+  if (actual != expected) {
+    throw std::invalid_argument(std::string(function) + ": expected " + std::to_string(expected) +
+                                " " + what + ", got " + std::to_string(actual));
+  }
+}
+
 bool positiveFinite(double value) { return std::isfinite(value) && value > 0.0; }
 
 } // namespace
@@ -142,6 +150,7 @@ double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function) {
 
 double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
                         const ScalarFunction &exact) {
+  requireCount(nodalValues.size(), mesh.nodes().size(), "potentialL2Error", "nodal values");
   const auto tetrahedra = mesh.tetrahedra();
   return std::sqrt(integrate(
       mesh, [&](std::size_t index, const std::array<double, 4> &lambda, const Vector3 &point) {
@@ -166,6 +175,7 @@ double fieldL2Error(const TetrahedralMesh &mesh, std::span<const Vector3> elemen
 
 double maxNodalError(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
                      const ScalarFunction &exact) {
+  requireCount(nodalValues.size(), mesh.nodes().size(), "maxNodalError", "nodal values");
   double largest = 0.0;
   const auto nodes = mesh.nodes();
   for (std::size_t node = 0; node < nodes.size(); ++node) {

@@ -206,4 +206,12 @@ TEST(MaxNodalError, IsTheLargestDifferenceAtAnyNode) {
   EXPECT_NEAR(maxNodalError(mesh, values, xOf), 0.5, EXACT_ABSOLUTE_TOLERANCE);
 }
 
+TEST(BenchmarkErrors, RejectNodalValuesThatAreNotOnePerNode) {
+  const TetrahedralMesh mesh = unitCube();
+  const std::vector<double> tooFew(mesh.nodes().size() - 1, 0.0);
+
+  EXPECT_THROW(static_cast<void>(potentialL2Error(mesh, tooFew, xOf)), std::invalid_argument);
+  EXPECT_THROW(static_cast<void>(maxNodalError(mesh, tooFew, xOf)), std::invalid_argument);
+}
+
 } // namespace
