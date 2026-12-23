@@ -1,0 +1,55 @@
+// The validation benchmarks' error measures (D-160), checked on the unit cube, where every
+// integral of a polynomial of degree at most 5 has a closed form.
+
+#include "BenchmarkErrors.hpp"
+
+#include "ets/core/BoxMeshGenerator.hpp"
+#include "ets/core/BoxMeshSpec.hpp"
+#include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Tetrahedron.hpp"
+#include "ets/core/Vector3.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <cstddef>
+#include <limits>
+#include <numbers>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+using ets::BoxMeshSpec;
+using ets::TetrahedralMesh;
+using ets::Tetrahedron;
+using ets::Vector3;
+using ets::test::meanElementSize;
+
+// The degree-5 rule integrates every polynomial of degree at most 5 exactly, so only rounding
+// separates these results from the closed forms: a few hundred terms of size 1e-2, each
+// rounded to 1e-16. Measured: at most 2.2e-16 relative and 3.1e-16 absolute.
+constexpr double EXACT_RELATIVE_TOLERANCE = 1e-14;
+
+// The unit cube [0, 1]³ in 3 × 3 × 3 cells, with its interior nodes moved by up to 0.2 of a cell
+// (seed 11), so the tetrahedra are irregular but still fill the cube exactly (D-82).
+TetrahedralMesh unitCube() {
+  return ets::generateBoxMesh(
+      BoxMeshSpec{.minCorner = {0.0, 0.0, 0.0},
+                  .layerAxis = ets::Axis::Z,
+                  .layers = {{.name = "cube", .thickness = 1.0, .cells = 3}},
+                  .crossSectionSize = {1.0, 1.0},
+                  .crossSectionCells = {3, 3},
+                  .transform = {},
+                  .perturbation = {{.fraction = 0.2, .seed = 11}}});
+}
+
+TEST(MeanElementSize, IsTheCubeRootOfTheMeanTetrahedronVolume) {
+  // 3 × 3 × 3 cells of 6 tetrahedra fill a volume of 1: h = (1/162)^(1/3).
+  constexpr double EXPECTED_SIZE = 0.18344040271636816;
+
+  EXPECT_NEAR(meanElementSize(unitCube()), EXPECTED_SIZE, EXACT_RELATIVE_TOLERANCE * EXPECTED_SIZE);
+}
+
+} // namespace
