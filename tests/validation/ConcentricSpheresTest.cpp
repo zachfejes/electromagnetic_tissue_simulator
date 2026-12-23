@@ -9,12 +9,19 @@
 // job would.
 
 #include "ConcentricSpheres.hpp"
+#include "ElectrostaticTestMeshes.hpp"
 #include "ValidationMeshes.hpp"
 
+#include "ets/physics/MaterialAssignment.hpp"
+#include "ets/physics/Tensor3.hpp"
+#include "ets/solvers/CapacitanceMatrix.hpp"
+#include "ets/solvers/FixedPotential.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -79,6 +86,21 @@ TEST(ConcentricSpheres, EnergyIsHalfTheExactCapacitanceTimesTheVoltageSquared) {
       0.5 * spheres::exactCapacitance() * spheres::VOLTAGE * spheres::VOLTAGE;
 
   EXPECT_NEAR(coarse().solution.energy, exactEnergy, CAPACITANCE_ERROR_BOUND * exactEnergy);
+}
+
+TEST(ConcentricSpheres, CapacitanceMatrixGivesTheExactCapacitance) {
+  const spheres::Solved solved = coarse();
+  const ets::MaterialAssignment materials(
+      solved.mesh, {ets::test::dielectric(
+                       "dielectric", ets::Tensor3::isotropic(spheres::RELATIVE_PERMITTIVITY))});
+  const std::vector<std::string> terminals{"inner"};
+
+  const ets::CapacitanceMatrix matrix =
+      ets::capacitanceMatrix(solved.mesh, materials, ets::test::STATIC_POINT, terminals,
+                             {{"outer", ets::FixedPotential{.voltage = 0.0}}});
+
+  EXPECT_NEAR(matrix.at("inner", "inner"), spheres::exactCapacitance(),
+              CAPACITANCE_ERROR_BOUND * spheres::exactCapacitance());
 }
 
 } // namespace
