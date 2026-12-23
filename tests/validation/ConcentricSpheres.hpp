@@ -37,11 +37,16 @@ constexpr double OUTER_RADIUS = 2.0e-3;
 constexpr double RELATIVE_PERMITTIVITY = 4.0;
 /// Potential of the inner sphere, in V: not 1, so a lost V shows in φ, E, Q and W.
 constexpr double VOLTAGE = 2.5;
+/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the exact
+/// solution shares nothing with the code under test.
+constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 
 /// The exact potential φ(x), in V, at a position in m.
 double exactPotential(const Vector3 &position);
 /// The exact field E(x), in V/m, at a position in m.
 Vector3 exactField(const Vector3 &position);
+/// The exact capacitance C = 4π ε₀ εᵣ r₁ r₂ / (r₂ − r₁), in F.
+double exactCapacitance();
 
 /// A mesh of the shell and the solution on it.
 struct Solved {

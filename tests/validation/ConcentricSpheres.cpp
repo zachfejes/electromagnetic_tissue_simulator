@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <numbers>
 #include <utility>
 
 namespace ets::test::spheres {
@@ -38,6 +39,11 @@ Vector3 exactField(const Vector3 &position) {
   const double r = radius(position);
   const double scale = strength() / (r * r * r);
   return {scale * position.x, scale * position.y, scale * position.z};
+}
+
+double exactCapacitance() {
+  return 4.0 * std::numbers::pi * VACUUM_PERMITTIVITY * RELATIVE_PERMITTIVITY * INNER_RADIUS *
+         OUTER_RADIUS / (OUTER_RADIUS - INNER_RADIUS);
 }
 
 Solved solve(const std::filesystem::path &meshFile) {

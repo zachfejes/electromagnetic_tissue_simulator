@@ -28,6 +28,7 @@ spheres::Solved coarse() {
 // nodal 3.957e-2.
 constexpr double POTENTIAL_ERROR_BOUND = 6.1e-2;
 constexpr double FIELD_ERROR_BOUND = 2.9e-1;
+constexpr double CAPACITANCE_ERROR_BOUND = 3.3e-2;
 constexpr double NODAL_ERROR_BOUND = 4.4e-2;
 
 TEST(ConcentricSpheres, PotentialIsCloseToTheExactPotentialInL2) {
@@ -40,6 +41,14 @@ TEST(ConcentricSpheres, FieldIsCloseToTheExactFieldInL2) {
 
 TEST(ConcentricSpheres, NodalPotentialsAreCloseToTheExactPotential) {
   EXPECT_LT(spheres::errorsOf(coarse()).nodalPotential, NODAL_ERROR_BOUND);
+}
+
+TEST(ConcentricSpheres, InnerSphereChargeIsTheExactCapacitanceTimesTheVoltage) {
+  const spheres::Solved solved = coarse();
+  const double exactCharge = spheres::exactCapacitance() * spheres::VOLTAGE;
+
+  EXPECT_NEAR(solved.solution.surfaceCharges.at("inner"), exactCharge,
+              CAPACITANCE_ERROR_BOUND * exactCharge);
 }
 
 } // namespace
