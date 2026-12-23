@@ -60,10 +60,14 @@ Errors errorsOf(const Solved &solved) {
   const TetrahedralMesh &mesh = solved.mesh;
   const ElectrostaticSolution &solution = solved.solution;
   return {
+      .meanElementSize = meanElementSize(mesh),
       .potential = potentialL2Error(mesh, solution.potential, exactPotential) /
                    l2Norm(mesh, ScalarFunction(exactPotential)),
       .field = fieldL2Error(mesh, solution.electricField, exactField) /
                l2Norm(mesh, VectorFunction(exactField)),
+      .capacitance =
+          std::abs((solution.surfaceCharges.at("inner") / VOLTAGE) - exactCapacitance()) /
+          exactCapacitance(),
       .nodalPotential = maxNodalError(mesh, solution.potential, exactPotential) / VOLTAGE,
   };
 }

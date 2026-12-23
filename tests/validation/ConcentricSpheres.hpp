@@ -59,8 +59,10 @@ Solved solve(const std::filesystem::path &meshFile);
 
 /// How far a solution is from the exact one, each error relative to the size of what it measures.
 struct Errors {
+  double meanElementSize; ///< h = (|Ω_h| / N)^(1/3), in m.
   double potential;       ///< ‖φ_h − φ‖ / ‖φ‖ in L²(Ω_h).
   double field;           ///< ‖E_h − E‖ / ‖E‖ in L²(Ω_h): the energy-norm error.
+  double capacitance;     ///< |Q_h / V − C| / C, with Q_h the inner sphere's charge.
   double nodalPotential;  ///< max_i |φ_i − φ(x_i)| / V.
 };
 
