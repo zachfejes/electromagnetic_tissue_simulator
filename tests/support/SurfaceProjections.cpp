@@ -26,7 +26,7 @@ SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
   if (!isFinite(centre)) {
     throw std::invalid_argument("projectOntoSphere: the centre must be finite");
   }
-  if (!(std::isfinite(radius) && radius > 0.0)) {
+  if (!std::isfinite(radius) || radius <= 0.0) {
     throw std::invalid_argument("projectOntoSphere: the radius must be positive and finite, not " +
                                 std::to_string(radius));
   }
@@ -49,11 +49,11 @@ SurfaceProjection projectOntoCylinder(const Vector3 &axisPoint, const Vector3 &a
     throw std::invalid_argument("projectOntoCylinder: the axis point must be finite");
   }
   const double length = norm(axisDirection);
-  if (!(std::isfinite(length) && length > 0.0)) {
+  if (!std::isfinite(length) || length <= 0.0) {
     throw std::invalid_argument("projectOntoCylinder: the axis direction must be finite and "
                                 "non-zero");
   }
-  if (!(std::isfinite(radius) && radius > 0.0)) {
+  if (!std::isfinite(radius) || radius <= 0.0) {
     throw std::invalid_argument(
         "projectOntoCylinder: the radius must be positive and finite, not " +
         std::to_string(radius));

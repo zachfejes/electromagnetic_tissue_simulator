@@ -3,11 +3,14 @@
 
 #include "SurfaceProjections.hpp"
 
+#include "NestedRefinement.hpp"
+
 #include "ets/core/Vector3.hpp"
 
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 
@@ -84,7 +87,7 @@ TEST_P(ProjectOntoCylinder, MovesAPointAtRightAnglesToTheAxisOntoTheCylinder) {
 }
 
 // √2, the radius of the tilted cylinder, in m.
-constexpr double ROOT_TWO = 1.4142135623730951;
+constexpr double ROOT_TWO = std::numbers::sqrt2;
 
 INSTANTIATE_TEST_SUITE_P(
     Cases, ProjectOntoCylinder,

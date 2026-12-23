@@ -95,7 +95,7 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
   }
   for (const Tetrahedron &parent : mesh.tetrahedra()) {
     const auto nodeOnEdge = [&](std::size_t first, std::size_t second) {
-      return edgeNode(parent.nodes[first], parent.nodes[second]);
+      return edgeNode(parent.nodes.at(first), parent.nodes.at(second));
     };
     const NodeIndex m01 = nodeOnEdge(0, 1);
     const NodeIndex m02 = nodeOnEdge(0, 2);
@@ -118,19 +118,19 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
     const std::array<std::array<NodeIndex, 2>, 3> diagonals{{{m01, m23}, {m02, m13}, {m03, m12}}};
     std::size_t shortest = 0;
     for (std::size_t candidate = 1; candidate < diagonals.size(); ++candidate) {
-      if (squaredDistance(nodes, diagonals[candidate]) <
-          squaredDistance(nodes, diagonals[shortest])) {
+      if (squaredDistance(nodes, diagonals.at(candidate)) <
+          squaredDistance(nodes, diagonals.at(shortest))) {
         shortest = candidate;
       }
     }
-    const auto &firstOther = diagonals[(shortest + 1) % 3];
-    const auto &secondOther = diagonals[(shortest + 2) % 3];
+    const auto &firstOther = diagonals.at((shortest + 1) % 3);
+    const auto &secondOther = diagonals.at((shortest + 2) % 3);
     const std::array<NodeIndex, 4> ring{firstOther[0], secondOther[0], firstOther[1],
                                         secondOther[1]};
-    const auto &axis = diagonals[shortest];
+    const auto &axis = diagonals.at(shortest);
     for (std::size_t step = 0; step < ring.size(); ++step) {
       tetrahedra.push_back(Tetrahedron{
-          {axis[0], axis[1], ring[step], ring[(step + 1) % ring.size()]}, parent.region});
+          {axis[0], axis[1], ring.at(step), ring.at((step + 1) % ring.size())}, parent.region});
     }
   }
   return {std::move(nodes), std::move(tetrahedra), std::move(triangles),

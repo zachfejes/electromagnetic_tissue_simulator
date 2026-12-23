@@ -24,7 +24,6 @@
 
 namespace {
 
-using ets::Region;
 using ets::RegionKind;
 using ets::TetrahedralMesh;
 using ets::Tetrahedron;
@@ -137,7 +136,7 @@ TEST(RefineNestedNodes, KeepsEveryCoarseNodeAtItsIndexAndPosition) {
 
   ASSERT_GE(refined.nodes().size(), expectedCoarseNodes.size());
   for (std::size_t node = 0; node < expectedCoarseNodes.size(); ++node) {
-    expectSamePosition(refined.nodes()[node], expectedCoarseNodes[node]);
+    expectSamePosition(refined.nodes()[node], expectedCoarseNodes.at(node));
   }
 }
 
