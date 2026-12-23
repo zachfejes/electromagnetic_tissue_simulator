@@ -61,6 +61,10 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
       throw std::invalid_argument("refineNested: no region \"" + name +
                                   "\" to project onto; the mesh has no region of that name");
     }
+    if (mesh.regions()[*region].kind != RegionKind::Surface) {
+      throw std::invalid_argument("refineNested: region \"" + name +
+                                  "\" is a volume; only surface regions can be projected onto");
+    }
     projectionOf[*region] = &projection;
   }
   std::vector<Vector3> nodes(mesh.nodes().begin(), mesh.nodes().end());

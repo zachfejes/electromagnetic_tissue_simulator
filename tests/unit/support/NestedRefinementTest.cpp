@@ -248,6 +248,13 @@ TEST(RefineNestedRejects, AProjectionForARegionTheMeshLacks) {
               ::testing::ThrowsMessage<std::invalid_argument>(::testing::HasSubstr("\"lid\"")));
 }
 
+TEST(RefineNestedRejects, AProjectionForAVolumeRegion) {
+  const TetrahedralMesh mesh = oneTetrahedronWithFaces();
+
+  EXPECT_THAT([&] { static_cast<void>(refineNested(mesh, {{"solid", ontoLoweredBase}})); },
+              ::testing::ThrowsMessage<std::invalid_argument>(::testing::HasSubstr("\"solid\"")));
+}
+
 struct ShortestDiagonalCase {
   const char *name;
   std::array<Vector3, 4> corners; // positively oriented
