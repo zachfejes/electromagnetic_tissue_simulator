@@ -4,6 +4,7 @@
 #include "NestedRefinement.hpp"
 
 #include "ets/core/MeshIndex.hpp"
+#include "ets/core/MeshValidationError.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Tetrahedron.hpp"
@@ -264,6 +265,21 @@ TEST(RefineNestedRejects, AnEdgeOnTwoProjectedSurfaces) {
       [&] { static_cast<void>(refineNested(mesh, {{"base", ontoLoweredBase}, {"side", nudged}})); },
       ::testing::ThrowsMessage<std::invalid_argument>(
           ::testing::AllOf(::testing::HasSubstr("\"base\""), ::testing::HasSubstr("\"side\""))));
+}
+
+// A projection for the tests that folds the mesh: moves a point to the plane z = 6 m, beyond the
+// corner (0, 0, 4) opposite the "base" face.
+Vector3 beyondTheOppositeCorner(const Vector3 &point) { return {point.x, point.y, 6.0}; }
+
+TEST(RefineNestedRejects, AProjectionThatTurnsAChildInsideOut) {
+  const TetrahedralMesh mesh = oneTetrahedronWithFaces();
+
+  try {
+    static_cast<void>(refineNested(mesh, {{"base", beyondTheOppositeCorner}}));
+    FAIL() << "expected MeshValidationError";
+  } catch (const ets::MeshValidationError &error) {
+    EXPECT_EQ(error.reason(), ets::MeshValidationError::Reason::InvertedTetrahedron);
+  }
 }
 
 struct ShortestDiagonalCase {
