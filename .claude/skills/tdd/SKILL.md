@@ -93,7 +93,7 @@ Proceed to this phase only when the new or affected test passes and the nearest 
 
 Proceed to this phase only when Refactor is complete and the nearest relevant test target is green.
 
-1. Commit the cycle as one commit: the test, the production code that made it pass, and any refactor. Every commit then builds and passes its tests, so the history can be bisected, and the commits show the cycles one by one.
+1. Commit the cycle as one commit: the test, the production code that made it pass, and any refactor. The commits are the evidence that the work was done test-first, one behavior at a time: a reviewer can check each cycle on its own. Every commit also builds and passes its tests, so the history can be bisected.
 2. Name the behavior in the commit subject. In the body, quote the Red result in a line or two (the failing assertion, or the named mutation the test failed against), and say what Green added.
 3. Do not commit a failing test on its own, and do not fold several cycles into one commit.
 4. Work done after the cycles gets its own commits: a test strengthened by the mutation check (with its red check), stub or scaffolding removal, documentation, and project-tracking updates.
