@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 
 namespace {
 
@@ -30,6 +31,11 @@ constexpr double POTENTIAL_ERROR_BOUND = 6.1e-2;
 constexpr double FIELD_ERROR_BOUND = 2.9e-1;
 constexpr double CAPACITANCE_ERROR_BOUND = 3.3e-2;
 constexpr double NODAL_ERROR_BOUND = 4.4e-2;
+
+// The charge balance and W = ½ Q V hold exactly for the exact discrete solution, and to the
+// solve's residual for the computed one; the solver guarantees a backward error of at most 1e-10
+// (D-144). Measured: 7.0e-16 and 4.4e-16.
+constexpr double DISCRETE_IDENTITY_TOLERANCE = 1e-10;
 
 TEST(ConcentricSpheres, PotentialIsCloseToTheExactPotentialInL2) {
   EXPECT_LT(spheres::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
@@ -49,6 +55,14 @@ TEST(ConcentricSpheres, InnerSphereChargeIsTheExactCapacitanceTimesTheVoltage) {
 
   EXPECT_NEAR(solved.solution.surfaceCharges.at("inner"), exactCharge,
               CAPACITANCE_ERROR_BOUND * exactCharge);
+}
+
+TEST(ConcentricSpheres, ChargesOnTheTwoSpheresBalance) {
+  const spheres::Solved solved = coarse();
+  const double inner = solved.solution.surfaceCharges.at("inner");
+
+  EXPECT_NEAR(solved.solution.surfaceCharges.at("outer"), -inner,
+              DISCRETE_IDENTITY_TOLERANCE * std::abs(inner));
 }
 
 } // namespace
