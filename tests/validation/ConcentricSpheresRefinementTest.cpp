@@ -98,4 +98,8 @@ TEST_F(ConcentricSpheresRefinement, FieldConvergesAtFirstOrderInL2) {
   EXPECT_GE(finestOrder(&spheres::Errors::field), FIRST_ORDER_LOWER_BOUND);
 }
 
+TEST_F(ConcentricSpheresRefinement, CapacitanceConvergesAtSecondOrder) {
+  EXPECT_GE(finestOrder(&spheres::Errors::capacitance), SECOND_ORDER_LOWER_BOUND);
+}
+
 } // namespace
