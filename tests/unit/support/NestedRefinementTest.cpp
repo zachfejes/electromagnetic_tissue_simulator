@@ -179,28 +179,43 @@ TEST(RefineNestedTriangles, SplitsEachBoundaryTriangleIntoFourInItsRegion) {
   using ::testing::UnorderedElementsAre;
   const TetrahedralMesh refined = refineNested(oneTetrahedronWithFaces(), NO_PROJECTIONS);
 
-  EXPECT_THAT(
-      trianglesIn(refined, "base"),
-      UnorderedElementsAre(
-          UnorderedElementsAre(Coordinates{0.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 0.0},
-                               Coordinates{0.0, 1.5, 0.0}),
-          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{2.0, 0.0, 0.0},
-                               Coordinates{1.0, 1.5, 0.0}),
-          UnorderedElementsAre(Coordinates{0.0, 1.5, 0.0}, Coordinates{1.0, 1.5, 0.0},
-                               Coordinates{0.0, 3.0, 0.0}),
-          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{1.0, 1.5, 0.0},
-                               Coordinates{0.0, 1.5, 0.0})));
-  EXPECT_THAT(
-      trianglesIn(refined, "side"),
-      UnorderedElementsAre(
-          UnorderedElementsAre(Coordinates{0.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 0.0},
-                               Coordinates{0.0, 0.0, 2.0}),
-          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{2.0, 0.0, 0.0},
-                               Coordinates{1.0, 0.0, 2.0}),
-          UnorderedElementsAre(Coordinates{0.0, 0.0, 2.0}, Coordinates{1.0, 0.0, 2.0},
-                               Coordinates{0.0, 0.0, 4.0}),
-          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 2.0},
-                               Coordinates{0.0, 0.0, 2.0})));
+  EXPECT_THAT(trianglesIn(refined, "base"),
+              UnorderedElementsAre(
+                  UnorderedElementsAre(Coordinates{0.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 0.0},
+                                       Coordinates{0.0, 1.5, 0.0}),
+                  UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{2.0, 0.0, 0.0},
+                                       Coordinates{1.0, 1.5, 0.0}),
+                  UnorderedElementsAre(Coordinates{0.0, 1.5, 0.0}, Coordinates{1.0, 1.5, 0.0},
+                                       Coordinates{0.0, 3.0, 0.0}),
+                  UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{1.0, 1.5, 0.0},
+                                       Coordinates{0.0, 1.5, 0.0})));
+  EXPECT_THAT(trianglesIn(refined, "side"),
+              UnorderedElementsAre(
+                  UnorderedElementsAre(Coordinates{0.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 0.0},
+                                       Coordinates{0.0, 0.0, 2.0}),
+                  UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{2.0, 0.0, 0.0},
+                                       Coordinates{1.0, 0.0, 2.0}),
+                  UnorderedElementsAre(Coordinates{0.0, 0.0, 2.0}, Coordinates{1.0, 0.0, 2.0},
+                                       Coordinates{0.0, 0.0, 4.0}),
+                  UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 2.0},
+                                       Coordinates{0.0, 0.0, 2.0})));
+}
+
+// A projection for the tests: moves a point to the plane z = -0.25 m, below the "base" face,
+// keeping x and y.
+Vector3 ontoLoweredBase(const Vector3 &point) { return {point.x, point.y, -0.25}; }
+
+TEST(RefineNestedProjection, MovesNewNodesOnEdgesOfAProjectedSurfaceOntoIt) {
+  constexpr std::size_t COARSE_NODE_COUNT = 4;
+  // The midpoints of base edges 0–1, 0–2 and 1–2, moved to z = -0.25.
+  const std::vector<Coordinates> expectedProjected{
+      {1.0, 0.0, -0.25}, {0.0, 1.5, -0.25}, {1.0, 1.5, -0.25}};
+
+  const TetrahedralMesh refined =
+      refineNested(oneTetrahedronWithFaces(), {{"base", ontoLoweredBase}});
+
+  EXPECT_THAT(newNodePositions(refined, COARSE_NODE_COUNT),
+              ::testing::IsSupersetOf(expectedProjected));
 }
 
 struct ShortestDiagonalCase {

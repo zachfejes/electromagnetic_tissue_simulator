@@ -28,6 +28,10 @@ double signedVolume(const std::vector<Vector3> &nodes, const std::array<NodeInde
          (ab.z * ((ac.x * ad.y) - (ac.y * ad.x)));
 }
 
+Vector3 midpoint(const Vector3 &a, const Vector3 &b) {
+  return {(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0};
+}
+
 double squaredDistance(const std::vector<Vector3> &nodes, const std::array<NodeIndex, 2> &ends) {
   const Vector3 &a = nodes[ends[0]];
   const Vector3 &b = nodes[ends[1]];
@@ -47,7 +51,14 @@ void addPositive(std::vector<Tetrahedron> &tetrahedra, const std::vector<Vector3
 } // namespace
 
 TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
-                             const std::map<std::string, SurfaceProjection> & /*projections*/) {
+                             const std::map<std::string, SurfaceProjection> &projections) {
+  // The projection of each region, by region index; null where there is none.
+  std::vector<const SurfaceProjection *> projectionOf(mesh.regions().size(), nullptr);
+  for (const auto &[name, projection] : projections) {
+    if (const auto region = mesh.findRegion(name)) {
+      projectionOf[*region] = &projection;
+    }
+  }
   std::vector<Vector3> nodes(mesh.nodes().begin(), mesh.nodes().end());
   std::vector<Tetrahedron> tetrahedra;
   // The node added on each edge, keyed by the edge's end nodes in ascending order, so the
@@ -56,9 +67,7 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
   const auto edgeNode = [&](NodeIndex from, NodeIndex to) {
     const auto [entry, added] = edgeNodes.try_emplace(std::minmax(from, to), 0);
     if (added) {
-      const Vector3 &a = nodes[from];
-      const Vector3 &b = nodes[to];
-      nodes.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0});
+      nodes.push_back(midpoint(nodes[from], nodes[to]));
       entry->second = static_cast<NodeIndex>(nodes.size() - 1);
     }
     return entry->second;
@@ -70,6 +79,12 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
     const NodeIndex m01 = edgeNode(corner[0], corner[1]);
     const NodeIndex m02 = edgeNode(corner[0], corner[2]);
     const NodeIndex m12 = edgeNode(corner[1], corner[2]);
+    // On a projected surface, the new nodes move from the edges' midpoints onto the surface.
+    if (const SurfaceProjection *projection = projectionOf[parent.region]) {
+      nodes[m01] = (*projection)(midpoint(nodes[corner[0]], nodes[corner[1]]));
+      nodes[m02] = (*projection)(midpoint(nodes[corner[0]], nodes[corner[2]]));
+      nodes[m12] = (*projection)(midpoint(nodes[corner[1]], nodes[corner[2]]));
+    }
     triangles.push_back({{corner[0], m01, m02}, parent.region});
     triangles.push_back({{m01, corner[1], m12}, parent.region});
     triangles.push_back({{m02, m12, corner[2]}, parent.region});
