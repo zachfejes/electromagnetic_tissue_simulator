@@ -1,0 +1,35 @@
+// The concentric-spheres benchmark on the coarse mesh, on every PR (label `validation`, D-160).
+//
+// The coarse mesh has elements of up to 0.5 mm across a 1 mm gap, so its errors are a few per
+// cent, well short of the asymptotic regime the refinement study tests
+// (ConcentricSpheresRefinementTest). What this test adds is speed and a fixed mesh: Gmsh is pinned
+// and meshes on one thread (D-159), so each error below is reproducible to rounding, and its bound
+// (the measured value plus 10%) catches any change that makes the discretization worse — a lost
+// factor, a misread surface, a wrong element integral — on every PR, minutes before the rigorous
+// job would.
+
+#include "ConcentricSpheres.hpp"
+#include "ValidationMeshes.hpp"
+
+
+#include <gtest/gtest.h>
+
+
+namespace {
+
+namespace spheres = ets::test::spheres;
+
+spheres::Solved coarse() {
+  return spheres::solve(ets::test::VALIDATION_MESH_DIRECTORY / "spherical-shell.msh");
+}
+
+// Bounds on the coarse mesh's errors: the measured value (Gmsh 4.15.2, spherical-shell.geo with
+// meshSize 0.5) plus 10%. Measured: potential 5.565e-2, field 2.657e-1, capacitance 3.015e-2,
+// nodal 3.957e-2.
+constexpr double POTENTIAL_ERROR_BOUND = 6.1e-2;
+
+TEST(ConcentricSpheres, PotentialIsCloseToTheExactPotentialInL2) {
+  EXPECT_LT(spheres::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
+}
+
+} // namespace
