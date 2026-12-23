@@ -43,6 +43,7 @@ tests/fixtures/          test input files, and reviewed expected output files
 cmake/                   CMake modules (compiler options, dependencies, install)
 docker/render/           rendering image for the rigorous tests (CI image plus headless ParaView)
 docs/                    Doxygen config and documentation pages
+docs/audits/             behaviour audits: method, results and findings
 docs/reference/          reference data (e.g. tissue properties) with a Markdown assessment of each; not read by the build
 tools/                   project tooling (coverage gate)
 ```

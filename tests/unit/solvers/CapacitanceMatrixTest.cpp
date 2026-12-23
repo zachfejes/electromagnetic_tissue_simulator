@@ -320,12 +320,19 @@ TEST(CapacitanceMatrix, GivesAnEntryByRowAndColumnTerminalName) {
   EXPECT_EQ(matrix.at("c", "b"), 22e-12);
 }
 
-TEST(CapacitanceMatrix, RejectsARowOrColumnIndexOutOfRange) {
+// The row and column checks are tested separately: with the row check broken, at(3, 0) reads past
+// the end of the entries and aborts the process, which would hide a broken column check.
+TEST(CapacitanceMatrix, RejectsARowIndexOutOfRange) {
   const CapacitanceMatrix matrix = handMadeMatrix();
 
   EXPECT_THAT([&] { static_cast<void>(matrix.at(3, 0)); },
               ThrowsMessage<InvalidArgumentError>(
                   StrEq("CapacitanceMatrix::at: row 3 is out of range for 3 terminals")));
+}
+
+TEST(CapacitanceMatrix, RejectsAColumnIndexOutOfRange) {
+  const CapacitanceMatrix matrix = handMadeMatrix();
+
   EXPECT_THAT([&] { static_cast<void>(matrix.at(0, 3)); },
               ThrowsMessage<InvalidArgumentError>(
                   StrEq("CapacitanceMatrix::at: column 3 is out of range for 3 terminals")));
