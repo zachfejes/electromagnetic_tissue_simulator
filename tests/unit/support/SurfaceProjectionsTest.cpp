@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -54,5 +56,35 @@ INSTANTIATE_TEST_SUITE_P(
         // 0.5 m from the centre along (0, 0, -1): to the centre plus 2 × (0, 0, -1).
         ProjectionCase{"Inside", {1.0, 2.0, 2.5}, {1.0, 2.0, 1.0}}),
     caseName);
+
+constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
+constexpr double INFINITE = std::numeric_limits<double>::infinity();
+
+struct RejectedSphereCase {
+  const char *name;
+  Vector3 centre;
+  double radius;
+};
+
+class ProjectOntoSphereRejects : public ::testing::TestWithParam<RejectedSphereCase> {};
+
+TEST_P(ProjectOntoSphereRejects, ASphereWithNoSurface) {
+  const RejectedSphereCase &input = GetParam();
+
+  EXPECT_THROW(static_cast<void>(projectOntoSphere(input.centre, input.radius)),
+               std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ProjectOntoSphereRejects,
+    ::testing::Values(RejectedSphereCase{"ZeroRadius", SPHERE_CENTRE, 0.0},
+                      RejectedSphereCase{"NegativeRadius", SPHERE_CENTRE, -SPHERE_RADIUS},
+                      RejectedSphereCase{"NaNRadius", SPHERE_CENTRE, NOT_A_NUMBER},
+                      RejectedSphereCase{"InfiniteRadius", SPHERE_CENTRE, INFINITE},
+                      RejectedSphereCase{"NaNCentre", {1.0, NOT_A_NUMBER, 3.0}, SPHERE_RADIUS},
+                      RejectedSphereCase{"InfiniteCentre", {1.0, 2.0, -INFINITE}, SPHERE_RADIUS}),
+    [](const ::testing::TestParamInfo<RejectedSphereCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
 
 } // namespace
