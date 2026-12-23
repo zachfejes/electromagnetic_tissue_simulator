@@ -45,7 +45,19 @@ SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
 
 SurfaceProjection projectOntoCylinder(const Vector3 &axisPoint, const Vector3 &axisDirection,
                                       double radius) {
+  if (!isFinite(axisPoint)) {
+    throw std::invalid_argument("projectOntoCylinder: the axis point must be finite");
+  }
   const double length = norm(axisDirection);
+  if (!(std::isfinite(length) && length > 0.0)) {
+    throw std::invalid_argument("projectOntoCylinder: the axis direction must be finite and "
+                                "non-zero");
+  }
+  if (!(std::isfinite(radius) && radius > 0.0)) {
+    throw std::invalid_argument(
+        "projectOntoCylinder: the radius must be positive and finite, not " +
+        std::to_string(radius));
+  }
   const Vector3 axis{axisDirection.x / length, axisDirection.y / length, axisDirection.z / length};
   return [axisPoint, axis, radius](const Vector3 &point) {
     const Vector3 offset{point.x - axisPoint.x, point.y - axisPoint.y, point.z - axisPoint.z};

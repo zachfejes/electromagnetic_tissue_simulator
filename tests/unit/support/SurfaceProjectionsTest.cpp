@@ -136,4 +136,50 @@ INSTANTIATE_TEST_SUITE_P(
       return std::string(testCase.param.name);
     });
 
+// A cylinder of radius 3 m about the line through (1, 0, 0) m along z.
+const Vector3 CYLINDER_AXIS_POINT{1.0, 0.0, 0.0};
+const Vector3 CYLINDER_AXIS_DIRECTION{0.0, 0.0, 1.0};
+constexpr double CYLINDER_RADIUS = 3.0;
+
+struct RejectedCylinderCase {
+  const char *name;
+  Vector3 axisPoint;
+  Vector3 axisDirection;
+  double radius;
+};
+
+class ProjectOntoCylinderRejects : public ::testing::TestWithParam<RejectedCylinderCase> {};
+
+TEST_P(ProjectOntoCylinderRejects, ACylinderWithNoSurface) {
+  const RejectedCylinderCase &input = GetParam();
+
+  EXPECT_THROW(
+      static_cast<void>(projectOntoCylinder(input.axisPoint, input.axisDirection, input.radius)),
+      std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ProjectOntoCylinderRejects,
+    ::testing::Values(
+        RejectedCylinderCase{"ZeroRadius", CYLINDER_AXIS_POINT, CYLINDER_AXIS_DIRECTION, 0.0},
+        RejectedCylinderCase{"NegativeRadius", CYLINDER_AXIS_POINT, CYLINDER_AXIS_DIRECTION,
+                             -CYLINDER_RADIUS},
+        RejectedCylinderCase{"NaNRadius", CYLINDER_AXIS_POINT, CYLINDER_AXIS_DIRECTION,
+                             NOT_A_NUMBER},
+        RejectedCylinderCase{"InfiniteRadius", CYLINDER_AXIS_POINT, CYLINDER_AXIS_DIRECTION,
+                             INFINITE},
+        RejectedCylinderCase{
+            "ZeroAxisDirection", CYLINDER_AXIS_POINT, {0.0, 0.0, 0.0}, CYLINDER_RADIUS},
+        RejectedCylinderCase{
+            "NaNAxisDirection", CYLINDER_AXIS_POINT, {0.0, NOT_A_NUMBER, 1.0}, CYLINDER_RADIUS},
+        RejectedCylinderCase{
+            "InfiniteAxisDirection", CYLINDER_AXIS_POINT, {INFINITE, 0.0, 1.0}, CYLINDER_RADIUS},
+        RejectedCylinderCase{
+            "NaNAxisPoint", {NOT_A_NUMBER, 0.0, 0.0}, CYLINDER_AXIS_DIRECTION, CYLINDER_RADIUS},
+        RejectedCylinderCase{
+            "InfiniteAxisPoint", {1.0, 0.0, -INFINITE}, CYLINDER_AXIS_DIRECTION, CYLINDER_RADIUS}),
+    [](const ::testing::TestParamInfo<RejectedCylinderCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
+
 } // namespace
