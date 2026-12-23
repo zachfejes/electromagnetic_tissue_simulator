@@ -19,8 +19,20 @@ execute_process(
   COMMAND ${ETS_GMSH_EXECUTABLE} -version
   OUTPUT_VARIABLE found_gmsh_version
   OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_VARIABLE gmsh_version_error
+  ERROR_STRIP_TRAILING_WHITESPACE
   RESULT_VARIABLE gmsh_version_result)
-if(NOT gmsh_version_result EQUAL 0 OR NOT found_gmsh_version STREQUAL ETS_GMSH_VERSION)
+# RESULT_VARIABLE is the exit code, or a message such as "No such file or directory" when the
+# program could not be started at all.
+if(NOT gmsh_version_result EQUAL 0)
+  message(
+    FATAL_ERROR
+      "Could not run ${ETS_GMSH_EXECUTABLE} -version to check the Gmsh version (result: "
+      "${gmsh_version_result}; error output: \"${gmsh_version_error}\"). Set "
+      "ETS_GMSH_EXECUTABLE to a working Gmsh ${ETS_GMSH_VERSION}, or configure with "
+      "-DETS_BUILD_VALIDATION_TESTS=OFF.")
+endif()
+if(NOT found_gmsh_version STREQUAL ETS_GMSH_VERSION)
   message(
     FATAL_ERROR
       "${ETS_GMSH_EXECUTABLE} is Gmsh \"${found_gmsh_version}\", but the validation tests need "
