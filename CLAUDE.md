@@ -83,5 +83,6 @@ Only libraries listed under **Approved dependencies** in `PROJECT.md` may be use
 
 - Claude commits its work and opens a PR for each change; the owner reviews and merges. Never push to `main`.
 - One short-lived branch per change (`feat/`, `fix/`, `docs/`, `chore/`), merged through a PR with a merge commit, not squashed (D-31, D-99). Make each commit a meaningful step with a clear message; `git log --first-parent main` shows one line per PR.
+- Application code is built one behaviour at a time, with one commit per Red → Green → Refactor cycle, as the `/tdd` skill requires; a slice's PR shows its cycles as commits.
 - Every PR must pass the required CI checks (see `PROJECT.md`, Engineering workflow).
 - Record new decisions in `PROJECT.md` in the same PR.
