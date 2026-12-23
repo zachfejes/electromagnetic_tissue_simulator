@@ -46,6 +46,17 @@ TetrahedralMesh oneTetrahedron() {
           {{"solid", RegionKind::Volume, {}}}};
 }
 
+// oneTetrahedron() with two surface regions: "base", the face (0, 1, 2) on z = 0, and "side",
+// the face (0, 1, 3) on y = 0.
+TetrahedralMesh oneTetrahedronWithFaces() {
+  return {{{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}, {0.0, 3.0, 0.0}, {0.0, 0.0, 4.0}},
+          {{{0, 1, 2, 3}, 0}},
+          {{{0, 1, 2}, 1}, {{0, 1, 3}, 2}},
+          {{"solid", RegionKind::Volume, {}},
+           {"base", RegionKind::Surface, {}},
+           {"side", RegionKind::Surface, {}}}};
+}
+
 // Two tetrahedra sharing the face (1, 2, 3): "lower" (0, 1, 2, 3) and "upper" (1, 2, 3, 4), both
 // positively oriented, with 5 nodes and 9 edges.
 TetrahedralMesh twoTetrahedra() {
@@ -81,6 +92,23 @@ std::vector<Coordinates> newNodePositions(const TetrahedralMesh &refined,
     positions.push_back({position.x, position.y, position.z});
   }
   return positions;
+}
+
+// The corner positions of each triangle in the surface region `name`.
+std::vector<std::vector<Coordinates>> trianglesIn(const TetrahedralMesh &mesh,
+                                                  const std::string &name) {
+  std::vector<std::vector<Coordinates>> triangles;
+  for (const Triangle &triangle : mesh.boundaryTriangles()) {
+    if (mesh.regions()[triangle.region].name == name) {
+      std::vector<Coordinates> corners;
+      for (const auto node : triangle.nodes) {
+        const Vector3 &position = mesh.nodes()[node];
+        corners.push_back({position.x, position.y, position.z});
+      }
+      triangles.push_back(corners);
+    }
+  }
+  return triangles;
 }
 
 void expectSamePosition(const Vector3 &actual, const Vector3 &expected) {
@@ -145,6 +173,34 @@ TEST(RefineNestedTetrahedra, PutsEachChildInItsParentsRegion) {
         centroidLevel < SHARED_FACE_LEVEL ? lowerRegion : upperRegion;
     EXPECT_EQ(refined.regions()[child.region].name, expectedRegion);
   }
+}
+
+TEST(RefineNestedTriangles, SplitsEachBoundaryTriangleIntoFourInItsRegion) {
+  using ::testing::UnorderedElementsAre;
+  const TetrahedralMesh refined = refineNested(oneTetrahedronWithFaces(), NO_PROJECTIONS);
+
+  EXPECT_THAT(
+      trianglesIn(refined, "base"),
+      UnorderedElementsAre(
+          UnorderedElementsAre(Coordinates{0.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 0.0},
+                               Coordinates{0.0, 1.5, 0.0}),
+          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{2.0, 0.0, 0.0},
+                               Coordinates{1.0, 1.5, 0.0}),
+          UnorderedElementsAre(Coordinates{0.0, 1.5, 0.0}, Coordinates{1.0, 1.5, 0.0},
+                               Coordinates{0.0, 3.0, 0.0}),
+          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{1.0, 1.5, 0.0},
+                               Coordinates{0.0, 1.5, 0.0})));
+  EXPECT_THAT(
+      trianglesIn(refined, "side"),
+      UnorderedElementsAre(
+          UnorderedElementsAre(Coordinates{0.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 0.0},
+                               Coordinates{0.0, 0.0, 2.0}),
+          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{2.0, 0.0, 0.0},
+                               Coordinates{1.0, 0.0, 2.0}),
+          UnorderedElementsAre(Coordinates{0.0, 0.0, 2.0}, Coordinates{1.0, 0.0, 2.0},
+                               Coordinates{0.0, 0.0, 4.0}),
+          UnorderedElementsAre(Coordinates{1.0, 0.0, 0.0}, Coordinates{1.0, 0.0, 2.0},
+                               Coordinates{0.0, 0.0, 2.0})));
 }
 
 struct ShortestDiagonalCase {

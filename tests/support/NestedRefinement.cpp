@@ -53,18 +53,31 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
   // The node added on each edge, keyed by the edge's end nodes in ascending order, so the
   // tetrahedra around an edge share it.
   std::map<std::pair<NodeIndex, NodeIndex>, NodeIndex> edgeNodes;
+  const auto edgeNode = [&](NodeIndex from, NodeIndex to) {
+    const auto [entry, added] = edgeNodes.try_emplace(std::minmax(from, to), 0);
+    if (added) {
+      const Vector3 &a = nodes[from];
+      const Vector3 &b = nodes[to];
+      nodes.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0});
+      entry->second = static_cast<NodeIndex>(nodes.size() - 1);
+    }
+    return entry->second;
+  };
+  // Each boundary triangle becomes its three corner triangles and the middle one.
+  std::vector<Triangle> triangles;
+  for (const Triangle &parent : mesh.boundaryTriangles()) {
+    const auto &corner = parent.nodes;
+    const NodeIndex m01 = edgeNode(corner[0], corner[1]);
+    const NodeIndex m02 = edgeNode(corner[0], corner[2]);
+    const NodeIndex m12 = edgeNode(corner[1], corner[2]);
+    triangles.push_back({{corner[0], m01, m02}, parent.region});
+    triangles.push_back({{m01, corner[1], m12}, parent.region});
+    triangles.push_back({{m02, m12, corner[2]}, parent.region});
+    triangles.push_back({{m01, m12, m02}, parent.region});
+  }
   for (const Tetrahedron &parent : mesh.tetrahedra()) {
     const auto midpoint = [&](std::size_t first, std::size_t second) {
-      const NodeIndex from = parent.nodes[first];
-      const NodeIndex to = parent.nodes[second];
-      const auto [entry, added] = edgeNodes.try_emplace(std::minmax(from, to), 0);
-      if (added) {
-        const Vector3 &a = nodes[from];
-        const Vector3 &b = nodes[to];
-        nodes.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0});
-        entry->second = static_cast<NodeIndex>(nodes.size() - 1);
-      }
-      return entry->second;
+      return edgeNode(parent.nodes[first], parent.nodes[second]);
     };
     const NodeIndex m01 = midpoint(0, 1);
     const NodeIndex m02 = midpoint(0, 2);
@@ -98,9 +111,7 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
                   parent.region);
     }
   }
-  return {std::move(nodes),
-          std::move(tetrahedra),
-          {},
+  return {std::move(nodes), std::move(tetrahedra), std::move(triangles),
           std::vector<Region>(mesh.regions().begin(), mesh.regions().end())};
 }
 
