@@ -19,6 +19,9 @@ option(ETS_ENABLE_SANITIZERS "Build ets targets with AddressSanitizer and Undefi
 option(ETS_BUILD_VALIDATION_TESTS
        "Build the validation benchmarks, whose meshes Gmsh makes from .geo scripts (needs Gmsh)"
        ${ETS_BUILD_TESTS})
+option(ETS_RIGOROUS_TESTS
+       "Register the rigorous refinement studies, whose finest solves take minutes (needs the validation tests)"
+       OFF)
 option(ETS_REQUIRE_RENDER_TEST "Fail to configure if pvbatch, needed by the rendering test, is missing" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")

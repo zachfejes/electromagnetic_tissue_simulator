@@ -67,3 +67,8 @@ derived class for a specific kind:
 | `ets::ScenarioMismatchError` | A mesh and a scenario don't match; every mismatch is listed. |
 
 Every physics component documents the equations it implements and how the code relates to them.
+
+## How the results are checked
+
+@ref validation explains how the solver is checked against problems with exact solutions, which
+error measures and convergence rates are required, and why each check and benchmark is there.

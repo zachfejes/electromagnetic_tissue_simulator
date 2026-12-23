@@ -44,8 +44,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build
         # ETS_REQUIRE_RENDER_TEST makes a missing pvbatch fail here, rather than
-        # silently leaving the rendering test out.
-        run: cmake --preset clang -DETS_REQUIRE_RENDER_TEST=ON && cmake --build --preset clang
+        # silently leaving the rendering test out. ETS_RIGOROUS_TESTS registers the
+        # refinement studies (D-160).
+        run: cmake --preset clang -DETS_REQUIRE_RENDER_TEST=ON -DETS_RIGOROUS_TESTS=ON && cmake --build --preset clang
       - name: Run the rigorous tests
         run: ctest --preset clang -L rigorous
       - name: Print the rendered image

@@ -29,22 +29,48 @@ if(NOT gmsh_version_result EQUAL 0 OR NOT found_gmsh_version STREQUAL ETS_GMSH_V
 endif()
 message(STATUS "Gmsh ${found_gmsh_version}: ${ETS_GMSH_EXECUTABLE}")
 
-# ets_add_gmsh_mesh(<target> <geo-file>)
+# ets_add_gmsh_mesh(<geo-file> TARGETS <target>...)
 #
-# Meshes <geo-file> in 3D into <build>/meshes/<name>.msh (the .geo's name with .msh),
-# in .msh 4.1 ASCII, on one thread so the mesh is the same on every run, and makes
-# <target> depend on it.
-function(ets_add_gmsh_mesh target geo_file)
+# Meshes <geo-file> in 3D at build time into <build>/meshes/<name>.msh (the .geo's name with
+# .msh), with the script's own default settings, and makes each <target> depend on it.
+function(ets_add_gmsh_mesh geo_file)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "TARGETS")
   get_filename_component(name ${geo_file} NAME_WE)
   get_filename_component(geo_path ${geo_file} ABSOLUTE)
   set(output ${PROJECT_BINARY_DIR}/meshes/${name}.msh)
+  ets_gmsh_command(command ${geo_path} ${output})
   add_custom_command(
     OUTPUT ${output}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_BINARY_DIR}/meshes
-    COMMAND ${ETS_GMSH_EXECUTABLE} -3 -nt 1 -format msh41 -v 2 ${geo_path} -o ${output}
+    COMMAND ${command}
     DEPENDS ${geo_path}
     COMMENT "Meshing ${name}.geo with Gmsh ${ETS_GMSH_VERSION}"
     VERBATIM)
-  add_custom_target(${target}_${name} DEPENDS ${output})
-  add_dependencies(${target} ${target}_${name})
+  add_custom_target(ets_mesh_${name} DEPENDS ${output})
+  foreach(target IN LISTS arg_TARGETS)
+    add_dependencies(${target} ets_mesh_${name})
+  endforeach()
+endfunction()
+
+# ets_add_gmsh_mesh_test(<test> <geo-file> <output-name> <mesh-size> <fixture>)
+#
+# Registers <test>, labelled `rigorous`, which meshes <geo-file> with its meshSize parameter set
+# to <mesh-size> into <build>/meshes/<output-name>.msh, as a setup step of the CTest fixture
+# <fixture>. For refinement levels that only the rigorous run needs (D-160): the build doesn't
+# wait for them.
+function(ets_add_gmsh_mesh_test test geo_file output_name mesh_size fixture)
+  get_filename_component(geo_path ${geo_file} ABSOLUTE)
+  file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/meshes)
+  ets_gmsh_command(command ${geo_path} ${PROJECT_BINARY_DIR}/meshes/${output_name}.msh -setnumber
+                   meshSize ${mesh_size})
+  add_test(NAME ${test} COMMAND ${command})
+  set_tests_properties(${test} PROPERTIES LABELS rigorous TIMEOUT 600 FIXTURES_SETUP ${fixture})
+endfunction()
+
+# The Gmsh command line every mesh uses: 3D, one thread (so the mesh is the same on every run),
+# .msh 4.1 ASCII, warnings and errors only, followed by any extra options.
+function(ets_gmsh_command out_var geo_path output)
+  set(${out_var}
+      ${ETS_GMSH_EXECUTABLE} -3 -nt 1 -format msh41 -v 2 ${ARGN} ${geo_path} -o ${output}
+      PARENT_SCOPE)
 endfunction()
