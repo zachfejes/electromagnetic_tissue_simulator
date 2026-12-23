@@ -44,4 +44,8 @@ double meanElementSize(const TetrahedralMesh &mesh) {
   return std::cbrt(total / static_cast<double>(mesh.tetrahedra().size()));
 }
 
+double observedOrder(double coarseError, double fineError, double coarseSize, double fineSize) {
+  return std::log(coarseError / fineError) / std::log(coarseSize / fineSize);
+}
+
 } // namespace ets::test

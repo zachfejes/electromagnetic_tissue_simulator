@@ -18,4 +18,9 @@ namespace ets::test {
 /// suits rates on unstructured meshes, whose largest edge says little about the rest.
 double meanElementSize(const TetrahedralMesh &mesh);
 
+/// The observed order of convergence between two meshes,
+/// @f$ p = \ln(e_c / e_f) / \ln(h_c / h_f) @f$. Throws `std::invalid_argument` unless both
+/// errors and both sizes are positive and finite and the sizes differ.
+double observedOrder(double coarseError, double fineError, double coarseSize, double fineSize);
+
 } // namespace ets::test

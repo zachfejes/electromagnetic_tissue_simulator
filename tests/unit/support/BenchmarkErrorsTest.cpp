@@ -26,11 +26,13 @@ using ets::TetrahedralMesh;
 using ets::Tetrahedron;
 using ets::Vector3;
 using ets::test::meanElementSize;
+using ets::test::observedOrder;
 
 // The degree-5 rule integrates every polynomial of degree at most 5 exactly, so only rounding
 // separates these results from the closed forms: a few hundred terms of size 1e-2, each
 // rounded to 1e-16. Measured: at most 2.2e-16 relative and 3.1e-16 absolute.
 constexpr double EXACT_RELATIVE_TOLERANCE = 1e-14;
+constexpr double EXACT_ABSOLUTE_TOLERANCE = 1e-15;
 
 // The unit cube [0, 1]³ in 3 × 3 × 3 cells, with its interior nodes moved by up to 0.2 of a cell
 // (seed 11), so the tetrahedra are irregular but still fill the cube exactly (D-82).
@@ -50,6 +52,13 @@ TEST(MeanElementSize, IsTheCubeRootOfTheMeanTetrahedronVolume) {
   constexpr double EXPECTED_SIZE = 0.18344040271636816;
 
   EXPECT_NEAR(meanElementSize(unitCube()), EXPECTED_SIZE, EXACT_RELATIVE_TOLERANCE * EXPECTED_SIZE);
+}
+
+TEST(ObservedOrder, IsTheLogarithmOfTheErrorRatioOverTheSizeRatio) {
+  // ln(4) / ln(2) = 2.
+  EXPECT_NEAR(observedOrder(4e-3, 1e-3, 0.2, 0.1), 2.0, EXACT_ABSOLUTE_TOLERANCE);
+  // ln(27) / ln(3) = 3.
+  EXPECT_NEAR(observedOrder(0.27, 0.01, 0.3, 0.1), 3.0, EXACT_ABSOLUTE_TOLERANCE);
 }
 
 } // namespace
