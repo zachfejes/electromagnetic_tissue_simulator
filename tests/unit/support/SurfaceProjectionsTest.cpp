@@ -141,6 +141,14 @@ const Vector3 CYLINDER_AXIS_POINT{1.0, 0.0, 0.0};
 const Vector3 CYLINDER_AXIS_DIRECTION{0.0, 0.0, 1.0};
 constexpr double CYLINDER_RADIUS = 3.0;
 
+TEST(ProjectOntoCylinder, RejectsAPointOnItsAxisWhichHasNoDirection) {
+  const ets::test::SurfaceProjection projection =
+      projectOntoCylinder(CYLINDER_AXIS_POINT, CYLINDER_AXIS_DIRECTION, CYLINDER_RADIUS);
+  const Vector3 onAxis{1.0, 0.0, 7.0};
+
+  EXPECT_THROW(static_cast<void>(projection(onAxis)), std::invalid_argument);
+}
+
 struct RejectedCylinderCase {
   const char *name;
   Vector3 axisPoint;

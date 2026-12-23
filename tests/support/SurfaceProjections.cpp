@@ -64,7 +64,12 @@ SurfaceProjection projectOntoCylinder(const Vector3 &axisPoint, const Vector3 &a
     const double along = (offset.x * axis.x) + (offset.y * axis.y) + (offset.z * axis.z);
     const Vector3 radial{offset.x - (along * axis.x), offset.y - (along * axis.y),
                          offset.z - (along * axis.z)};
-    const double scale = radius / norm(radial);
+    const double distance = norm(radial);
+    if (distance == 0.0) {
+      throw std::invalid_argument(
+          "projectOntoCylinder: a point on the axis has no direction to project along");
+    }
+    const double scale = radius / distance;
     return Vector3{axisPoint.x + (along * axis.x) + (scale * radial.x),
                    axisPoint.y + (along * axis.y) + (scale * radial.y),
                    axisPoint.z + (along * axis.z) + (scale * radial.z)};
