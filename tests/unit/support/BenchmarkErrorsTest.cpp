@@ -59,6 +59,7 @@ std::vector<double> nodalValuesOf(const TetrahedralMesh &mesh,
 }
 
 double xOf(const Vector3 &point) { return point.x; }
+double linear(const Vector3 &point) { return (2.0 * point.x) - point.y + (3.0 * point.z) + 1.0; }
 
 // √(∫ x⁴ dV) over the unit cube = √(1/5).
 constexpr double ROOT_ONE_FIFTH = 0.4472135954999579;
@@ -142,6 +143,13 @@ TEST(PotentialL2Error, InterpolatesTheNodalValuesLinearlyInEachTetrahedron) {
   EXPECT_NEAR(potentialL2Error(mesh, nodalValuesOf(mesh, xOf),
                                [](const Vector3 &point) { return point.x + (point.x * point.x); }),
               ROOT_ONE_FIFTH, EXACT_RELATIVE_TOLERANCE * ROOT_ONE_FIFTH);
+}
+
+TEST(PotentialL2Error, IsZeroWhenTheNodalValuesInterpolateALinearPotential) {
+  const TetrahedralMesh mesh = unitCube();
+
+  EXPECT_NEAR(potentialL2Error(mesh, nodalValuesOf(mesh, linear), linear), 0.0,
+              EXACT_ABSOLUTE_TOLERANCE);
 }
 
 } // namespace
