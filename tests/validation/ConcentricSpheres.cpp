@@ -34,6 +34,12 @@ double exactPotential(const Vector3 &position) {
   return strength() * ((1.0 / radius(position)) - (1.0 / OUTER_RADIUS));
 }
 
+Vector3 exactField(const Vector3 &position) {
+  const double r = radius(position);
+  const double scale = strength() / (r * r * r);
+  return {scale * position.x, scale * position.y, scale * position.z};
+}
+
 Solved solve(const std::filesystem::path &meshFile) {
   TetrahedralMesh mesh = readMsh(meshFile, LENGTH_SCALE);
   const MaterialAssignment materials(
@@ -50,6 +56,8 @@ Errors errorsOf(const Solved &solved) {
   return {
       .potential = potentialL2Error(mesh, solution.potential, exactPotential) /
                    l2Norm(mesh, ScalarFunction(exactPotential)),
+      .field = fieldL2Error(mesh, solution.electricField, exactField) /
+               l2Norm(mesh, VectorFunction(exactField)),
   };
 }
 

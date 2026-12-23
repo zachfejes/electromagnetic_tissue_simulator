@@ -40,6 +40,8 @@ constexpr double VOLTAGE = 2.5;
 
 /// The exact potential φ(x), in V, at a position in m.
 double exactPotential(const Vector3 &position);
+/// The exact field E(x), in V/m, at a position in m.
+Vector3 exactField(const Vector3 &position);
 
 /// A mesh of the shell and the solution on it.
 struct Solved {
@@ -53,6 +55,7 @@ Solved solve(const std::filesystem::path &meshFile);
 /// How far a solution is from the exact one, each error relative to the size of what it measures.
 struct Errors {
   double potential;       ///< ‖φ_h − φ‖ / ‖φ‖ in L²(Ω_h).
+  double field;           ///< ‖E_h − E‖ / ‖E‖ in L²(Ω_h): the energy-norm error.
 };
 
 /// The errors of `solved` against the exact solution.

@@ -27,9 +27,14 @@ spheres::Solved coarse() {
 // meshSize 0.5) plus 10%. Measured: potential 5.565e-2, field 2.657e-1, capacitance 3.015e-2,
 // nodal 3.957e-2.
 constexpr double POTENTIAL_ERROR_BOUND = 6.1e-2;
+constexpr double FIELD_ERROR_BOUND = 2.9e-1;
 
 TEST(ConcentricSpheres, PotentialIsCloseToTheExactPotentialInL2) {
   EXPECT_LT(spheres::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
+}
+
+TEST(ConcentricSpheres, FieldIsCloseToTheExactFieldInL2) {
+  EXPECT_LT(spheres::errorsOf(coarse()).field, FIELD_ERROR_BOUND);
 }
 
 } // namespace
