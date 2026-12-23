@@ -65,4 +65,13 @@ TEST(ConcentricSpheres, ChargesOnTheTwoSpheresBalance) {
               DISCRETE_IDENTITY_TOLERANCE * std::abs(inner));
 }
 
+TEST(ConcentricSpheres, EnergyIsHalfTheInnerChargeTimesTheVoltage) {
+  const spheres::Solved solved = coarse();
+  const double halfChargeTimesVoltage =
+      0.5 * solved.solution.surfaceCharges.at("inner") * spheres::VOLTAGE;
+
+  EXPECT_NEAR(solved.solution.energy, halfChargeTimesVoltage,
+              DISCRETE_IDENTITY_TOLERANCE * halfChargeTimesVoltage);
+}
+
 } // namespace
