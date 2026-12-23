@@ -140,9 +140,18 @@ double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function) {
       }));
 }
 
-double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> /*nodalValues*/,
+double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
                         const ScalarFunction &exact) {
-  return l2Norm(mesh, exact);
+  const auto tetrahedra = mesh.tetrahedra();
+  return std::sqrt(integrate(
+      mesh, [&](std::size_t index, const std::array<double, 4> &lambda, const Vector3 &point) {
+        double approximate = 0.0;
+        for (std::size_t vertex = 0; vertex < lambda.size(); ++vertex) {
+          approximate += lambda.at(vertex) * nodalValues[tetrahedra[index].nodes.at(vertex)];
+        }
+        const double difference = approximate - exact(point);
+        return difference * difference;
+      }));
 }
 
 double meanElementSize(const TetrahedralMesh &mesh) {

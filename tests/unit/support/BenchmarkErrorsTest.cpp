@@ -49,6 +49,17 @@ TetrahedralMesh unitCube() {
                   .perturbation = {{.fraction = 0.2, .seed = 11}}});
 }
 
+std::vector<double> nodalValuesOf(const TetrahedralMesh &mesh,
+                                  double (*function)(const Vector3 &)) {
+  std::vector<double> values;
+  for (const Vector3 &node : mesh.nodes()) {
+    values.push_back(function(node));
+  }
+  return values;
+}
+
+double xOf(const Vector3 &point) { return point.x; }
+
 // √(∫ x⁴ dV) over the unit cube = √(1/5).
 constexpr double ROOT_ONE_FIFTH = 0.4472135954999579;
 // √(∫ (x² + 2² + z²) dV) over the unit cube = √(1/3 + 4 + 1/3) = √(14/3).
@@ -121,6 +132,15 @@ TEST(PotentialL2Error, MeasuresTheDifferenceFromTheExactPotential) {
 
   // φ_h = 0 against φ = x²: the error is √(∫ x⁴ dV).
   EXPECT_NEAR(potentialL2Error(mesh, zero, [](const Vector3 &point) { return point.x * point.x; }),
+              ROOT_ONE_FIFTH, EXACT_RELATIVE_TOLERANCE * ROOT_ONE_FIFTH);
+}
+
+TEST(PotentialL2Error, InterpolatesTheNodalValuesLinearlyInEachTetrahedron) {
+  const TetrahedralMesh mesh = unitCube();
+
+  // φ_h interpolates x exactly, so against φ = x + x² the error is again √(∫ x⁴ dV).
+  EXPECT_NEAR(potentialL2Error(mesh, nodalValuesOf(mesh, xOf),
+                               [](const Vector3 &point) { return point.x + (point.x * point.x); }),
               ROOT_ONE_FIFTH, EXACT_RELATIVE_TOLERANCE * ROOT_ONE_FIFTH);
 }
 
