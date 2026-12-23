@@ -43,6 +43,11 @@ double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nod
 double fieldL2Error(const TetrahedralMesh &mesh, std::span<const Vector3> elementValues,
                     const VectorFunction &exact);
 
+/// The largest nodal error, @f$ \max_i |\varphi_i - \varphi(\mathbf{x}_i)| @f$. Throws
+/// `std::invalid_argument` unless there is one value per node.
+double maxNodalError(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
+                     const ScalarFunction &exact);
+
 /// The mesh's mean element size, in m: @f$ h = (|\Omega_h| / N)^{1/3} @f$, the edge of a cube
 /// with a tetrahedron's mean volume. It halves when every element is split into eight, so it
 /// suits rates on unstructured meshes, whose largest edge says little about the rest.

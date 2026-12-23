@@ -27,6 +27,7 @@ using ets::Tetrahedron;
 using ets::Vector3;
 using ets::test::fieldL2Error;
 using ets::test::l2Norm;
+using ets::test::maxNodalError;
 using ets::test::meanElementSize;
 using ets::test::observedOrder;
 using ets::test::potentialL2Error;
@@ -192,6 +193,17 @@ TEST(FieldL2Error, TakesEachTetrahedronsOwnValue) {
   constexpr double EXPECTED_ERROR = 3.0 / std::numbers::sqrt2;
   EXPECT_NEAR(fieldL2Error(mesh, values, [](const Vector3 &) { return Vector3{1.0, 0.0, 0.0}; }),
               EXPECTED_ERROR, EXACT_RELATIVE_TOLERANCE * EXPECTED_ERROR);
+}
+
+TEST(MaxNodalError, IsTheLargestDifferenceAtAnyNode) {
+  const TetrahedralMesh mesh = unitCube();
+  std::vector<double> values = nodalValuesOf(mesh, xOf);
+  constexpr std::size_t RAISED_NODE = 5;
+  constexpr std::size_t LOWERED_NODE = 9;
+  values[RAISED_NODE] += 0.3;
+  values[LOWERED_NODE] -= 0.5;
+
+  EXPECT_NEAR(maxNodalError(mesh, values, xOf), 0.5, EXACT_ABSOLUTE_TOLERANCE);
 }
 
 } // namespace

@@ -164,6 +164,16 @@ double fieldL2Error(const TetrahedralMesh &mesh, std::span<const Vector3> elemen
       }));
 }
 
+double maxNodalError(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
+                     const ScalarFunction &exact) {
+  double largest = 0.0;
+  const auto nodes = mesh.nodes();
+  for (std::size_t node = 0; node < nodes.size(); ++node) {
+    largest = std::max(largest, std::abs(nodalValues[node] - exact(nodes[node])));
+  }
+  return largest;
+}
+
 double meanElementSize(const TetrahedralMesh &mesh) {
   double total = 0.0;
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
