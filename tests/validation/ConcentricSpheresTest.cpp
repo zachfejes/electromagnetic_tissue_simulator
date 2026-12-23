@@ -28,6 +28,7 @@ spheres::Solved coarse() {
 // nodal 3.957e-2.
 constexpr double POTENTIAL_ERROR_BOUND = 6.1e-2;
 constexpr double FIELD_ERROR_BOUND = 2.9e-1;
+constexpr double NODAL_ERROR_BOUND = 4.4e-2;
 
 TEST(ConcentricSpheres, PotentialIsCloseToTheExactPotentialInL2) {
   EXPECT_LT(spheres::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
@@ -35,6 +36,10 @@ TEST(ConcentricSpheres, PotentialIsCloseToTheExactPotentialInL2) {
 
 TEST(ConcentricSpheres, FieldIsCloseToTheExactFieldInL2) {
   EXPECT_LT(spheres::errorsOf(coarse()).field, FIELD_ERROR_BOUND);
+}
+
+TEST(ConcentricSpheres, NodalPotentialsAreCloseToTheExactPotential) {
+  EXPECT_LT(spheres::errorsOf(coarse()).nodalPotential, NODAL_ERROR_BOUND);
 }
 
 } // namespace

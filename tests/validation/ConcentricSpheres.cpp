@@ -58,6 +58,7 @@ Errors errorsOf(const Solved &solved) {
                    l2Norm(mesh, ScalarFunction(exactPotential)),
       .field = fieldL2Error(mesh, solution.electricField, exactField) /
                l2Norm(mesh, VectorFunction(exactField)),
+      .nodalPotential = maxNodalError(mesh, solution.potential, exactPotential) / VOLTAGE,
   };
 }
 

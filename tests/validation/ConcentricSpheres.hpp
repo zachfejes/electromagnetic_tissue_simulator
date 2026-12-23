@@ -56,6 +56,7 @@ Solved solve(const std::filesystem::path &meshFile);
 struct Errors {
   double potential;       ///< ‖φ_h − φ‖ / ‖φ‖ in L²(Ω_h).
   double field;           ///< ‖E_h − E‖ / ‖E‖ in L²(Ω_h): the energy-norm error.
+  double nodalPotential;  ///< max_i |φ_i − φ(x_i)| / V.
 };
 
 /// The errors of `solved` against the exact solution.
