@@ -124,4 +124,25 @@ TEST(RefineNestedNodes, AddsOneNodeAtTheMidpointOfEveryEdgeSharedByItsTetrahedra
               ::testing::UnorderedElementsAreArray(expectedMidpoints));
 }
 
+TEST(RefineNestedTetrahedra, PutsEachChildInItsParentsRegion) {
+  // "lower" lies below the shared face's plane x + y + z = 1, "upper" above it, so a child's
+  // centroid tells which parent it came from.
+  const std::string lowerRegion = "lower";
+  const std::string upperRegion = "upper";
+  constexpr double SHARED_FACE_LEVEL = 1.0;
+
+  const TetrahedralMesh refined = refineNested(twoTetrahedra(), NO_PROJECTIONS);
+
+  for (const Tetrahedron &child : refined.tetrahedra()) {
+    double centroidLevel = 0.0;
+    for (const auto node : child.nodes) {
+      const Vector3 &position = refined.nodes()[node];
+      centroidLevel += (position.x + position.y + position.z) / 4.0;
+    }
+    const std::string &expectedRegion =
+        centroidLevel < SHARED_FACE_LEVEL ? lowerRegion : upperRegion;
+    EXPECT_EQ(refined.regions()[child.region].name, expectedRegion);
+  }
+}
+
 } // namespace
