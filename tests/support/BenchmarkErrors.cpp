@@ -165,6 +165,7 @@ double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nod
 
 double fieldL2Error(const TetrahedralMesh &mesh, std::span<const Vector3> elementValues,
                     const VectorFunction &exact) {
+  requireCount(elementValues.size(), mesh.tetrahedra().size(), "fieldL2Error", "element values");
   return std::sqrt(
       integrate(mesh, [&](std::size_t index, const std::array<double, 4> &, const Vector3 &point) {
         const Vector3 value = exact(point);

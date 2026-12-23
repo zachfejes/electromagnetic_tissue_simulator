@@ -214,4 +214,13 @@ TEST(BenchmarkErrors, RejectNodalValuesThatAreNotOnePerNode) {
   EXPECT_THROW(static_cast<void>(maxNodalError(mesh, tooFew, xOf)), std::invalid_argument);
 }
 
+TEST(BenchmarkErrors, RejectElementValuesThatAreNotOnePerTetrahedron) {
+  const TetrahedralMesh mesh = unitCube();
+  const std::vector<Vector3> tooMany(mesh.tetrahedra().size() + 1, Vector3{0.0, 0.0, 0.0});
+
+  EXPECT_THROW(static_cast<void>(fieldL2Error(
+                   mesh, tooMany, [](const Vector3 &) { return Vector3{0.0, 0.0, 0.0}; })),
+               std::invalid_argument);
+}
+
 } // namespace
