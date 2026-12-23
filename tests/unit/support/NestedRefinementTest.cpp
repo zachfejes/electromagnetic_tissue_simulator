@@ -9,6 +9,7 @@
 #include "ets/core/Triangle.hpp"
 #include "ets/core/Vector3.hpp"
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <array>
@@ -66,6 +67,20 @@ double signedVolume(const TetrahedralMesh &mesh, const Tetrahedron &tetrahedron)
          6.0;
 }
 
+// A position as an array, so lists of positions can be compared with GoogleMock's matchers.
+using Coordinates = std::array<double, 3>;
+
+// The positions of the nodes the refinement added, after the coarse mesh's `coarseNodeCount`.
+std::vector<Coordinates> newNodePositions(const TetrahedralMesh &refined,
+                                          std::size_t coarseNodeCount) {
+  std::vector<Coordinates> positions;
+  for (std::size_t node = coarseNodeCount; node < refined.nodes().size(); ++node) {
+    const Vector3 &position = refined.nodes()[node];
+    positions.push_back({position.x, position.y, position.z});
+  }
+  return positions;
+}
+
 void expectSamePosition(const Vector3 &actual, const Vector3 &expected) {
   EXPECT_EQ(actual.x, expected.x);
   EXPECT_EQ(actual.y, expected.y);
@@ -94,6 +109,19 @@ TEST(RefineNestedTetrahedra, SplitsEachTetrahedronIntoEightOfAnEighthOfItsVolume
   for (const Tetrahedron &child : refined.tetrahedra()) {
     EXPECT_NEAR(signedVolume(refined, child), EXPECTED_CHILD_VOLUME, ROUNDING_TOLERANCE);
   }
+}
+
+TEST(RefineNestedNodes, AddsOneNodeAtTheMidpointOfEveryEdgeSharedByItsTetrahedra) {
+  constexpr std::size_t COARSE_NODE_COUNT = 5;
+  // The midpoints of the 9 edges: 0–1, 0–2, 0–3, 1–2, 1–3, 2–3, 1–4, 2–4, 3–4.
+  const std::vector<Coordinates> expectedMidpoints{
+      {0.5, 0.0, 0.0}, {0.0, 0.5, 0.0}, {0.0, 0.0, 0.5}, {0.5, 0.5, 0.0}, {0.5, 0.0, 0.5},
+      {0.0, 0.5, 0.5}, {1.0, 0.5, 0.5}, {0.5, 1.0, 0.5}, {0.5, 0.5, 1.0}};
+
+  const TetrahedralMesh refined = refineNested(twoTetrahedra(), NO_PROJECTIONS);
+
+  EXPECT_THAT(newNodePositions(refined, COARSE_NODE_COUNT),
+              ::testing::UnorderedElementsAreArray(expectedMidpoints));
 }
 
 } // namespace

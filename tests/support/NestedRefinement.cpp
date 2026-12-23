@@ -7,6 +7,7 @@
 #include "ets/core/Triangle.hpp"
 #include "ets/core/Vector3.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <map>
@@ -46,12 +47,21 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
                              const std::map<std::string, SurfaceProjection> & /*projections*/) {
   std::vector<Vector3> nodes(mesh.nodes().begin(), mesh.nodes().end());
   std::vector<Tetrahedron> tetrahedra;
+  // The node added on each edge, keyed by the edge's end nodes in ascending order, so the
+  // tetrahedra around an edge share it.
+  std::map<std::pair<NodeIndex, NodeIndex>, NodeIndex> edgeNodes;
   for (const Tetrahedron &parent : mesh.tetrahedra()) {
     const auto midpoint = [&](std::size_t first, std::size_t second) {
-      const Vector3 &a = nodes[parent.nodes[first]];
-      const Vector3 &b = nodes[parent.nodes[second]];
-      nodes.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0});
-      return static_cast<NodeIndex>(nodes.size() - 1);
+      const NodeIndex from = parent.nodes[first];
+      const NodeIndex to = parent.nodes[second];
+      const auto [entry, added] = edgeNodes.try_emplace(std::minmax(from, to), 0);
+      if (added) {
+        const Vector3 &a = nodes[from];
+        const Vector3 &b = nodes[to];
+        nodes.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0});
+        entry->second = static_cast<NodeIndex>(nodes.size() - 1);
+      }
+      return entry->second;
     };
     const NodeIndex m01 = midpoint(0, 1);
     const NodeIndex m02 = midpoint(0, 2);
