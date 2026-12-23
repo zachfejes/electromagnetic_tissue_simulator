@@ -16,6 +16,10 @@ bool isFinite(const Vector3 &point) {
   return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
 }
 
+double norm(const Vector3 &vector) {
+  return std::sqrt((vector.x * vector.x) + (vector.y * vector.y) + (vector.z * vector.z));
+}
+
 } // namespace
 
 SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
@@ -28,8 +32,7 @@ SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
   }
   return [centre, radius](const Vector3 &point) {
     const Vector3 offset{point.x - centre.x, point.y - centre.y, point.z - centre.z};
-    const double distance =
-        std::sqrt((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    const double distance = norm(offset);
     if (distance == 0.0) {
       throw std::invalid_argument(
           "projectOntoSphere: the centre has no direction to project along");
@@ -40,9 +43,20 @@ SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
   };
 }
 
-SurfaceProjection projectOntoCylinder(const Vector3 & /*axisPoint*/,
-                                      const Vector3 & /*axisDirection*/, double /*radius*/) {
-  throw std::logic_error("Not implemented: projectOntoCylinder");
+SurfaceProjection projectOntoCylinder(const Vector3 &axisPoint, const Vector3 &axisDirection,
+                                      double radius) {
+  const double length = norm(axisDirection);
+  const Vector3 axis{axisDirection.x / length, axisDirection.y / length, axisDirection.z / length};
+  return [axisPoint, axis, radius](const Vector3 &point) {
+    const Vector3 offset{point.x - axisPoint.x, point.y - axisPoint.y, point.z - axisPoint.z};
+    const double along = (offset.x * axis.x) + (offset.y * axis.y) + (offset.z * axis.z);
+    const Vector3 radial{offset.x - (along * axis.x), offset.y - (along * axis.y),
+                         offset.z - (along * axis.z)};
+    const double scale = radius / norm(radial);
+    return Vector3{axisPoint.x + (along * axis.x) + (scale * radial.x),
+                   axisPoint.y + (along * axis.y) + (scale * radial.y),
+                   axisPoint.z + (along * axis.z) + (scale * radial.z)};
+  };
 }
 
 } // namespace ets::test

@@ -14,6 +14,7 @@
 namespace {
 
 using ets::Vector3;
+using ets::test::projectOntoCylinder;
 using ets::test::projectOntoSphere;
 
 // The projections take a square root and a few products of numbers of order 1, so rounding
@@ -63,6 +64,47 @@ TEST(ProjectOntoSphere, RejectsItsCentreWhichHasNoDirection) {
 
   EXPECT_THROW(static_cast<void>(projection(centre)), std::invalid_argument);
 }
+
+struct CylinderProjectionCase {
+  const char *name;
+  Vector3 axisPoint;
+  Vector3 axisDirection;
+  double radius;
+  Vector3 point;
+  Vector3 expected;
+};
+
+class ProjectOntoCylinder : public ::testing::TestWithParam<CylinderProjectionCase> {};
+
+TEST_P(ProjectOntoCylinder, MovesAPointAtRightAnglesToTheAxisOntoTheCylinder) {
+  const CylinderProjectionCase &input = GetParam();
+
+  expectNear(projectOntoCylinder(input.axisPoint, input.axisDirection, input.radius)(input.point),
+             input.expected);
+}
+
+// √2, the radius of the tilted cylinder, in m.
+constexpr double ROOT_TWO = 1.4142135623730951;
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ProjectOntoCylinder,
+    ::testing::Values(
+        // Axis through (1, 0, 0) along z (given as (0, 0, 2), not unit length), radius 3: the
+        // offset (0.3, 0.4, 5) keeps its axial part 5 and its radial part (0.3, 0.4) grows to
+        // (1.8, 2.4).
+        CylinderProjectionCase{
+            "AlongZ", {1.0, 0.0, 0.0}, {0.0, 0.0, 2.0}, 3.0, {1.3, 0.4, 5.0}, {2.8, 2.4, 5.0}},
+        // Axis through the origin along (1, 1, 0), radius √2: (3, 1, 4) has axial part (2, 2, 0)
+        // and radial part (1, −1, 4), of length 3√2, which shrinks to (1, −1, 4) / 3.
+        CylinderProjectionCase{"Tilted",
+                               {0.0, 0.0, 0.0},
+                               {1.0, 1.0, 0.0},
+                               ROOT_TWO,
+                               {3.0, 1.0, 4.0},
+                               {7.0 / 3.0, 5.0 / 3.0, 4.0 / 3.0}}),
+    [](const ::testing::TestParamInfo<CylinderProjectionCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
 
 constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 constexpr double INFINITE = std::numeric_limits<double>::infinity();
