@@ -255,6 +255,16 @@ TEST(RefineNestedRejects, AProjectionForAVolumeRegion) {
               ::testing::ThrowsMessage<std::invalid_argument>(::testing::HasSubstr("\"solid\"")));
 }
 
+TEST(RefineNestedRejects, AnEdgeOnTwoProjectedSurfaces) {
+  // "base" and "side" share the edge 0–1, whose new node can go onto only one surface.
+  const TetrahedralMesh mesh = oneTetrahedronWithFaces();
+
+  EXPECT_THAT(
+      [&] { static_cast<void>(refineNested(mesh, {{"base", ontoLoweredBase}, {"side", nudged}})); },
+      ::testing::ThrowsMessage<std::invalid_argument>(
+          ::testing::AllOf(::testing::HasSubstr("\"base\""), ::testing::HasSubstr("\"side\""))));
+}
+
 struct ShortestDiagonalCase {
   const char *name;
   std::array<Vector3, 4> corners; // positively oriented

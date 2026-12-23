@@ -80,6 +80,8 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
     }
     return entry->second;
   };
+  // The surface region that moved each projected new node.
+  std::map<NodeIndex, RegionIndex> projectedBy;
   // Each boundary triangle becomes its three corner triangles and the middle one.
   std::vector<Triangle> triangles;
   for (const Triangle &parent : mesh.boundaryTriangles()) {
@@ -89,9 +91,21 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
     const NodeIndex m12 = edgeNode(corner[1], corner[2]);
     // On a projected surface, the new nodes move from the edges' midpoints onto the surface.
     if (const SurfaceProjection *projection = projectionOf[parent.region]) {
-      nodes[m01] = (*projection)(midpoint(nodes[corner[0]], nodes[corner[1]]));
-      nodes[m02] = (*projection)(midpoint(nodes[corner[0]], nodes[corner[2]]));
-      nodes[m12] = (*projection)(midpoint(nodes[corner[1]], nodes[corner[2]]));
+      const auto project = [&](NodeIndex node, NodeIndex from, NodeIndex to) {
+        const auto [entry, added] = projectedBy.try_emplace(node, parent.region);
+        if (!added && entry->second != parent.region) {
+          throw std::invalid_argument(
+              "refineNested: the edge between nodes " + std::to_string(from) + " and " +
+              std::to_string(to) + " lies on the projected surfaces \"" +
+              mesh.regions()[entry->second].name + "\" and \"" +
+              mesh.regions()[parent.region].name +
+              "\", so its new node can't be placed on both; project only one of them");
+        }
+        nodes[node] = (*projection)(midpoint(nodes[from], nodes[to]));
+      };
+      project(m01, corner[0], corner[1]);
+      project(m02, corner[0], corner[2]);
+      project(m12, corner[1], corner[2]);
     }
     triangles.push_back({{corner[0], m01, m02}, parent.region});
     triangles.push_back({{m01, corner[1], m12}, parent.region});
