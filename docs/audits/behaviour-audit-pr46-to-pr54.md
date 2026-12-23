@@ -9,8 +9,8 @@ Date: 2026-12-23, on `main` at bb93265. Development was paused for this audit at
   - 2 are killed only by an out-of-range read that the checked build reports every time; no test could fail on an assertion first (F1).
   - 2 survive and are equivalent mutants: they can't change any result (F2).
   - 1 was killed only by a crash because a test had two cases. That test is now split, and the mutant fails on an assertion (F3, commit 28de656).
-- One behaviour is protected only by tests from later PRs (O1).
-- One configuration message could be clearer (O2).
+- One behaviour was protected only by tests from later PRs. It now has a direct test (O1).
+- One configuration message was unclear. Fixed in #58 (O2).
 - **No behaviour was found unprotected.** The batch-written tests still pin each behaviour down. What the process deviation lost was the evidence that each test failed before its code was written, not the tests' strength.
 
 ## Method
@@ -84,7 +84,7 @@ The validation executable's refinement studies (label `rigorous`) were not run f
 | 49-C9 | node area not summed (last triangle wins) | killed | 3 / 11 | `ElectrostaticSolver.GivesEachPlateOfAParallelPlateCapacitorItsCharge` |
 | 49-C10 | each node gives its whole reaction to every triangle | killed | 3 / 11 | `ElectrostaticSolver.GivesEachPlateOfAParallelPlateCapacitorItsCharge` |
 | 49-C11 | equal shares instead of area shares (1/3 of the reaction) | killed | 3 / 11 | `ElectrostaticSolver.GivesEachPlateOfAParallelPlateCapacitorItsCharge` |
-| 49-C12 | charge loop starts at triangle 1 | killed | 0 / 3 | killed only by later PRs' tests (see O1 below) |
+| 49-C12 | charge loop starts at triangle 1 | killed | 0 / 3 | before the fix: killed only by later PRs' tests; after it, `ElectrostaticSolver.CountsTheChargeOfTheMeshsFirstBoundaryTriangle` fails on an assertion (see O1 below) |
 | 49-C13 | only the triangle's first node contributes | killed | 3 / 11 | `ElectrostaticSolver.GivesEachPlateOfAParallelPlateCapacitorItsCharge` |
 | 49-W1 | charges never computed | killed | 4 / 10 | `ElectrostaticSolver.GivesEachPlateOfAParallelPlateCapacitorItsCharge` |
 
@@ -133,14 +133,14 @@ Neither is a gap. A single area scaled by itself (49-C7, which drops a component
 
 ## Observations
 
-**O1. #49's own tests don't catch a charge loop that skips the first boundary triangle (49-C12).** The mutant is killed on assertions by three later tests:
+**O1. #49's own tests didn't catch a charge loop that skips the first boundary triangle (49-C12). Fixed.** The mutant was killed on assertions by three later tests:
 - `CapacitanceMatrix.GivesTheChargesAndEnergyOfASolveAtArbitraryVoltages`;
 - `CapacitanceMatrix.GivesASymmetricMatrixWithPositiveDiagonalAndNegativeCoupling`;
 - `ConcentricSpheres.ChargesOnTheTwoSpheresBalance`.
 
-In #49's own meshes, the first boundary triangle lies on a `Natural` face or carries no charge, so skipping it changes nothing. The behaviour is protected today, but only because of where later meshes put their first triangle. A direct test would need a mesh whose first boundary triangle is on a charged fixed surface. Not added: the owner may prefer to decide whether incidental protection is enough.
+In #49's own meshes, the first boundary triangle lies on a `Natural` face or carries no charge, so skipping it changes nothing. The behaviour was protected only because of where later meshes put their first triangle. At the owner's request, `ElectrostaticSolver.CountsTheChargeOfTheMeshsFirstBoundaryTriangle` now solves the parallel-plate capacitor on the patch test's slab, whose only surfaces are its plates, so its first boundary triangle lies on the charged plate `zmin`; the test asserts that precondition. Under the mutation, `zmin`'s charge comes out 5.6% short and the test fails on its assertion.
 
-**O2. A missing Gmsh path gives a vague error.** `-DETS_GMSH_EXECUTABLE=/nonexistent/gmsh` stops configuration, as it should, but the message reads `/nonexistent/gmsh is Gmsh "", but the validation tests need Gmsh 4.15.2`. The empty version comes from a command that could not run. A message saying the executable could not be run would be clearer. `find_program` failing is handled separately and clearly. Not changed: it is configuration code, outside the behaviours audited here.
+**O2. A missing Gmsh path gave a vague error. Fixed.** `-DETS_GMSH_EXECUTABLE=/nonexistent/gmsh` stopped configuration, as it should, but the message read `/nonexistent/gmsh is Gmsh "", but the validation tests need Gmsh 4.15.2`. The empty version came from a command that could not run. `find_program` failing is handled separately and clearly. Fixed in #58: a failed run of `gmsh -version` now gets its own message, naming the result and the program's error output.
 
 ## Limitations
 
