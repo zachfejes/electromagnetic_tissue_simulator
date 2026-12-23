@@ -19,6 +19,7 @@
 // from that solve's charge, Q/V; ConcentricSpheresTest checks capacitanceMatrix on the coarse
 // mesh.
 
+#include "BenchmarkErrors.hpp"
 #include "ConcentricSpheres.hpp"
 #include "ValidationMeshes.hpp"
 
@@ -33,12 +34,16 @@
 namespace {
 
 namespace spheres = ets::test::spheres;
+using ets::test::observedOrder;
 
 // The meshes, coarsest first: the build's own coarse mesh, then the refinement levels the
 // ConcentricSpheres.Mesh.* fixture tests make.
 const std::array<std::string, 4> MESH_FILES{"spherical-shell.msh", "spherical-shell-h0.25.msh",
                                             "spherical-shell-h0.125.msh",
                                             "spherical-shell-h0.0625.msh"};
+
+// Theoretical orders less 10% (see the file comment).
+constexpr double SECOND_ORDER_LOWER_BOUND = 1.8;
 
 class ConcentricSpheresRefinement : public ::testing::Test {
 protected:
@@ -58,6 +63,16 @@ protected:
 
   static void TearDownTestSuite() { levelErrors.clear(); }
 
+  // The observed order of `measure` between the two finest meshes.
+  static double finestOrder(double spheres::Errors::*measure) {
+    const spheres::Errors &coarser = levelErrors.at(levelErrors.size() - 2);
+    const spheres::Errors &finest = levelErrors.back();
+    const double order = observedOrder(coarser.*measure, finest.*measure, coarser.meanElementSize,
+                                       finest.meanElementSize);
+    std::cout << "observed order on the finest pair: " << order << '\n';
+    return order;
+  }
+
   // The errors on each mesh, coarsest first.
   static inline std::vector<spheres::Errors> levelErrors;
 };
@@ -72,6 +87,10 @@ TEST_F(ConcentricSpheresRefinement, EveryRefinementLowersEveryError) {
     EXPECT_LT(finer.capacitance, coarser.capacitance) << MESH_FILES.at(level);
     EXPECT_LT(finer.nodalPotential, coarser.nodalPotential) << MESH_FILES.at(level);
   }
+}
+
+TEST_F(ConcentricSpheresRefinement, PotentialConvergesAtSecondOrderInL2) {
+  EXPECT_GE(finestOrder(&spheres::Errors::potential), SECOND_ORDER_LOWER_BOUND);
 }
 
 } // namespace
