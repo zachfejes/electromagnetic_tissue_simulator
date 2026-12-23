@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -238,6 +239,13 @@ TEST(RefineNestedProjection, LeavesTheNodeOnAChordOfAProjectedSurfaceAtItsMidpoi
   const TetrahedralMesh refined = refineNested(oneTetrahedronWithChord(), {{"curved", nudged}});
 
   EXPECT_THAT(newNodePositions(refined, COARSE_NODE_COUNT), ::testing::Contains(chordMidpoint));
+}
+
+TEST(RefineNestedRejects, AProjectionForARegionTheMeshLacks) {
+  const TetrahedralMesh mesh = oneTetrahedronWithFaces();
+
+  EXPECT_THAT([&] { static_cast<void>(refineNested(mesh, {{"lid", ontoLoweredBase}})); },
+              ::testing::ThrowsMessage<std::invalid_argument>(::testing::HasSubstr("\"lid\"")));
 }
 
 struct ShortestDiagonalCase {

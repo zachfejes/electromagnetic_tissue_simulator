@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -55,9 +56,12 @@ TetrahedralMesh refineNested(const TetrahedralMesh &mesh,
   // The projection of each region, by region index; null where there is none.
   std::vector<const SurfaceProjection *> projectionOf(mesh.regions().size(), nullptr);
   for (const auto &[name, projection] : projections) {
-    if (const auto region = mesh.findRegion(name)) {
-      projectionOf[*region] = &projection;
+    const auto region = mesh.findRegion(name);
+    if (!region) {
+      throw std::invalid_argument("refineNested: no region \"" + name +
+                                  "\" to project onto; the mesh has no region of that name");
     }
+    projectionOf[*region] = &projection;
   }
   std::vector<Vector3> nodes(mesh.nodes().begin(), mesh.nodes().end());
   std::vector<Tetrahedron> tetrahedra;
