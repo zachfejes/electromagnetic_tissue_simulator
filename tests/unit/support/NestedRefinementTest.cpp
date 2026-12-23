@@ -67,11 +67,12 @@ TetrahedralMesh oneTetrahedronWithChord() {
           {{"solid", RegionKind::Volume, {}}, {"curved", RegionKind::Surface, {}}}};
 }
 
-// Two tetrahedra sharing the face (1, 2, 3): "lower" (0, 1, 2, 3) and "upper" (1, 2, 3, 4), both
-// positively oriented, with 5 nodes and 9 edges.
+// Two tetrahedra sharing the face (1, 2, 3): "lower" (0, 1, 2, 3) and "upper" (2, 1, 4, 3), both
+// positively oriented, with 5 nodes and 9 edges. "upper" lists the shared edge 1–2 the other way
+// round, as meshes from Gmsh do, so a new node must be found whichever way an edge is visited.
 TetrahedralMesh twoTetrahedra() {
   return {{{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 1.0, 1.0}},
-          {{{0, 1, 2, 3}, 0}, {{1, 2, 3, 4}, 1}},
+          {{{0, 1, 2, 3}, 0}, {{2, 1, 4, 3}, 1}},
           {},
           {{"lower", RegionKind::Volume, {}}, {"upper", RegionKind::Volume, {}}}};
 }
