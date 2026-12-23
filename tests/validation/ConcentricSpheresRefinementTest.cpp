@@ -44,6 +44,7 @@ const std::array<std::string, 4> MESH_FILES{"spherical-shell.msh", "spherical-sh
 
 // Theoretical orders less 10% (see the file comment).
 constexpr double SECOND_ORDER_LOWER_BOUND = 1.8;
+constexpr double FIRST_ORDER_LOWER_BOUND = 0.9;
 
 class ConcentricSpheresRefinement : public ::testing::Test {
 protected:
@@ -91,6 +92,10 @@ TEST_F(ConcentricSpheresRefinement, EveryRefinementLowersEveryError) {
 
 TEST_F(ConcentricSpheresRefinement, PotentialConvergesAtSecondOrderInL2) {
   EXPECT_GE(finestOrder(&spheres::Errors::potential), SECOND_ORDER_LOWER_BOUND);
+}
+
+TEST_F(ConcentricSpheresRefinement, FieldConvergesAtFirstOrderInL2) {
+  EXPECT_GE(finestOrder(&spheres::Errors::field), FIRST_ORDER_LOWER_BOUND);
 }
 
 } // namespace
