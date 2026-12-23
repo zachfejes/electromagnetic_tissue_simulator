@@ -25,6 +25,7 @@ using ets::BoxMeshSpec;
 using ets::TetrahedralMesh;
 using ets::Tetrahedron;
 using ets::Vector3;
+using ets::test::fieldL2Error;
 using ets::test::l2Norm;
 using ets::test::meanElementSize;
 using ets::test::observedOrder;
@@ -150,6 +151,17 @@ TEST(PotentialL2Error, IsZeroWhenTheNodalValuesInterpolateALinearPotential) {
 
   EXPECT_NEAR(potentialL2Error(mesh, nodalValuesOf(mesh, linear), linear), 0.0,
               EXACT_ABSOLUTE_TOLERANCE);
+}
+
+TEST(FieldL2Error, MeasuresTheDifferenceFromTheExactField) {
+  const TetrahedralMesh mesh = unitCube();
+  const std::vector<Vector3> uniform(mesh.tetrahedra().size(), Vector3{1.0, 0.0, 0.0});
+
+  // E_h = (1, 0, 0) against E = (1 + x, 2, z): the difference is (−x, −2, −z).
+  EXPECT_NEAR(
+      fieldL2Error(mesh, uniform,
+                   [](const Vector3 &point) { return Vector3{1.0 + point.x, 2.0, point.z}; }),
+      ROOT_FOURTEEN_THIRDS, EXACT_RELATIVE_TOLERANCE * ROOT_FOURTEEN_THIRDS);
 }
 
 } // namespace

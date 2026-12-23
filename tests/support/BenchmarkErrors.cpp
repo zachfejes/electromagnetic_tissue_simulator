@@ -154,6 +154,16 @@ double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nod
       }));
 }
 
+double fieldL2Error(const TetrahedralMesh &mesh, std::span<const Vector3> elementValues,
+                    const VectorFunction &exact) {
+  return std::sqrt(
+      integrate(mesh, [&](std::size_t, const std::array<double, 4> &, const Vector3 &point) {
+        const Vector3 value = exact(point);
+        return squaredLength({elementValues[0].x - value.x, elementValues[0].y - value.y,
+                              elementValues[0].z - value.z});
+      }));
+}
+
 double meanElementSize(const TetrahedralMesh &mesh) {
   double total = 0.0;
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {

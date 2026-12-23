@@ -34,6 +34,15 @@ double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function);
 double potentialL2Error(const TetrahedralMesh &mesh, std::span<const double> nodalValues,
                         const ScalarFunction &exact);
 
+/// The L² error of an element-wise constant field, @f$ \| \mathbf{E}_h - \mathbf{E}
+/// \|_{L^2(\Omega)} @f$: `elementValues` holds @f$ \mathbf{E}_h @f$ in each tetrahedron (indexed
+/// like `TetrahedralMesh::tetrahedra()`), `exact` is @f$ \mathbf{E} @f$. For
+/// @f$ \mathbf{E} = -\nabla\varphi @f$ this is the energy-norm error (up to
+/// @f$ \sqrt{\varepsilon} @f$). Throws `std::invalid_argument` unless there is one value per
+/// tetrahedron.
+double fieldL2Error(const TetrahedralMesh &mesh, std::span<const Vector3> elementValues,
+                    const VectorFunction &exact);
+
 /// The mesh's mean element size, in m: @f$ h = (|\Omega_h| / N)^{1/3} @f$, the edge of a cube
 /// with a tetrahedron's mean volume. It halves when every element is split into eight, so it
 /// suits rates on unstructured meshes, whose largest edge says little about the rest.
