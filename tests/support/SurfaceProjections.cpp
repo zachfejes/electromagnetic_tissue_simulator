@@ -28,8 +28,13 @@ SurfaceProjection projectOntoSphere(const Vector3 &centre, double radius) {
   }
   return [centre, radius](const Vector3 &point) {
     const Vector3 offset{point.x - centre.x, point.y - centre.y, point.z - centre.z};
-    const double scale =
-        radius / std::sqrt((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    const double distance =
+        std::sqrt((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    if (distance == 0.0) {
+      throw std::invalid_argument(
+          "projectOntoSphere: the centre has no direction to project along");
+    }
+    const double scale = radius / distance;
     return Vector3{centre.x + (scale * offset.x), centre.y + (scale * offset.y),
                    centre.z + (scale * offset.z)};
   };

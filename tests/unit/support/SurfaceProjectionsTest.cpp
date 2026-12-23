@@ -57,6 +57,13 @@ INSTANTIATE_TEST_SUITE_P(
         ProjectionCase{"Inside", {1.0, 2.0, 2.5}, {1.0, 2.0, 1.0}}),
     caseName);
 
+TEST(ProjectOntoSphere, RejectsItsCentreWhichHasNoDirection) {
+  const ets::test::SurfaceProjection projection = projectOntoSphere(SPHERE_CENTRE, SPHERE_RADIUS);
+  const Vector3 centre{1.0, 2.0, 3.0};
+
+  EXPECT_THROW(static_cast<void>(projection(centre)), std::invalid_argument);
+}
+
 constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 constexpr double INFINITE = std::numeric_limits<double>::infinity();
 
