@@ -100,6 +100,10 @@ Vector3 pointAt(const std::array<Vector3, 4> &corner, const std::array<double, 4
   return point;
 }
 
+double squaredLength(const Vector3 &vector) {
+  return (vector.x * vector.x) + (vector.y * vector.y) + (vector.z * vector.z);
+}
+
 // ∫_Ω g dV, with g given at a tetrahedron's index, its corners and the quadrature point's
 // barycentric coordinates and position.
 template <typename Integrand>
@@ -126,6 +130,13 @@ double l2Norm(const TetrahedralMesh &mesh, const ScalarFunction &function) {
       integrate(mesh, [&](std::size_t, const std::array<double, 4> &, const Vector3 &point) {
         const double value = function(point);
         return value * value;
+      }));
+}
+
+double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function) {
+  return std::sqrt(
+      integrate(mesh, [&](std::size_t, const std::array<double, 4> &, const Vector3 &point) {
+        return squaredLength(function(point));
       }));
 }
 

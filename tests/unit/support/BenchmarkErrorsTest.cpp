@@ -50,6 +50,8 @@ TetrahedralMesh unitCube() {
 
 // √(∫ x⁴ dV) over the unit cube = √(1/5).
 constexpr double ROOT_ONE_FIFTH = 0.4472135954999579;
+// √(∫ (x² + 2² + z²) dV) over the unit cube = √(1/3 + 4 + 1/3) = √(14/3).
+constexpr double ROOT_FOURTEEN_THIRDS = 2.160246899469287;
 
 TEST(MeanElementSize, IsTheCubeRootOfTheMeanTetrahedronVolume) {
   // 3 × 3 × 3 cells of 6 tetrahedra fill a volume of 1: h = (1/162)^(1/3).
@@ -104,6 +106,12 @@ INSTANTIATE_TEST_SUITE_P(
 TEST(L2Norm, IntegratesTheSquareOfAScalarFunction) {
   EXPECT_NEAR(l2Norm(unitCube(), [](const Vector3 &point) { return point.x * point.x; }),
               ROOT_ONE_FIFTH, EXACT_RELATIVE_TOLERANCE * ROOT_ONE_FIFTH);
+}
+
+TEST(L2Norm, IntegratesTheSquaredLengthOfAVectorFunction) {
+  EXPECT_NEAR(
+      l2Norm(unitCube(), [](const Vector3 &point) { return Vector3{point.x, 2.0, point.z}; }),
+      ROOT_FOURTEEN_THIRDS, EXACT_RELATIVE_TOLERANCE * ROOT_FOURTEEN_THIRDS);
 }
 
 } // namespace

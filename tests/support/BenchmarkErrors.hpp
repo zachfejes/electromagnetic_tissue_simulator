@@ -23,6 +23,10 @@ using VectorFunction = std::function<Vector3(const Vector3 &)>;
 /// Grundmann–Möller rule.
 double l2Norm(const TetrahedralMesh &mesh, const ScalarFunction &function);
 
+/// The L² norm of a vector function over the mesh, @f$ (\int_\Omega |\mathbf{f}|^2\, dV)^{1/2}
+/// @f$, integrated like the scalar one.
+double l2Norm(const TetrahedralMesh &mesh, const VectorFunction &function);
+
 /// The mesh's mean element size, in m: @f$ h = (|\Omega_h| / N)^{1/3} @f$, the edge of a cube
 /// with a tetrahedron's mean volume. It halves when every element is split into eight, so it
 /// suits rates on unstructured meshes, whose largest edge says little about the rest.
