@@ -57,6 +57,15 @@ TetrahedralMesh oneTetrahedronWithFaces() {
            {"side", RegionKind::Surface, {}}}};
 }
 
+// oneTetrahedron() with one surface region, "curved", holding the faces (0, 1, 2) and (0, 1, 3):
+// all four nodes lie on it, but the edge 2–3 cuts through the solid.
+TetrahedralMesh oneTetrahedronWithChord() {
+  return {{{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}, {0.0, 3.0, 0.0}, {0.0, 0.0, 4.0}},
+          {{{0, 1, 2, 3}, 0}},
+          {{{0, 1, 2}, 1}, {{0, 1, 3}, 1}},
+          {{"solid", RegionKind::Volume, {}}, {"curved", RegionKind::Surface, {}}}};
+}
+
 // Two tetrahedra sharing the face (1, 2, 3): "lower" (0, 1, 2, 3) and "upper" (1, 2, 3, 4), both
 // positively oriented, with 5 nodes and 9 edges.
 TetrahedralMesh twoTetrahedra() {
@@ -216,6 +225,19 @@ TEST(RefineNestedProjection, MovesNewNodesOnEdgesOfAProjectedSurfaceOntoIt) {
 
   EXPECT_THAT(newNodePositions(refined, COARSE_NODE_COUNT),
               ::testing::IsSupersetOf(expectedProjected));
+}
+
+// A projection for the tests: moves a point by 0.125 m along each axis.
+Vector3 nudged(const Vector3 &point) { return {point.x + 0.125, point.y + 0.125, point.z + 0.125}; }
+
+TEST(RefineNestedProjection, LeavesTheNodeOnAChordOfAProjectedSurfaceAtItsMidpoint) {
+  constexpr std::size_t COARSE_NODE_COUNT = 4;
+  // The midpoint of the chord 2–3, between (0, 3, 0) and (0, 0, 4).
+  const Coordinates chordMidpoint{0.0, 1.5, 2.0};
+
+  const TetrahedralMesh refined = refineNested(oneTetrahedronWithChord(), {{"curved", nudged}});
+
+  EXPECT_THAT(newNodePositions(refined, COARSE_NODE_COUNT), ::testing::Contains(chordMidpoint));
 }
 
 struct ShortestDiagonalCase {
