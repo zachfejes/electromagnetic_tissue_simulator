@@ -184,7 +184,21 @@ Each benchmark adds something the others can't test.
   discretization error, so it changes the field error's size slightly and its order not at all.
 - **Coaxial cylinders** (slice 5c). A second curved geometry, with a logarithmic potential instead
   of a @f$ 1/r @f$ one. It covers a field that is uniform along an axis and needs natural (zero-flux)
-  ends to be exact, which tests the `Natural` condition (D-63) on a curved problem.
+  ends to be exact, which tests the `Natural` condition (D-63) on a curved problem. The cylinders
+  have radii 1 mm (at 2.5 V) and 2 mm (at 0 V) and are cut to 2 mm long, with
+  @f$ \varepsilon_r = 3 @f$; the exact potential is @f$ \varphi = V\ln(b/\rho)/\ln(b/a) @f$ and the
+  capacitance @f$ C = 2\pi\varepsilon_0\varepsilon_r L/\ln(b/a) @f$. The field is radial, so
+  @f$ \mathbf D\cdot\mathbf n = 0 @f$ on the end caps: the natural condition holds there
+  exactly, and the section has the infinite cylinders' solution with no fringing. The rims, where
+  a cylinder meets a cap at a right angle, are no singularity, since the exact solution is smooth
+  up to them. Careful nesting projects the two cylinders; the caps are flat, and a cylinder's
+  projection keeps a rim node on its cap. The coarse mesh (largest edge 0.5 mm) has 330 nodes;
+  the study refines it three times, to 95 712 nodes, whose solve takes about 2.5 minutes in the
+  Debug build, so the whole section is solved. Measured orders, coarsest pair first: potential
+  1.95, 1.97, 1.99; field 0.99, 1.00, 1.00; capacitance 1.98, 1.99, 2.00; nodal potential 1.47,
+  1.62, 1.72 (reported only). The finest errors are 0.048% (potential), 2.0% (field), 0.017%
+  (capacitance) and 0.13% of V (nodal). With the cylinders left out of the projections the study
+  fails every check, the potential's error growing at the last two refinements.
 - **Sphere in an air box** (slice 5d). A dielectric sphere in a uniform applied field, with an
   outer box standing in for infinite space (D-34). The exact solution is for an unbounded domain,
   so this measures the error from truncating space at a finite box. That error doesn't fall with h,
