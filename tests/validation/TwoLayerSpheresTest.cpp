@@ -19,6 +19,7 @@
 
 #include "ets/core/MshReader.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Vector3.hpp"
 #include "ets/physics/MaterialAssignment.hpp"
 #include "ets/physics/Tensor3.hpp"
 #include "ets/solvers/CapacitanceMatrix.hpp"
@@ -27,10 +28,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <string>
-#include <utility>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -48,13 +50,15 @@ layers::Solved coarse() { return layers::solve(coarseOctant()); }
 
 // The full shell: the coarse octant reflected across x = 0, then y = 0, then z = 0. Each
 // reflection keeps the nodes it is given at their indices, so the octant's nodes come first.
-layers::Solved coarseFullShell() {
+ets::TetrahedralMesh coarseFullShellMesh() {
   ets::TetrahedralMesh mesh = coarseOctant();
   mesh = reflectAcrossPlane(mesh, PlaneNormal::X, "symmetry-x");
   mesh = reflectAcrossPlane(mesh, PlaneNormal::Y, "symmetry-y");
   mesh = reflectAcrossPlane(mesh, PlaneNormal::Z, "symmetry-z");
-  return layers::solve(std::move(mesh));
+  return mesh;
 }
+
+layers::Solved coarseFullShell() { return layers::solve(coarseFullShellMesh()); }
 
 // Bounds on the coarse octant's errors: the measured value (Gmsh 4.15.2, two-layer-octant.geo
 // with meshSize 0.25) plus 10%, rounded up. Measured: potential 2.593e-2, field 1.557e-1,
@@ -160,6 +164,24 @@ TEST(TwoLayerSpheresOctant, FullShellsEnergyIsEightTimesTheOctants) {
   const double fullEnergy = coarseFullShell().solution.energy;
 
   EXPECT_NEAR(fullEnergy, layers::OCTANTS * octantEnergy, DISCRETE_IDENTITY_TOLERANCE * fullEnergy);
+}
+
+TEST(TwoLayerSpheresOctant, FullShellsCopiesShareTheirCutPlaneNodes) {
+  // Eight copies of the octant that did not share their cut-plane nodes would each solve the
+  // octant's problem on their own, and pass the three tests above while proving nothing: the
+  // full shell must be one conforming mesh, with no two nodes at the same place.
+  const ets::TetrahedralMesh full = coarseFullShellMesh();
+  std::vector<ets::Vector3> nodes(full.nodes().begin(), full.nodes().end());
+  const auto byCoordinates = [](const ets::Vector3 &left, const ets::Vector3 &right) {
+    return std::tie(left.x, left.y, left.z) < std::tie(right.x, right.y, right.z);
+  };
+  std::ranges::sort(nodes, byCoordinates);
+
+  for (std::size_t node = 1; node < nodes.size(); ++node) {
+    ASSERT_TRUE(byCoordinates(nodes.at(node - 1), nodes.at(node)))
+        << "two nodes at (" << nodes.at(node).x << ", " << nodes.at(node).y << ", "
+        << nodes.at(node).z << ") m";
+  }
 }
 
 } // namespace
