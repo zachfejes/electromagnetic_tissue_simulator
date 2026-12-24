@@ -69,4 +69,10 @@ TEST(CoaxialCylinders, EnergyIsHalfTheInnerChargeTimesTheVoltage) {
               DISCRETE_IDENTITY_TOLERANCE * halfChargeTimesVoltage);
 }
 
+TEST(CoaxialCylinders, EnergyIsHalfTheExactCapacitanceTimesTheVoltageSquared) {
+  const double exactEnergy = 0.5 * coax::exactCapacitance() * coax::VOLTAGE * coax::VOLTAGE;
+
+  EXPECT_NEAR(coarse().solution.energy, exactEnergy, CAPACITANCE_ERROR_BOUND * exactEnergy);
+}
+
 } // namespace
