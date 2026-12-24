@@ -8,9 +8,19 @@
 #include "CoaxialCylinders.hpp"
 #include "ValidationMeshes.hpp"
 
+#include "ElectrostaticTestMeshes.hpp"
+
+#include "ets/physics/MaterialAssignment.hpp"
+#include "ets/physics/Tensor3.hpp"
+#include "ets/solvers/CapacitanceMatrix.hpp"
+#include "ets/solvers/FixedPotential.hpp"
+#include "ets/solvers/Natural.hpp"
+
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -73,6 +83,21 @@ TEST(CoaxialCylinders, EnergyIsHalfTheExactCapacitanceTimesTheVoltageSquared) {
   const double exactEnergy = 0.5 * coax::exactCapacitance() * coax::VOLTAGE * coax::VOLTAGE;
 
   EXPECT_NEAR(coarse().solution.energy, exactEnergy, CAPACITANCE_ERROR_BOUND * exactEnergy);
+}
+
+TEST(CoaxialCylinders, CapacitanceMatrixGivesTheExactCapacitance) {
+  const coax::Solved solved = coarse();
+  const ets::MaterialAssignment materials(
+      solved.mesh,
+      {ets::test::dielectric("dielectric", ets::Tensor3::isotropic(coax::RELATIVE_PERMITTIVITY))});
+  const std::vector<std::string> terminals{"inner"};
+
+  const ets::CapacitanceMatrix matrix = ets::capacitanceMatrix(
+      solved.mesh, materials, ets::test::STATIC_POINT, terminals,
+      {{"outer", ets::FixedPotential{.voltage = 0.0}}, {"ends", ets::Natural{}}});
+
+  EXPECT_NEAR(matrix.at("inner", "inner"), coax::exactCapacitance(),
+              CAPACITANCE_ERROR_BOUND * coax::exactCapacitance());
 }
 
 } // namespace
