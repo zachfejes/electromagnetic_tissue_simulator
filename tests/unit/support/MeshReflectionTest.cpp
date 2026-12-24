@@ -3,6 +3,7 @@
 
 #include "MeshReflection.hpp"
 
+#include "ets/core/MeshIndex.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Vector3.hpp"
@@ -10,8 +11,10 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <functional>
+#include <algorithm>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -112,5 +115,35 @@ INSTANTIATE_TEST_SUITE_P(Planes, ReflectAcrossPlaneNodes,
                          [](const ::testing::TestParamInfo<NodesCase> &testCase) {
                            return std::string(testCase.param.name);
                          });
+
+// Each element as its corner nodes in ascending order and its region's name, so elements can be
+// compared whatever order their corners are listed in.
+template <typename Element>
+std::vector<std::pair<std::vector<ets::NodeIndex>, std::string>>
+sortedElements(const TetrahedralMesh &mesh, std::span<const Element> elements) {
+  std::vector<std::pair<std::vector<ets::NodeIndex>, std::string>> result;
+  for (const Element &element : elements) {
+    std::vector<ets::NodeIndex> corners(element.nodes.begin(), element.nodes.end());
+    std::ranges::sort(corners);
+    result.emplace_back(corners, mesh.regions()[element.region].name);
+  }
+  return result;
+}
+
+using SortedElement = std::pair<std::vector<ets::NodeIndex>, std::string>;
+
+TEST(ReflectAcrossPlaneTetrahedra, AreTheOriginalsAndAMirrorOfEachInItsRegion) {
+  // The mirrors of off-plane nodes 0 and 3 are nodes 5 and 6.
+  const std::vector<SortedElement> expectedTetrahedra{{{0, 1, 2, 4}, "solid-a"},
+                                                      {{0, 2, 3, 4}, "solid-b"},
+                                                      {{1, 2, 4, 5}, "solid-a"},
+                                                      {{2, 4, 5, 6}, "solid-b"}};
+
+  const TetrahedralMesh reflected =
+      reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X, "mirror");
+
+  EXPECT_THAT(sortedElements(reflected, reflected.tetrahedra()),
+              ::testing::UnorderedElementsAreArray(expectedTetrahedra));
+}
 
 } // namespace
