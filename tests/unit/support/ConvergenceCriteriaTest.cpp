@@ -12,6 +12,7 @@
 
 namespace {
 
+using ets::test::largestDrop;
 using ets::test::observedOrders;
 
 // Each order is ln(ratio) / ln(2) of exact binary ratios, so only the logarithms' rounding
@@ -49,6 +50,33 @@ INSTANTIATE_TEST_SUITE_P(
                       RejectedStudyCase{"MoreSizesThanErrors", {0.16, 0.04}, {0.4, 0.2, 0.1}},
                       RejectedStudyCase{"MoreErrorsThanSizes", {0.16, 0.04, 0.008}, {0.4, 0.2}}),
     [](const ::testing::TestParamInfo<RejectedStudyCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
+
+struct DropCase {
+  const char *name;
+  std::vector<double> orders;
+  double expectedDrop;
+};
+
+class LargestDrop : public ::testing::TestWithParam<DropCase> {};
+
+TEST_P(LargestDrop, IsTheLargestFallFromOneOrderToTheNext) {
+  const DropCase &input = GetParam();
+
+  EXPECT_NEAR(largestDrop(input.orders), input.expectedDrop, ROUNDING_TOLERANCE);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, LargestDrop,
+    ::testing::Values(
+        // Careful nesting's potential orders on the two-layer octant: they only rise.
+        DropCase{"Rising", {1.867, 1.930, 1.972}, 0.0},
+        // A planted interface defect's potential orders: falls of 0.06 and then 0.17.
+        DropCase{"Falling", {1.79, 1.73, 1.56}, 0.17},
+        // One fall of 0.05 between rises.
+        DropCase{"OneDip", {1.90, 1.95, 1.90, 1.97}, 0.05}),
+    [](const ::testing::TestParamInfo<DropCase> &testCase) {
       return std::string(testCase.param.name);
     });
 

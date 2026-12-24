@@ -2,6 +2,7 @@
 
 #include "BenchmarkErrors.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <stdexcept>
@@ -27,8 +28,12 @@ std::vector<double> observedOrders(std::span<const double> errors, std::span<con
   return orders;
 }
 
-double largestDrop(std::span<const double> /*orders*/) {
-  throw std::logic_error("Not implemented: largestDrop");
+double largestDrop(std::span<const double> orders) {
+  double drop = 0.0;
+  for (std::size_t next = 1; next < orders.size(); ++next) {
+    drop = std::max(drop, orders[next - 1] - orders[next]);
+  }
+  return drop;
 }
 
 } // namespace ets::test
