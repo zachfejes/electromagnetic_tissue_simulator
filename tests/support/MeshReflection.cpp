@@ -7,6 +7,8 @@
 #include "ets/core/Triangle.hpp"
 #include "ets/core/Vector3.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -17,6 +19,24 @@
 namespace ets::test {
 
 namespace {
+
+// How far from the plane a node may be and still count as on it, relative to the mesh's largest
+// coordinate: Gmsh writes nodes on a coordinate plane at about 1e-16 of the model's size, not at
+// exactly 0, while a node that belongs off the plane is a sizeable fraction of it away.
+constexpr double RELATIVE_PLANE_TOLERANCE = 1e-9;
+
+// The point's coordinate along `normal`: its signed distance from the plane `normal` = 0.
+double distanceFromPlane(PlaneNormal normal, const Vector3 &point) {
+  switch (normal) {
+  case PlaneNormal::X:
+    return point.x;
+  case PlaneNormal::Y:
+    return point.y;
+  case PlaneNormal::Z:
+    return point.z;
+  }
+  return point.x;
+}
 
 // The point's mirror image across the plane `normal` = 0.
 Vector3 mirrored(PlaneNormal normal, Vector3 point) {
@@ -55,6 +75,21 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
       for (const NodeIndex node : triangle.nodes) {
         onPlane.at(node) = true;
       }
+    }
+  }
+
+  double largestCoordinate = 0.0;
+  for (const Vector3 &point : mesh.nodes()) {
+    largestCoordinate =
+        std::max({largestCoordinate, std::abs(point.x), std::abs(point.y), std::abs(point.z)});
+  }
+  const double tolerance = RELATIVE_PLANE_TOLERANCE * largestCoordinate;
+  for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
+    const double distance = distanceFromPlane(normal, mesh.nodes()[node]);
+    if (onPlane.at(node) && std::abs(distance) > tolerance) {
+      throw std::invalid_argument("reflectAcrossPlane: node " + std::to_string(node) +
+                                  " of region \"" + planeRegion + "\" is " +
+                                  std::to_string(distance) + " m from the plane");
     }
   }
 

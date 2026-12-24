@@ -197,7 +197,19 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(RejectedCase{"MissingRegion", [] { return wedge(PlaneNormal::X); },
                                    PlaneNormal::X, "nowhere"},
                       RejectedCase{"VolumeRegion", [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::X, "solid-a"}),
+                                   PlaneNormal::X, "solid-a"},
+                      // "outer" has node 0 at 1 m from the plane.
+                      RejectedCase{"OffPlaneRegionX", [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X, "outer"},
+                      RejectedCase{"OffPlaneRegionY", [] { return wedge(PlaneNormal::Y); },
+                                   PlaneNormal::Y, "outer"},
+                      RejectedCase{"OffPlaneRegionZ", [] { return wedge(PlaneNormal::Z); },
+                                   PlaneNormal::Z, "outer"},
+                      // "mirror" lies on x = 0, so it is off the planes y = 0 and z = 0.
+                      RejectedCase{"WrongNormalY", [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::Y, "mirror"},
+                      RejectedCase{"WrongNormalZ", [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::Z, "mirror"}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
       return std::string(testCase.param.name);
     });
