@@ -9,7 +9,7 @@ configure_file(ValidationMeshes.hpp.in generated/ValidationMeshes.hpp @ONLY)
 
 # The benchmarks' exact solutions and solves, shared by the per-PR tests and the refinement
 # studies.
-add_library(ets_validation_support STATIC ConcentricSpheres.cpp)
+add_library(ets_validation_support STATIC ConcentricSpheres.cpp RefinementStudy.cpp)
 target_include_directories(ets_validation_support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
                                                          ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ets_validation_support PUBLIC ets::core ets::physics ets::solvers ets_test_support)

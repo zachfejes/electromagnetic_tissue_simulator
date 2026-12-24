@@ -28,7 +28,7 @@
 
 #include "ConcentricSpheres.hpp"
 #include "ConvergenceCriteria.hpp"
-#include "NestedRefinement.hpp"
+#include "RefinementStudy.hpp"
 #include "ValidationMeshes.hpp"
 
 #include "ets/core/MshReader.hpp"
@@ -37,83 +37,42 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
-#include <iostream>
 #include <vector>
 
 namespace {
 
 namespace spheres = ets::test::spheres;
+using ets::test::Errors;
+using ets::test::FIRST_ORDER_LOWER_BOUND;
+using ets::test::FIRST_ORDER_UPPER_BOUND;
+using ets::test::LARGEST_ALLOWED_DROP;
 using ets::test::largestDrop;
-using ets::test::observedOrders;
-
-// The coarse mesh and three careful-nesting levels: four meshes, as D-164 requires.
-constexpr int REFINEMENTS = 3;
-
-// The theoretical orders less and plus 5% (D-164).
-constexpr double SECOND_ORDER_LOWER_BOUND = 1.9;
-constexpr double SECOND_ORDER_UPPER_BOUND = 2.1;
-constexpr double FIRST_ORDER_LOWER_BOUND = 0.95;
-constexpr double FIRST_ORDER_UPPER_BOUND = 1.05;
-// The largest fall allowed from one observed order to the next (D-164).
-constexpr double LARGEST_ALLOWED_DROP = 0.03;
+using ets::test::ordersOf;
+using ets::test::REFINEMENTS;
+using ets::test::SECOND_ORDER_LOWER_BOUND;
+using ets::test::SECOND_ORDER_UPPER_BOUND;
 
 class ConcentricSpheresRefinement : public ::testing::Test {
 protected:
   // Solved once for the whole suite: the finest solve takes minutes.
   static void SetUpTestSuite() {
-    levelErrors.clear();
-    ets::TetrahedralMesh mesh = ets::readMsh(
-        ets::test::VALIDATION_MESH_DIRECTORY / "spherical-shell.msh", spheres::LENGTH_SCALE);
-    for (int level = 0; level <= REFINEMENTS; ++level) {
-      if (level > 0) {
-        mesh = ets::test::refineNested(mesh, spheres::surfaces());
-      }
-      levelErrors.push_back(spheres::errorsOf(spheres::solve(mesh)));
-    }
-    std::cout << "h (m), potential, field, capacitance, nodal potential (relative errors)\n";
-    for (const spheres::Errors &level : levelErrors) {
-      std::cout << level.meanElementSize << ", " << level.potential << ", " << level.field << ", "
-                << level.capacitance << ", " << level.nodalPotential << '\n';
-    }
-    std::cout << "observed orders of the nodal potential error (reported only):";
-    for (const double order : ordersOf(&spheres::Errors::nodalPotential)) {
-      std::cout << ' ' << order;
-    }
-    std::cout << '\n';
+    levelErrors = ets::test::refinementStudy(
+        ets::readMsh(ets::test::VALIDATION_MESH_DIRECTORY / "spherical-shell.msh",
+                     spheres::LENGTH_SCALE),
+        REFINEMENTS, spheres::surfaces(),
+        [](const ets::TetrahedralMesh &mesh) { return spheres::errorsOf(spheres::solve(mesh)); });
   }
 
   static void TearDownTestSuite() { levelErrors.clear(); }
 
-  // The observed orders of `measure` between successive levels, coarsest pair first.
-  static std::vector<double> ordersOf(double spheres::Errors::*measure) {
-    std::vector<double> errors;
-    std::vector<double> sizes;
-    for (const spheres::Errors &level : levelErrors) {
-      errors.push_back(level.*measure);
-      sizes.push_back(level.meanElementSize);
-    }
-    return observedOrders(errors, sizes);
-  }
-
-  // The observed orders of `measure`, printed for the log.
-  static std::vector<double> reportedOrdersOf(double spheres::Errors::*measure) {
-    const std::vector<double> orders = ordersOf(measure);
-    std::cout << "observed orders, coarsest pair first:";
-    for (const double order : orders) {
-      std::cout << ' ' << order;
-    }
-    std::cout << '\n';
-    return orders;
-  }
-
   // The errors on each level, coarsest first.
-  static inline std::vector<spheres::Errors> levelErrors;
+  static inline std::vector<Errors> levelErrors;
 };
 
 TEST_F(ConcentricSpheresRefinement, EveryRefinementLowersEveryError) {
   for (std::size_t level = 1; level < levelErrors.size(); ++level) {
-    const spheres::Errors &coarser = levelErrors.at(level - 1);
-    const spheres::Errors &finer = levelErrors.at(level);
+    const Errors &coarser = levelErrors.at(level - 1);
+    const Errors &finer = levelErrors.at(level);
     EXPECT_LT(finer.meanElementSize, coarser.meanElementSize) << "level " << level;
     EXPECT_LT(finer.potential, coarser.potential) << "level " << level;
     EXPECT_LT(finer.field, coarser.field) << "level " << level;
@@ -123,31 +82,31 @@ TEST_F(ConcentricSpheresRefinement, EveryRefinementLowersEveryError) {
 }
 
 TEST_F(ConcentricSpheresRefinement, PotentialConvergesAtSecondOrderInL2) {
-  const std::vector<double> orders = reportedOrdersOf(&spheres::Errors::potential);
+  const std::vector<double> orders = ordersOf(levelErrors, &Errors::potential);
 
   EXPECT_GE(orders.back(), SECOND_ORDER_LOWER_BOUND);
   EXPECT_LE(orders.back(), SECOND_ORDER_UPPER_BOUND);
 }
 
 TEST_F(ConcentricSpheresRefinement, FieldConvergesAtFirstOrderInL2) {
-  const std::vector<double> orders = reportedOrdersOf(&spheres::Errors::field);
+  const std::vector<double> orders = ordersOf(levelErrors, &Errors::field);
 
   EXPECT_GE(orders.back(), FIRST_ORDER_LOWER_BOUND);
   EXPECT_LE(orders.back(), FIRST_ORDER_UPPER_BOUND);
 }
 
 TEST_F(ConcentricSpheresRefinement, CapacitanceConvergesAtSecondOrder) {
-  const std::vector<double> orders = reportedOrdersOf(&spheres::Errors::capacitance);
+  const std::vector<double> orders = ordersOf(levelErrors, &Errors::capacitance);
 
   EXPECT_GE(orders.back(), SECOND_ORDER_LOWER_BOUND);
   EXPECT_LE(orders.back(), SECOND_ORDER_UPPER_BOUND);
 }
 
 TEST_F(ConcentricSpheresRefinement, NoObservedOrderDipsByMoreThanThreeHundredths) {
-  EXPECT_LE(largestDrop(ordersOf(&spheres::Errors::potential)), LARGEST_ALLOWED_DROP)
+  EXPECT_LE(largestDrop(ordersOf(levelErrors, &Errors::potential)), LARGEST_ALLOWED_DROP)
       << "potential";
-  EXPECT_LE(largestDrop(ordersOf(&spheres::Errors::field)), LARGEST_ALLOWED_DROP) << "field";
-  EXPECT_LE(largestDrop(ordersOf(&spheres::Errors::capacitance)), LARGEST_ALLOWED_DROP)
+  EXPECT_LE(largestDrop(ordersOf(levelErrors, &Errors::field)), LARGEST_ALLOWED_DROP) << "field";
+  EXPECT_LE(largestDrop(ordersOf(levelErrors, &Errors::capacitance)), LARGEST_ALLOWED_DROP)
       << "capacitance";
 }
 
