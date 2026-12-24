@@ -90,6 +90,14 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
       triangles.push_back(Triangle{triangle.nodes, renumbered(triangle.region)});
     }
   }
+  for (const Triangle &triangle : mesh.boundaryTriangles()) {
+    if (triangle.region != plane) {
+      const auto &corners = triangle.nodes;
+      triangles.push_back(
+          Triangle{{mirror.at(corners[0]), mirror.at(corners[2]), mirror.at(corners[1])},
+                   renumbered(triangle.region)});
+    }
+  }
 
   return {std::move(nodes), std::move(tetrahedra), std::move(triangles), std::move(regions)};
 }

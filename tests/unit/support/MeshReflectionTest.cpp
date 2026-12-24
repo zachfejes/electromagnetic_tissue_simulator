@@ -162,4 +162,15 @@ TEST(ReflectAcrossPlaneRegions, AreTheOriginalsLessThePlaneRegion) {
   EXPECT_EQ(names, expectedNames);
 }
 
+TEST(ReflectAcrossPlaneTriangles, AreTheOtherSurfacesAndTheirMirrors) {
+  // "outer" (0, 2, 3) and its mirror (5, 2, 6); the plane's own triangle is gone.
+  const std::vector<SortedElement> expectedTriangles{{{0, 2, 3}, "outer"}, {{2, 5, 6}, "outer"}};
+
+  const TetrahedralMesh reflected =
+      reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X, "mirror");
+
+  EXPECT_THAT(sortedElements(reflected, reflected.boundaryTriangles()),
+              ::testing::UnorderedElementsAreArray(expectedTriangles));
+}
+
 } // namespace
