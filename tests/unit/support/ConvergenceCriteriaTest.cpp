@@ -6,6 +6,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -25,5 +27,29 @@ TEST(ObservedOrders, AreTheOrdersBetweenEachPairOfSuccessiveMeshes) {
   EXPECT_THAT(observedOrders(errors, sizes),
               ::testing::Pointwise(::testing::DoubleNear(ROUNDING_TOLERANCE), expectedOrders));
 }
+
+struct RejectedStudyCase {
+  const char *name;
+  std::vector<double> errors;
+  std::vector<double> sizes;
+};
+
+class ObservedOrdersReject : public ::testing::TestWithParam<RejectedStudyCase> {};
+
+TEST_P(ObservedOrdersReject, AStudyWithNoPairOfMeshes) {
+  const RejectedStudyCase &input = GetParam();
+
+  EXPECT_THROW(static_cast<void>(observedOrders(input.errors, input.sizes)), std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ObservedOrdersReject,
+    ::testing::Values(RejectedStudyCase{"NoMeshes", {}, {}},
+                      RejectedStudyCase{"OneMesh", {0.16}, {0.4}},
+                      RejectedStudyCase{"MoreSizesThanErrors", {0.16, 0.04}, {0.4, 0.2, 0.1}},
+                      RejectedStudyCase{"MoreErrorsThanSizes", {0.16, 0.04, 0.008}, {0.4, 0.2}}),
+    [](const ::testing::TestParamInfo<RejectedStudyCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
 
 } // namespace
