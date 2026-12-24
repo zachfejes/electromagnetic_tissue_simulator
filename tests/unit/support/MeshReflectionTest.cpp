@@ -235,6 +235,41 @@ TEST(ReflectAcrossPlaneNodes, OnThePlaneToWithinRoundingAreShared) {
             EXPECTED_NODE_COUNT);
 }
 
+struct StretchedCase {
+  const char *name;
+  double yScale;
+  double zScale;
+};
+
+class ReflectAcrossPlaneTolerance : public ::testing::TestWithParam<StretchedCase> {};
+
+TEST_P(ReflectAcrossPlaneTolerance, ScalesWithTheMeshsLargestCoordinateInAnyDirection) {
+  // The wedge stretched 1000-fold along y or z, its plane nodes 1e-7 m off x = 0: 1e-10 of the
+  // largest coordinate, so on the plane, though 1e-7 of the wedge's extent along x.
+  const StretchedCase &input = GetParam();
+  const double ys = input.yScale;
+  const double zs = input.zScale;
+  const TetrahedralMesh stretched{
+      {{1.0, 0.0, 0.0}, {1e-7, 0.0, 0.0}, {1e-7, ys, 0.0}, {1.0, ys, zs}, {1e-7, 0.0, zs}},
+      {{{1, 2, 4, 0}, 0}, {{2, 4, 0, 3}, 2}},
+      {{{1, 2, 4}, 1}, {{0, 2, 3}, 3}},
+      {{"solid-a", RegionKind::Volume, {}},
+       {"mirror", RegionKind::Surface, {}},
+       {"solid-b", RegionKind::Volume, {}},
+       {"outer", RegionKind::Surface, {}}}};
+  constexpr std::size_t EXPECTED_NODE_COUNT = 7;
+
+  EXPECT_EQ(reflectAcrossPlane(stretched, PlaneNormal::X, "mirror").nodes().size(),
+            EXPECTED_NODE_COUNT);
+}
+
+INSTANTIATE_TEST_SUITE_P(Stretches, ReflectAcrossPlaneTolerance,
+                         ::testing::Values(StretchedCase{"AlongY", 1000.0, 1.0},
+                                           StretchedCase{"AlongZ", 1.0, 1000.0}),
+                         [](const ::testing::TestParamInfo<StretchedCase> &testCase) {
+                           return std::string(testCase.param.name);
+                         });
+
 struct RejectedCase {
   const char *name;
   std::function<TetrahedralMesh()> mesh;
