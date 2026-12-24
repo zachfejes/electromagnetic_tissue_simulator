@@ -27,31 +27,24 @@ namespace {
 constexpr double RELATIVE_PLANE_TOLERANCE = 1e-9;
 
 // The point's coordinate along `normal`: its signed distance from the plane `normal` = 0.
-double distanceFromPlane(PlaneNormal normal, const Vector3 &point) {
-  switch (normal) {
-  case PlaneNormal::X:
+double &coordinateAlong(PlaneNormal normal, Vector3 &point) {
+  if (normal == PlaneNormal::X) {
     return point.x;
-  case PlaneNormal::Y:
-    return point.y;
-  case PlaneNormal::Z:
-    return point.z;
   }
-  return point.x;
+  if (normal == PlaneNormal::Y) {
+    return point.y;
+  }
+  return point.z;
+}
+
+double distanceFromPlane(PlaneNormal normal, Vector3 point) {
+  return coordinateAlong(normal, point);
 }
 
 // The point's mirror image across the plane `normal` = 0.
 Vector3 mirrored(PlaneNormal normal, Vector3 point) {
-  switch (normal) {
-  case PlaneNormal::X:
-    point.x = -point.x;
-    break;
-  case PlaneNormal::Y:
-    point.y = -point.y;
-    break;
-  case PlaneNormal::Z:
-    point.z = -point.z;
-    break;
-  }
+  double &coordinate = coordinateAlong(normal, point);
+  coordinate = -coordinate;
   return point;
 }
 
