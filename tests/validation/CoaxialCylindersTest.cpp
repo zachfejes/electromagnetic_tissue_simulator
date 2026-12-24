@@ -60,4 +60,13 @@ TEST(CoaxialCylinders, ChargesOnTheTwoCylindersBalance) {
               DISCRETE_IDENTITY_TOLERANCE * std::abs(inner));
 }
 
+TEST(CoaxialCylinders, EnergyIsHalfTheInnerChargeTimesTheVoltage) {
+  const coax::Solved solved = coarse();
+  const double halfChargeTimesVoltage =
+      0.5 * solved.solution.surfaceCharges.at("inner") * coax::VOLTAGE;
+
+  EXPECT_NEAR(solved.solution.energy, halfChargeTimesVoltage,
+              DISCRETE_IDENTITY_TOLERANCE * halfChargeTimesVoltage);
+}
+
 } // namespace
