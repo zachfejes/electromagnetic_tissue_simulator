@@ -48,7 +48,10 @@ jobs:
         # refinement studies (D-160).
         run: cmake --preset clang -DETS_REQUIRE_RENDER_TEST=ON -DETS_RIGOROUS_TESTS=ON && cmake --build --preset clang
       - name: Run the rigorous tests
-        run: ctest --preset clang -L rigorous
+        # --verbose keeps every test's output in the log, passing ones included, so
+        # the refinement studies' measured errors and orders are on record for each
+        # run (D-166). The other rigorous tests print a line or two each.
+        run: ctest --preset clang -L rigorous --verbose
       - name: Print the rendered image
         # For reviewers who can't download artifacts: decode the lines between the
         # markers with base64. Printed here, not from pvbatch: printing it from
