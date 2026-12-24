@@ -192,12 +192,14 @@ TEST_P(ReflectAcrossPlaneRejects, APlaneRegionItCannotMirrorAcross) {
                std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(Cases, ReflectAcrossPlaneRejects,
-                         ::testing::Values(RejectedCase{"MissingRegion",
-                                                        [] { return wedge(PlaneNormal::X); },
-                                                        PlaneNormal::X, "nowhere"}),
-                         [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
-                           return std::string(testCase.param.name);
-                         });
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ReflectAcrossPlaneRejects,
+    ::testing::Values(RejectedCase{"MissingRegion", [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X, "nowhere"},
+                      RejectedCase{"VolumeRegion", [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X, "solid-a"}),
+    [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
 
 } // namespace
