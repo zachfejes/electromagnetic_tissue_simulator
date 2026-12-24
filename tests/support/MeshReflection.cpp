@@ -59,19 +59,39 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
     }
   }
 
+  // The plane region is dropped, since its triangles end up inside the mirrored mesh, so the
+  // regions after it move down by one.
+  const auto renumbered = [plane](RegionIndex region) {
+    return region < plane ? region : region - 1;
+  };
+  std::vector<Region> regions;
+  for (std::size_t region = 0; region < mesh.regions().size(); ++region) {
+    if (region != plane) {
+      regions.push_back(mesh.regions()[region]);
+    }
+  }
+
   // A reflection reverses orientation, so two corners of each mirrored tetrahedron are swapped
   // to keep it upright.
-  std::vector<Tetrahedron> tetrahedra(mesh.tetrahedra().begin(), mesh.tetrahedra().end());
+  std::vector<Tetrahedron> tetrahedra;
+  for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
+    tetrahedra.push_back(Tetrahedron{tetrahedron.nodes, renumbered(tetrahedron.region)});
+  }
   for (const Tetrahedron &tetrahedron : mesh.tetrahedra()) {
     const auto &corners = tetrahedron.nodes;
     tetrahedra.push_back(Tetrahedron{{mirror.at(corners[0]), mirror.at(corners[2]),
                                       mirror.at(corners[1]), mirror.at(corners[3])},
-                                     tetrahedron.region});
+                                     renumbered(tetrahedron.region)});
   }
 
-  return {std::move(nodes), std::move(tetrahedra),
-          std::vector<Triangle>(mesh.boundaryTriangles().begin(), mesh.boundaryTriangles().end()),
-          std::vector<Region>(mesh.regions().begin(), mesh.regions().end())};
+  std::vector<Triangle> triangles;
+  for (const Triangle &triangle : mesh.boundaryTriangles()) {
+    if (triangle.region != plane) {
+      triangles.push_back(Triangle{triangle.nodes, renumbered(triangle.region)});
+    }
+  }
+
+  return {std::move(nodes), std::move(tetrahedra), std::move(triangles), std::move(regions)};
 }
 
 } // namespace ets::test

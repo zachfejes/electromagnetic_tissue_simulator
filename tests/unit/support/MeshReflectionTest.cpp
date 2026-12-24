@@ -46,7 +46,9 @@ Vector3 rotatedFor(PlaneNormal normal, const Vector3 &point) {
 // on the plane and nodes 0 and 3 off it:
 //   0 (1, 0, 0), 1 (0, 0, 0), 2 (0, 1, 0), 3 (1, 1, 1), 4 (0, 0, 1);
 // "solid-a" is the tetrahedron (1, 2, 4, 0) and "solid-b" (2, 4, 0, 3), sharing the face
-// (2, 4, 0); "mirror" is the face (1, 2, 4) on the plane, and "outer" the face (0, 2, 3).
+// (2, 4, 0); "mirror" is the face (1, 2, 4) on the plane, and "outer" the face (0, 2, 3). The
+// regions are listed as "solid-a", "mirror", "solid-b", "outer", so removing "mirror" moves the
+// regions after it, of both kinds, down by one.
 TetrahedralMesh wedge(PlaneNormal normal) {
   const std::vector<Vector3> forX{
       {1.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 1.0, 1.0}, {0.0, 0.0, 1.0}};
@@ -55,11 +57,11 @@ TetrahedralMesh wedge(PlaneNormal normal) {
     nodes.push_back(rotatedFor(normal, point));
   }
   return {nodes,
-          {{{1, 2, 4, 0}, 0}, {{2, 4, 0, 3}, 1}},
-          {{{1, 2, 4}, 2}, {{0, 2, 3}, 3}},
+          {{{1, 2, 4, 0}, 0}, {{2, 4, 0, 3}, 2}},
+          {{{1, 2, 4}, 1}, {{0, 2, 3}, 3}},
           {{"solid-a", RegionKind::Volume, {}},
-           {"solid-b", RegionKind::Volume, {}},
            {"mirror", RegionKind::Surface, {}},
+           {"solid-b", RegionKind::Volume, {}},
            {"outer", RegionKind::Surface, {}}}};
 }
 
@@ -144,6 +146,20 @@ TEST(ReflectAcrossPlaneTetrahedra, AreTheOriginalsAndAMirrorOfEachInItsRegion) {
 
   EXPECT_THAT(sortedElements(reflected, reflected.tetrahedra()),
               ::testing::UnorderedElementsAreArray(expectedTetrahedra));
+}
+
+TEST(ReflectAcrossPlaneRegions, AreTheOriginalsLessThePlaneRegion) {
+  // The plane's triangles are inside the mirrored mesh, and the mesh rejects an empty region.
+  const std::vector<std::string> expectedNames{"solid-a", "solid-b", "outer"};
+
+  const TetrahedralMesh reflected =
+      reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X, "mirror");
+
+  std::vector<std::string> names;
+  for (const ets::Region &region : reflected.regions()) {
+    names.push_back(region.name);
+  }
+  EXPECT_EQ(names, expectedNames);
 }
 
 } // namespace
