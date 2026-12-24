@@ -29,6 +29,16 @@ TEST(ObservedOrders, AreTheOrdersBetweenEachPairOfSuccessiveMeshes) {
               ::testing::Pointwise(::testing::DoubleNear(ROUNDING_TOLERANCE), expectedOrders));
 }
 
+TEST(ObservedOrders, OfTwoMeshesAreTheirOneOrder) {
+  // The smallest study: one pair, whose error falls by 4 as the size halves.
+  const std::vector<double> errors{0.16, 0.04};
+  const std::vector<double> sizes{0.4, 0.2};
+  const std::vector<double> expectedOrders{2.0};
+
+  EXPECT_THAT(observedOrders(errors, sizes),
+              ::testing::Pointwise(::testing::DoubleNear(ROUNDING_TOLERANCE), expectedOrders));
+}
+
 struct RejectedStudyCase {
   const char *name;
   std::vector<double> errors;
