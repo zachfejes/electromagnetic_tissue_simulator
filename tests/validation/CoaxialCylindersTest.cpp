@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace {
 
 namespace coax = ets::test::coax;
@@ -25,6 +27,11 @@ constexpr double POTENTIAL_ERROR_BOUND = 3.3e-2;
 constexpr double FIELD_ERROR_BOUND = 1.8e-1;
 constexpr double CAPACITANCE_ERROR_BOUND = 1.2e-2;
 constexpr double NODAL_ERROR_BOUND = 4.0e-2;
+
+// The charge balance and W = ½ Q V hold exactly for the exact discrete solution, and to the
+// solve's residual for the computed one; the solver guarantees a backward error of at most 1e-10
+// (D-144).
+constexpr double DISCRETE_IDENTITY_TOLERANCE = 1e-10;
 
 TEST(CoaxialCylinders, PotentialIsCloseToTheExactPotentialInL2) {
   EXPECT_LT(coax::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
@@ -43,6 +50,14 @@ TEST(CoaxialCylinders, InnerCylinderChargeIsTheExactCapacitanceTimesTheVoltage) 
 
   EXPECT_NEAR(coarse().solution.surfaceCharges.at("inner"), exactCharge,
               CAPACITANCE_ERROR_BOUND * exactCharge);
+}
+
+TEST(CoaxialCylinders, ChargesOnTheTwoCylindersBalance) {
+  const coax::Solved solved = coarse();
+  const double inner = solved.solution.surfaceCharges.at("inner");
+
+  EXPECT_NEAR(solved.solution.surfaceCharges.at("outer"), -inner,
+              DISCRETE_IDENTITY_TOLERANCE * std::abs(inner));
 }
 
 } // namespace
