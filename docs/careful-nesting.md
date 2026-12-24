@@ -66,7 +66,10 @@ theory slowly.
 ## The three compared on ets's benchmarks {#careful-nesting-comparison}
 
 The three committed refinement studies (@ref validation), each refined three times from its
-build's coarse mesh by each method. Careful nesting is the studies' own result; the other two
+build's coarse mesh by each method. Independent meshes appear twice: with the meshing size halved
+at each level, the usual way to make them, and with the size chosen so that each level has
+careful nesting's number of nodes (to within 0.5%), so that their errors can be compared with
+careful nesting's directly. Careful nesting is the studies' own result; the other two
 were measured on the same coarse meshes as described [below](#careful-nesting-how-compared).
 Orders are the finest pair's, for the potential, field and capacitance, against the theoretical
 2, 1 and 2; the largest dip is the largest fall from one pair's order to the next (D-164 allows
@@ -74,13 +77,16 @@ Orders are the finest pair's, for the potential, field and capacitance, against 
 
 | Benchmark | Method | Finest-pair orders | Largest dip | Finest errors (φ, E, C) | Finest nodes | Worst quality; below 0.3 | D-164 |
 |---|---|---|---|---|---|---|---|
-| Concentric spheres | Independent meshes | 2.03, 1.00, 2.01 | none | 0.21%, 4.6%, 0.13% | 98 737 | 0.25; 0.001% | met |
+| Concentric spheres | Independent meshes, size halved | 2.03, 1.00, 2.01 | none | 0.21%, 4.6%, 0.13% | 98 737 | 0.25; 0.001% | met |
+| | Independent meshes, nodes matched | 2.01, 0.99, 2.00 | none | 0.16%, 4.0%, 0.10% | 143 119 | 0.001; 0.001% | met |
 | | Gmsh `RefineMesh` | 1.74, 0.91, 1.77 | none | 0.38%, 5.4%, 0.22% | 142 566 | 0.047; 5.4% | **not met** (orders) |
 | | Careful nesting | 1.97, 0.99, 1.98 | none | 0.099%, 3.4%, 0.051% | 142 566 | 0.20; 0.026% | met |
-| Two-layer spheres (octant) | Independent meshes | 2.03, 1.00, 2.04 | 0.23 (C), 0.044 (E) | 0.073%, 2.5%, 0.036% | 98 900 | 0.21; 0.001% | **not met** (dips) |
+| Two-layer spheres (octant) | Independent meshes, size halved | 2.03, 1.00, 2.04 | 0.23 (C), 0.044 (E) | 0.073%, 2.5%, 0.036% | 98 900 | 0.21; 0.001% | **not met** (dips) |
+| | Independent meshes, nodes matched | 2.01, 1.00, 1.99 | none | 0.055%, 2.2%, 0.027% | 150 728 | 0.25; 0.001% | met |
 | | Gmsh `RefineMesh` | 1.77, 0.92, 1.80 | none | 0.13%, 2.9%, 0.061% | 150 417 | 0.042; 5.1% | **not met** (orders) |
 | | Careful nesting | 1.97, 1.00, 1.99 | none | 0.046%, 2.0%, 0.020% | 150 417 | 0.25; 0.072% | met |
-| Coaxial section | Independent meshes | 2.02, 0.99, 1.97 | under 0.001 | 0.082%, 2.5%, 0.038% | 65 282 | 0.28; 0.001% | met |
+| Coaxial section | Independent meshes, size halved | 2.02, 0.99, 1.97 | under 0.001 | 0.082%, 2.5%, 0.038% | 65 282 | 0.28; 0.001% | met |
+| | Independent meshes, nodes matched | 1.98, 0.98, 1.93 | none | 0.063%, 2.2%, 0.030% | 96 112 | 0.24; 0.001% | met |
 | | Gmsh `RefineMesh` | 1.76, 0.93, 1.80 | none | 0.15%, 2.8%, 0.054% | 95 712 | 0.040; 6.3% | **not met** (orders) |
 | | Careful nesting | 1.99, 1.00, 2.00 | none | 0.048%, 2.0%, 0.017% | 95 712 | 0.18; 0.10% | met |
 
@@ -94,13 +100,20 @@ What the table shows:
   capacitance and 0.91 to 0.93 for the field, are still climbing. Its errors are the largest of the
   three at every level after the coarse one, though its meshes have exactly as many nodes as
   careful nesting's.
-- **Independent meshes reach theory on the finest pair**, but the orders before it wander: on the
-  two-layer spheres the capacitance's fell from 1.78 to 1.55 before rising to 2.04, a dip D-164
-  rejects. Their quality stays close to the coarse mesh's (a worst radius ratio of 0.21 to 0.28),
-  since each mesh is made afresh. Halving the
-  meshing size does not quite halve the mean element size, so their finest meshes have about two
-  thirds of the others' nodes, and their errors are not directly comparable with the other two
-  columns'.
+- **Independent meshes reach theory on the finest pair, but whether they meet D-164 depends on
+  the family.** With the size halved, the two-layer spheres' capacitance order fell from 1.78 to
+  1.55 before rising to 2.04, a dip D-164 rejects; with sizes a few per cent different, chosen to
+  match careful nesting's node counts, the same benchmark's orders rose steadily and met it. On
+  all six families the first pair's orders were below theory, some far below (as low as 1.13,
+  0.73 and 0.99 for the concentric spheres), so the observed order says little until the finest
+  pair. Halving
+  the meshing size does not quite halve the mean element size, so the halved families' finest
+  meshes have about two thirds of careful nesting's nodes.
+- **At equal numbers of nodes, careful nesting's errors are the smaller** on every benchmark and
+  measure: the potential's by 1.2 to 1.6 times, the field's by 1.1 to 1.2 times and the
+  capacitance's by 1.4 to 2.0 times, against the matched independent meshes. Fresh meshing does
+  not guarantee quality either: the matched concentric spheres' finest mesh has one element with
+  a radius ratio of 0.001.
 
 On the coarse meshes themselves the worst radius ratio is 0.30 for all three benchmarks. Careful
 nesting lowers it slowly (to 0.18 to 0.25 after three levels, with at most 0.1% of the elements
@@ -122,7 +135,11 @@ with Gmsh 4.15.2's Python API, single-threaded, from the same scripts:
   counts of careful nesting's.
 - **Independent meshes**: for each level, `gmsh.open(geo)`, the option `Mesh.MeshSizeMax` set to
   the coarse size halved once per level (0.5, 0.25, 0.125, 0.0625 mm for the spheres and the coax;
-  0.25 to 0.03125 mm for the octant), then `gmsh.model.mesh.generate(3)`.
+  0.25 to 0.03125 mm for the octant), then `gmsh.model.mesh.generate(3)`. For the matched
+  families, the size was searched (stepping along the node count's @f$ h^{-3} @f$ law, then
+  bisecting where the count jumps) until the node count was within 0.5% of careful nesting's;
+  the largest edges found were 0.231, 0.112 and 0.0549 mm for the spheres, 0.114, 0.0551 and
+  0.0269 mm for the octant, and 0.231, 0.112 and 0.0546 mm for the coax.
 
 These measurements are recorded here and not repeated in CI: the studies' own criteria are what
 CI checks.
