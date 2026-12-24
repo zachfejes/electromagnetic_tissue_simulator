@@ -100,6 +100,15 @@ TetrahedralMesh wedgeWithAStrayPlaneNode() {
            {"outer", RegionKind::Surface, {}}}};
 }
 
+// One tetrahedron, (1, 0, 0), (2, 0, 0), (1, 1, 0), (1, 0, 1), in volume "solid", with no node on
+// the plane x = 0: no check on the plane's nodes can reject it.
+TetrahedralMesh tetrahedronOffThePlane() {
+  return {{{1.0, 0.0, 0.0}, {2.0, 0.0, 0.0}, {1.0, 1.0, 0.0}, {1.0, 0.0, 1.0}},
+          {{{0, 1, 2, 3}, 0}},
+          {},
+          {{"solid", RegionKind::Volume, {}}}};
+}
+
 struct NodesCase {
   const char *name;
   PlaneNormal normal;
@@ -247,8 +256,7 @@ INSTANTIATE_TEST_SUITE_P(
     Cases, ReflectAcrossPlaneRejects,
     ::testing::Values(RejectedCase{"MissingRegion", [] { return wedge(PlaneNormal::X); },
                                    PlaneNormal::X, "nowhere"},
-                      RejectedCase{"VolumeRegion", [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::X, "solid-a"},
+                      RejectedCase{"VolumeRegion", tetrahedronOffThePlane, PlaneNormal::X, "solid"},
                       // "outer" has node 0 at 1 m from the plane.
                       RejectedCase{"OffPlaneRegionX", [] { return wedge(PlaneNormal::X); },
                                    PlaneNormal::X, "outer"},
