@@ -85,7 +85,9 @@ INSTANTIATE_TEST_SUITE_P(
         // A planted interface defect's potential orders: falls of 0.06 and then 0.17.
         DropCase{"Falling", {1.79, 1.73, 1.56}, 0.17},
         // One fall of 0.05 between rises.
-        DropCase{"OneDip", {1.90, 1.95, 1.90, 1.97}, 0.05}),
+        DropCase{"OneDip", {1.90, 1.95, 1.90, 1.97}, 0.05},
+        // The largest fall, 0.05, from the first order to the second; then a fall of 0.02.
+        DropCase{"FirstFallLargest", {1.95, 1.90, 1.88}, 0.05}),
     [](const ::testing::TestParamInfo<DropCase> &testCase) {
       return std::string(testCase.param.name);
     });
