@@ -2,6 +2,8 @@
 
 #include "BenchmarkErrors.hpp"
 #include "ElectrostaticTestMeshes.hpp"
+#include "NestedRefinement.hpp"
+#include "SurfaceProjections.hpp"
 
 #include "ets/core/MshReader.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
@@ -14,7 +16,9 @@
 
 #include <cmath>
 #include <filesystem>
+#include <map>
 #include <numbers>
+#include <string>
 #include <utility>
 
 namespace ets::test::spheres {
@@ -46,14 +50,23 @@ double exactCapacitance() {
          OUTER_RADIUS / (OUTER_RADIUS - INNER_RADIUS);
 }
 
-Solved solve(const std::filesystem::path &meshFile) {
-  TetrahedralMesh mesh = readMsh(meshFile, LENGTH_SCALE);
+Solved solve(TetrahedralMesh mesh) {
   const MaterialAssignment materials(
       mesh, {dielectric("dielectric", Tensor3::isotropic(RELATIVE_PERMITTIVITY))});
   ElectrostaticSolution solution = solveElectrostatics(
       mesh, materials, STATIC_POINT,
       {{"inner", FixedPotential{.voltage = VOLTAGE}}, {"outer", FixedPotential{.voltage = 0.0}}});
   return {std::move(mesh), std::move(solution)};
+}
+
+Solved solve(const std::filesystem::path &meshFile) {
+  return solve(readMsh(meshFile, LENGTH_SCALE));
+}
+
+std::map<std::string, SurfaceProjection> surfaces() {
+  const Vector3 centre{.x = 0.0, .y = 0.0, .z = 0.0};
+  return {{"inner", projectOntoSphere(centre, INNER_RADIUS)},
+          {"outer", projectOntoSphere(centre, OUTER_RADIUS)}};
 }
 
 Errors errorsOf(const Solved &solved) {

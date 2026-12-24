@@ -19,11 +19,15 @@
 // for every r > 0, so they can be evaluated anywhere on the polyhedral mesh, whose facets cut
 // slightly inside each sphere.
 
+#include "NestedRefinement.hpp"
+
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Vector3.hpp"
 #include "ets/solvers/ElectrostaticSolution.hpp"
 
 #include <filesystem>
+#include <map>
+#include <string>
 
 namespace ets::test::spheres {
 
@@ -54,8 +58,15 @@ struct Solved {
   ElectrostaticSolution solution; ///< "inner" at VOLTAGE, "outer" at 0 V.
 };
 
+/// Solves the benchmark on `mesh`, a mesh of spherical-shell.geo in m or one refined from it.
+Solved solve(TetrahedralMesh mesh);
+
 /// Reads `meshFile` (a mesh of spherical-shell.geo) and solves the benchmark on it.
 Solved solve(const std::filesystem::path &meshFile);
+
+/// The shell's curved surfaces for careful nesting (D-163): "inner" and "outer", each projected
+/// onto its exact sphere, of radius INNER_RADIUS or OUTER_RADIUS about the origin, in m.
+std::map<std::string, SurfaceProjection> surfaces();
 
 /// How far a solution is from the exact one, each error relative to the size of what it measures.
 struct Errors {
