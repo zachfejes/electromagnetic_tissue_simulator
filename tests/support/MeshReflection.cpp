@@ -85,8 +85,30 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
         std::max({largestCoordinate, std::abs(point.x), std::abs(point.y), std::abs(point.z)});
   }
   const double tolerance = RELATIVE_PLANE_TOLERANCE * largestCoordinate;
+  // The side of the plane the rest of the mesh lies on, set by the first node off the plane:
+  // +1 or -1, and 0 until that node is seen.
+  double side = 0.0;
+  std::size_t firstOffPlane = 0;
   for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
     const double distance = distanceFromPlane(normal, mesh.nodes()[node]);
+    if (!onPlane.at(node)) {
+      if (std::abs(distance) <= tolerance) {
+        throw std::invalid_argument(std::format(
+            "reflectAcrossPlane: node {} lies on the plane but on no triangle of region \"{}\"; "
+            "its mirror would be a second node at the same place",
+            node, planeRegion));
+      }
+      if (side * distance < 0.0) {
+        throw std::invalid_argument(std::format(
+            "reflectAcrossPlane: nodes {} and {} are on opposite sides of the plane; the mesh "
+            "must lie on one side, or its mirror image would overlap it",
+            firstOffPlane, node));
+      }
+      if (side == 0.0) {
+        side = std::copysign(1.0, distance);
+        firstOffPlane = node;
+      }
+    }
     if (onPlane.at(node) && std::abs(distance) > tolerance) {
       throw std::invalid_argument(
           std::format("reflectAcrossPlane: node {} of region \"{}\" is {} m from the plane, more "

@@ -67,6 +67,39 @@ TetrahedralMesh wedge(PlaneNormal normal) {
            {"outer", RegionKind::Surface, {}}}};
 }
 
+// Two tetrahedra on either side of the plane `normal` = 0, sharing the face "mirror" on it.
+// Written for x = 0: nodes 0 (0, 0, 0), 1 (0, 1, 0) and 2 (0, 0, 1) on the plane, 3 (1, 0, 0) on
+// one side and 4 (-1, 0, 0) on the other.
+TetrahedralMesh straddling(PlaneNormal normal) {
+  const std::vector<Vector3> forX{
+      {0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0}, {-1.0, 0.0, 0.0}};
+  std::vector<Vector3> nodes;
+  for (const Vector3 &point : forX) {
+    nodes.push_back(rotatedFor(normal, point));
+  }
+  return {nodes,
+          {{{0, 1, 2, 3}, 0}, {{0, 2, 1, 4}, 0}},
+          {{{0, 1, 2}, 1}},
+          {{"solid", RegionKind::Volume, {}}, {"mirror", RegionKind::Surface, {}}}};
+}
+
+// wedge(PlaneNormal::X) with a third tetrahedron (2, 5, 4, 3) on the face (2, 4, 3), whose new
+// node 5 (0, 1, 1) lies on the plane x = 0 but on no triangle of "mirror".
+TetrahedralMesh wedgeWithAStrayPlaneNode() {
+  return {{{1.0, 0.0, 0.0},
+           {0.0, 0.0, 0.0},
+           {0.0, 1.0, 0.0},
+           {1.0, 1.0, 1.0},
+           {0.0, 0.0, 1.0},
+           {0.0, 1.0, 1.0}},
+          {{{1, 2, 4, 0}, 0}, {{2, 4, 0, 3}, 2}, {{2, 5, 4, 3}, 2}},
+          {{{1, 2, 4}, 1}, {{0, 2, 3}, 3}},
+          {{"solid-a", RegionKind::Volume, {}},
+           {"mirror", RegionKind::Surface, {}},
+           {"solid-b", RegionKind::Volume, {}},
+           {"outer", RegionKind::Surface, {}}}};
+}
+
 struct NodesCase {
   const char *name;
   PlaneNormal normal;
@@ -227,7 +260,17 @@ INSTANTIATE_TEST_SUITE_P(
                       RejectedCase{"WrongNormalY", [] { return wedge(PlaneNormal::X); },
                                    PlaneNormal::Y, "mirror"},
                       RejectedCase{"WrongNormalZ", [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::Z, "mirror"}),
+                                   PlaneNormal::Z, "mirror"},
+                      // The mirror image would overlap the mesh.
+                      RejectedCase{"BothSidesX", [] { return straddling(PlaneNormal::X); },
+                                   PlaneNormal::X, "mirror"},
+                      RejectedCase{"BothSidesY", [] { return straddling(PlaneNormal::Y); },
+                                   PlaneNormal::Y, "mirror"},
+                      RejectedCase{"BothSidesZ", [] { return straddling(PlaneNormal::Z); },
+                                   PlaneNormal::Z, "mirror"},
+                      // Its mirror would be a second node at the same place.
+                      RejectedCase{"StrayPlaneNode", wedgeWithAStrayPlaneNode, PlaneNormal::X,
+                                   "mirror"}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
       return std::string(testCase.param.name);
     });
