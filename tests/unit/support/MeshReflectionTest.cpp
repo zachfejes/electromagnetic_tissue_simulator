@@ -175,6 +175,24 @@ TEST(ReflectAcrossPlaneTriangles, AreTheOtherSurfacesAndTheirMirrors) {
               ::testing::UnorderedElementsAreArray(expectedTriangles));
 }
 
+TEST(ReflectAcrossPlaneNodes, OnThePlaneToWithinRoundingAreShared) {
+  // The wedge's three plane nodes moved 1e-13 m off x = 0, as Gmsh leaves nodes on a coordinate
+  // plane a few units in the last place away from it.
+  const TetrahedralMesh nudged{
+      {{1.0, 0.0, 0.0}, {1e-13, 0.0, 0.0}, {-1e-13, 1.0, 0.0}, {1.0, 1.0, 1.0}, {1e-13, 0.0, 1.0}},
+      {{{1, 2, 4, 0}, 0}, {{2, 4, 0, 3}, 2}},
+      {{{1, 2, 4}, 1}, {{0, 2, 3}, 3}},
+      {{"solid-a", RegionKind::Volume, {}},
+       {"mirror", RegionKind::Surface, {}},
+       {"solid-b", RegionKind::Volume, {}},
+       {"outer", RegionKind::Surface, {}}}};
+  // The five nodes and the mirrors of the two off the plane.
+  constexpr std::size_t EXPECTED_NODE_COUNT = 7;
+
+  EXPECT_EQ(reflectAcrossPlane(nudged, PlaneNormal::X, "mirror").nodes().size(),
+            EXPECTED_NODE_COUNT);
+}
+
 struct RejectedCase {
   const char *name;
   std::function<TetrahedralMesh()> mesh;

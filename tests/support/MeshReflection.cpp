@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -87,9 +88,10 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
   for (std::size_t node = 0; node < mesh.nodes().size(); ++node) {
     const double distance = distanceFromPlane(normal, mesh.nodes()[node]);
     if (onPlane.at(node) && std::abs(distance) > tolerance) {
-      throw std::invalid_argument("reflectAcrossPlane: node " + std::to_string(node) +
-                                  " of region \"" + planeRegion + "\" is " +
-                                  std::to_string(distance) + " m from the plane");
+      throw std::invalid_argument(
+          std::format("reflectAcrossPlane: node {} of region \"{}\" is {} m from the plane, more "
+                      "than the tolerance of {} m",
+                      node, planeRegion, distance, tolerance));
     }
   }
 
