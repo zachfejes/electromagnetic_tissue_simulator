@@ -160,11 +160,12 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
       triangles.push_back(Triangle{triangle.nodes, renumbered(triangle.region)});
     }
   }
+  // The mesh gives a triangle's corner order no meaning, so a mirrored triangle keeps its order.
   for (const Triangle &triangle : mesh.boundaryTriangles()) {
     if (triangle.region != plane) {
       const auto &corners = triangle.nodes;
       triangles.push_back(
-          Triangle{{mirror.at(corners[0]), mirror.at(corners[2]), mirror.at(corners[1])},
+          Triangle{{mirror.at(corners[0]), mirror.at(corners[1]), mirror.at(corners[2])},
                    renumbered(triangle.region)});
     }
   }
