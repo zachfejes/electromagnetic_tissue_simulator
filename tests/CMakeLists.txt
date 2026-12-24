@@ -1,7 +1,8 @@
 configure_file(TestFixtures.hpp.in generated/TestFixtures.hpp @ONLY)
 
 # Test-only helpers shared by the unit and integration tests.
-add_library(ets_test_support STATIC support/BenchmarkErrors.cpp support/ElectrostaticTestMeshes.cpp
+add_library(ets_test_support STATIC support/BenchmarkErrors.cpp support/ConvergenceCriteria.cpp
+                                     support/ElectrostaticTestMeshes.cpp
                                      support/NestedRefinement.cpp support/SurfaceProjections.cpp
                                      support/VtuTestReader.cpp)
 target_include_directories(ets_test_support PUBLIC support ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -10,7 +11,7 @@ ets_set_compiler_options(ets_test_support)
 
 add_executable(ets_unit_tests unit/core/BoxMeshGeneratorTest.cpp unit/core/MeshScenarioCheckTest.cpp unit/core/MeshValidationErrorTest.cpp unit/core/MshReaderTest.cpp unit/core/TetrahedralMeshTest.cpp
                unit/core/VersionTest.cpp unit/core/VtuWriterTest.cpp unit/physics/MaterialAssignmentTest.cpp unit/physics/MaterialPropertiesTest.cpp unit/physics/MaterialTest.cpp unit/physics/PropertyModelTest.cpp unit/physics/PropertyTableTest.cpp unit/physics/Tensor3Test.cpp unit/solvers/CapacitanceMatrixTest.cpp unit/solvers/ElectrostaticSolverTest.cpp
-               unit/solvers/ElectrostaticVtuFieldsTest.cpp unit/support/BenchmarkErrorsTest.cpp
+               unit/solvers/ElectrostaticVtuFieldsTest.cpp unit/support/BenchmarkErrorsTest.cpp unit/support/ConvergenceCriteriaTest.cpp
                unit/support/NestedRefinementTest.cpp unit/support/SurfaceProjectionsTest.cpp)
 target_link_libraries(ets_unit_tests PRIVATE ets::core ets::physics ets::solvers ets_test_support GTest::gtest_main GTest::gmock)
 ets_set_compiler_options(ets_unit_tests)

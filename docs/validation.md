@@ -21,8 +21,9 @@ A benchmark has two halves, run at different times:
   coarse mesh is the same on every run and its errors are reproducible to rounding. A change that
   makes the discretization worse fails within minutes. These bounds are regression checks, not
   accuracy claims: the coarse meshes are deliberately cheap and their errors are a few per cent.
-- **In the rigorous run** (label `rigorous`, D-52, D-74): a refinement study on four meshes, each
-  with half the element size of the last. This is the accuracy claim: errors must fall at the
+- **In the rigorous run** (label `rigorous`, D-52, D-74): a refinement study on four meshes, the
+  coarse mesh and three levels refined from it by @ref careful-nesting (D-163), each with half the
+  element size of the last. This is the accuracy claim: errors must fall at the
   rates the theory of the method guarantees. One mesh can agree with the answer by luck; the rate
   at which the error falls cannot be faked by a compensating error.
 
@@ -30,15 +31,17 @@ A benchmark has two halves, run at different times:
 
 With first-order (linear) tetrahedra and a smooth exact solution, finite element theory (Ciarlet,
 *The Finite Element Method for Elliptic Problems*, §3.2) predicts how each kind of error falls with
-the mean element size @f$ h @f$. Approximating curved surfaces by flat facets adds an error of the
-same order (Strang and Berger, 1971), so the rates still hold on curved geometry. ets measures four
-errors, each relative to the size of the quantity it measures:
+the mean element size @f$ h @f$. Approximating curved surfaces and interfaces by flat facets keeps
+these rates as long as the facets approach the surfaces as @f$ h^2 @f$: Li, Melenk, Wohlmuth and
+Zou (*Appl. Numer. Math.* 60, 2010, Theorems 4.2 and 4.6) prove orders 2 and 1 with no logarithmic
+factor in 3D, and @ref careful-nesting builds meshes that meet that condition at every level
+(D-163, D-164). ets measures four errors, each relative to the size of the quantity it measures:
 
 | Measure | Definition | Expected order | Rigorous criterion |
 |---|---|---|---|
-| Potential, L² | @f$ \|\varphi_h-\varphi\|_{L^2}/\|\varphi\|_{L^2} @f$ | 2 | ≥ 1.8 |
-| Field, L² (energy norm) | @f$ \|\mathbf E_h-\mathbf E\|_{L^2}/\|\mathbf E\|_{L^2} @f$ | 1 | ≥ 0.9 |
-| Capacitance | @f$ |Q_h/V - C|/C @f$ | 2 | ≥ 1.8 |
+| Potential, L² | @f$ \|\varphi_h-\varphi\|_{L^2}/\|\varphi\|_{L^2} @f$ | 2 | 1.9 to 2.1 |
+| Field, L² (energy norm) | @f$ \|\mathbf E_h-\mathbf E\|_{L^2}/\|\mathbf E\|_{L^2} @f$ | 1 | 0.95 to 1.05 |
+| Capacitance | @f$ |Q_h/V - C|/C @f$ | 2 | 1.9 to 2.1 |
 | Nodal potential | @f$ \max_i|\varphi_i-\varphi(\mathbf x_i)|/V @f$ | 2 (up to a log factor) | must fall; rate reported |
 
 - **Potential in L²** is the standard global accuracy measure for the method. It catches errors
@@ -56,28 +59,50 @@ errors, each relative to the size of the quantity it measures:
   a uniform dielectric unchanged, and errors in the charge sharing.
 - **Nodal potential** is the worst case at any single node, where the averaged L² measure could
   hide a local defect such as one wrongly placed boundary node. Its theoretical order, 2 up to a
-  factor @f$ |\log h| @f$, assumes a quasi-uniform family of meshes. Independent Gmsh meshes don't
-  guarantee that, so the study requires the error to fall at every refinement, and reports the
-  rate without a threshold.
+  factor @f$ |\log h| @f$, assumes a quasi-uniform family of meshes. Careful nesting gives one,
+  but the maximum is set by a few nodes near the coarse mesh's worst elements, and its measured
+  orders are still rising on the finest meshes (0.97, 1.33 and 1.55 on the concentric spheres).
+  So the study requires the error to fall at every refinement and reports the rate without a
+  threshold, until the open question in `PROJECT.md` on a nodal threshold is settled.
 
-**Being replaced (D-163, D-164).** The criteria in the table above, and the independent meshes
-described below, are those of slice 5b. Slice 5c's investigation showed that independent meshes
-make the observed order depend on the mesh family, and that the 10% margin had no source. Each
-study is moving to meshes made by @ref careful-nesting, with D-164's criteria: the finest pair's
-orders within 5% of theory on both sides (1.9–2.1 for the potential and capacitance, 0.95–1.05
-for the field), orders that do not dip by more than 0.03 from one pair to the next, and every
-error falling at every refinement. This page is updated as each study moves.
+The rate criteria are D-164's. For each of the first three measures, the observed order between
+two meshes is @f$ p = \ln(e_c/e_f)/\ln(h_c/h_f) @f$, and:
 
-**Why the rate thresholds are 10% below theory.** An observed order from two meshes is only an
-estimate: unstructured meshes are not exact refinements of each other, and higher-order terms
-remain. A margin of 10% rejects a defect that lowers the order, such as an O(h) boundary error,
-which would give about 1 instead of 2. It tolerates the scatter of independent meshes.
+- the finest pair's order is within 5% of theory, on both sides;
+- no order dips by more than 0.03 from one pair of meshes to the next;
+- every error, the nodal maximum included, falls at every refinement.
 
-**Why only the finest pair of meshes is held to the rate.** On the coarsest meshes only two or
-three elements cross the benchmark's gap, so the error is not yet in its asymptotic regime. The
-measured orders there are 1.2 and 1.8 for the potential, against 2.0 on the finest pair. The finest pair
-is the best estimate of the asymptotic order, and every refinement is still required to lower
-every error.
+**Why 5%, and why on both sides.** The theoretical orders are exact limits, so the margin only
+has to absorb the higher-order terms still present on the finest pair. On careful-nesting meshes
+those are small: across six different coarse meshes of the two-layer spheres, the finest-pair
+orders were within 1.9% of theory. 5% leaves room for other benchmarks and builds while still
+rejecting a defect that lowers an order, such as an O(h) geometry error, which gives about 1
+instead of 2. An order *above* theory is as suspect as one below: errors of opposite sign that
+cancel can raise an observed order, and a planted interface defect gave a capacitance order of
+5.65. Slice 5b's earlier 10% margin had no source; its figure resembles the safety-factor rule of
+Roy and Oberkampf's Grid Convergence Index, which estimates one solution's uncertainty and is not
+a pass mark for code (D-164).
+
+**Why the orders must be smooth.** On careful nesting the orders rise steadily towards theory as
+the higher-order terms die away: 1.91, 1.94 and 1.97 for the concentric spheres' potential. A
+defect shows as orders that fall from pair to pair, even where the finest pair alone would look
+acceptable: an interface defect planted during slice 5c's investigation gave potential orders of
+1.79, 1.73 and 1.56. The largest dip measured on a correct solver was 0.018, so 0.03 allows for
+rounding and small irregularities in the coarse mesh while catching a falling sequence.
+
+**Why the finest pair is held to the band.** The coarsest mesh puts only two or three elements
+across the gap, so its error is not yet in the asymptotic regime, where the order becomes a
+constant (Oberkampf and Trucano, *Design of and comparison with verification and validation
+benchmarks*). The finest pair is the best estimate of that constant; the coarser pairs are held to
+the smoothness rule and to falling errors.
+
+**Why careful nesting, not independent meshes.** Slice 5b first meshed each level independently
+with Gmsh. Each such mesh is a different arrangement of elements, so the observed order depends on
+how the arrangements happen to differ: the same problem meshed by a second script gave
+finest-pair orders of 1.84, 0.92 and 1.76 instead of 2.03, 2.0 and 2.0, at the same finest
+errors. Careful nesting keeps every node, splits each element the same way and puts new surface
+nodes on the exact surface, so successive meshes differ only in size. @ref careful-nesting
+explains the method and compares it with independent meshes and with Gmsh's own refinement.
 
 **Mean element size.** The rates use @f$ h = (|\Omega_h|/N)^{1/3} @f$: the edge of a cube with a
 tetrahedron's mean volume. On an unstructured mesh the largest edge says little about the rest,
@@ -114,7 +139,13 @@ Each benchmark adds something the others can't test.
   a curved geometry and a non-uniform field: the field falls as @f$ 1/r^2 @f$ across the gap.
   Errors in the element integrals, the boundary conditions, the geometry reading and the field and
   charge post-processing all show. The values @f$ \varepsilon_r = 4 @f$ and V = 2.5 V are
-  deliberately not 1, so that a lost factor of either shows in the results.
+  deliberately not 1, so that a lost factor of either shows in the results. Its study refines the
+  coarse mesh (438 nodes, largest edge 0.5 mm) three times by careful nesting, to 142 566 nodes;
+  the finest solve takes about 14 minutes in the Debug build. The whole shell is solved, so no
+  symmetry reduction is needed (D-165). Measured orders, coarsest pair first: potential 1.91, 1.94,
+  1.97; field 0.97, 0.99, 0.99; capacitance 1.96, 1.96, 1.98; nodal potential 0.97, 1.33, 1.55
+  (reported only). The finest errors are 0.099% (potential), 3.4% (field), 0.051% (capacitance)
+  and 0.27% of V (nodal).
 - **Two-layer spheres** (slice 5c). The same geometry with two dielectrics in series. This adds an
   internal interface where @f$ \varepsilon_r @f$ jumps: the normal component of D must be
   continuous and E must jump by the ratio of permittivities. Tissue models are mostly made of such

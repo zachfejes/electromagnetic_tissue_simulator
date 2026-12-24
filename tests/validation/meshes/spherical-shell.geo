@@ -1,13 +1,12 @@
 // A spherical shell between radii 1 mm and 2 mm (lengths in mm; read with a length scale of
 // 1e-3). Volume "dielectric"; surfaces "inner" (r = 1 mm) and "outer" (r = 2 mm). Element size
-// set by meshSize below. Meshed at build time by ets_add_gmsh_mesh (D-159).
+// set by meshSize below. Meshed at build time by ets_add_gmsh_mesh (D-159); the refinement study
+// refines this mesh by careful nesting (D-163).
 SetFactory("OpenCASCADE");
 
-// Largest element edge, in mm. 0.5 is the coarse mesh the per-PR tests use; the rigorous
-// refinement study sets smaller values with `gmsh -setnumber meshSize <value>` (D-160).
-If (!Exists(meshSize))
-  meshSize = 0.5;
-EndIf
+// Largest element edge, in mm: the coarse mesh the per-PR tests use, and the refinement study's
+// coarsest level.
+meshSize = 0.5;
 
 innerRadius = 1.0;
 outerRadius = 2.0;

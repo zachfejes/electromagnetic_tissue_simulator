@@ -64,25 +64,10 @@ function(ets_add_gmsh_mesh geo_file)
   endforeach()
 endfunction()
 
-# ets_add_gmsh_mesh_test(<test> <geo-file> <output-name> <mesh-size> <fixture>)
-#
-# Registers <test>, labelled `rigorous`, which meshes <geo-file> with its meshSize parameter set
-# to <mesh-size> into <build>/meshes/<output-name>.msh, as a setup step of the CTest fixture
-# <fixture>. For refinement levels that only the rigorous run needs (D-160): the build doesn't
-# wait for them.
-function(ets_add_gmsh_mesh_test test geo_file output_name mesh_size fixture)
-  get_filename_component(geo_path ${geo_file} ABSOLUTE)
-  file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/meshes)
-  ets_gmsh_command(command ${geo_path} ${PROJECT_BINARY_DIR}/meshes/${output_name}.msh -setnumber
-                   meshSize ${mesh_size})
-  add_test(NAME ${test} COMMAND ${command})
-  set_tests_properties(${test} PROPERTIES LABELS rigorous TIMEOUT 600 FIXTURES_SETUP ${fixture})
-endfunction()
-
 # The Gmsh command line every mesh uses: 3D, one thread (so the mesh is the same on every run),
-# .msh 4.1 ASCII, warnings and errors only, followed by any extra options.
+# .msh 4.1 ASCII, warnings and errors only.
 function(ets_gmsh_command out_var geo_path output)
   set(${out_var}
-      ${ETS_GMSH_EXECUTABLE} -3 -nt 1 -format msh41 -v 2 ${ARGN} ${geo_path} -o ${output}
+      ${ETS_GMSH_EXECUTABLE} -3 -nt 1 -format msh41 -v 2 ${geo_path} -o ${output}
       PARENT_SCOPE)
 endfunction()
