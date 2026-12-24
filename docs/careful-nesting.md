@@ -48,37 +48,84 @@ what lets the observed order become a constant.
 | Element shapes from level to level | Different every time | Degrade at every split | Similar children, quality kept |
 
 **Independent meshes** have exact boundaries, but every mesh is a different arrangement of
-elements, so the constants of property 2 change randomly between levels. The observed order then
-depends on the mesh family as well as on the code. In slice 5c's investigation, the concentric
-spheres of slice 5b meshed by a second script reached the same finest errors (0.210% potential,
-4.59% field, 0.130% capacitance) as 5b's own meshes, but finest-pair orders of 1.84, 0.92 and
-1.76 instead of 2.03, 2.0 and 2.0: a capacitance criterion of 1.8 would have failed correct code.
+elements, so the constants of property 2 change between levels by chance. The observed order then
+depends on the mesh family as well as on the code: below, the same meshing script passes D-164 on
+two benchmarks and fails it on the third, and in slice 5c's investigation the concentric spheres
+meshed by a second script gave finest-pair orders of 1.84, 0.92 and 1.76 against their own
+family's 2.03, 1.00 and 2.01, at the same finest errors.
 
 **Gmsh's `RefineMesh`** keeps every node and moves new boundary nodes onto the CAD surface, so
-property 1 holds. Its split rule lowers the element quality at each level, as much away from the
-curved surfaces as on them, so the cause is the split, not the projection: after three levels the
-worst radius ratio (@f$ 3 r_\text{in}/R_\text{circ} @f$, 1 for a regular tetrahedron) was 0.04
-and 6% of the elements were below 0.3. Property 2 fails, and the orders approach theory slowly.
+property 1 holds. Its split rule lowers the element quality at the first split, as much away from
+the curved surfaces as on them, so the cause is the split, not the projection: the worst radius
+ratio (@f$ 3 r_\text{in}/R_\text{circ} @f$, 1 for a regular tetrahedron) falls from 0.30 to 0.04 or
+0.05, and 4% to 6% of the elements are then below 0.3. Property 2 fails, and the orders approach
+theory slowly.
 
-**Careful nesting** keeps both properties. Measured in slice 5c's investigation (Release builds,
-four levels each, the finest pair's orders for the potential, field and capacitance):
+**Careful nesting** keeps both properties.
 
-| Problem | Independent meshes | Gmsh `RefineMesh` | Careful nesting | Theory |
-|---|---|---|---|---|
-| Two-layer spheres, octant (εᵣ 2 inside, 8 outside) | not measured | 1.82, 0.93, 1.84 | 1.97, 0.99, 1.97 | 2, 1, 2 |
-| Coaxial section (εᵣ 3, natural ends) | not measured | 1.76, 0.93, 1.80 | 1.99, 1.00, 2.00 | 2, 1, 2 |
+## The three compared on ets's benchmarks {#careful-nesting-comparison}
 
-On the coax, careful nesting also gave the smallest finest potential error: 0.048%, against
-0.146% with `RefineMesh` and 0.082% with independent meshes of the same size. On the two-layer
-octant, six different coarse meshes (four sizes, and the Frontal and MMG meshers) all gave
-finest-pair orders within 1.9% of theory, rising steadily from level to level. On slice 5b's
-spherical shell, three levels keep every surface node on its sphere to rounding (9e-16 mm) and
-0.026% of the elements below a radius ratio of 0.3, with the worst at 0.20 after three levels.
+The three committed refinement studies (@ref validation), each refined three times from its
+build's coarse mesh by each method. Careful nesting is the studies' own result; the other two
+were measured on the same coarse meshes as described [below](#careful-nesting-how-compared).
+Orders are the finest pair's, for the potential, field and capacitance, against the theoretical
+2, 1 and 2; the largest dip is the largest fall from one pair's order to the next (D-164 allows
+0.03); quality is that of the finest mesh.
 
-These numbers come from scratch programs written during the investigation. They will be replaced
-by the committed refinement studies' own results, in a table with independent meshes,
-`RefineMesh` and careful nesting side by side, when the studies move to careful nesting
-(milestone 3, slice 5).
+| Benchmark | Method | Finest-pair orders | Largest dip | Finest errors (φ, E, C) | Finest nodes | Worst quality; below 0.3 | D-164 |
+|---|---|---|---|---|---|---|---|
+| Concentric spheres | Independent meshes | 2.03, 1.00, 2.01 | none | 0.21%, 4.6%, 0.13% | 98 737 | 0.25; 0.001% | met |
+| | Gmsh `RefineMesh` | 1.74, 0.91, 1.77 | none | 0.38%, 5.4%, 0.22% | 142 566 | 0.047; 5.4% | **not met** (orders) |
+| | Careful nesting | 1.97, 0.99, 1.98 | none | 0.099%, 3.4%, 0.051% | 142 566 | 0.20; 0.026% | met |
+| Two-layer spheres (octant) | Independent meshes | 2.03, 1.00, 2.04 | 0.23 (C), 0.044 (E) | 0.073%, 2.5%, 0.036% | 98 900 | 0.21; 0.001% | **not met** (dips) |
+| | Gmsh `RefineMesh` | 1.77, 0.92, 1.80 | none | 0.13%, 2.9%, 0.061% | 150 417 | 0.042; 5.1% | **not met** (orders) |
+| | Careful nesting | 1.97, 1.00, 1.99 | none | 0.046%, 2.0%, 0.020% | 150 417 | 0.25; 0.072% | met |
+| Coaxial section | Independent meshes | 2.02, 0.99, 1.97 | under 0.001 | 0.082%, 2.5%, 0.038% | 65 282 | 0.28; 0.001% | met |
+| | Gmsh `RefineMesh` | 1.76, 0.93, 1.80 | none | 0.15%, 2.8%, 0.054% | 95 712 | 0.040; 6.3% | **not met** (orders) |
+| | Careful nesting | 1.99, 1.00, 2.00 | none | 0.048%, 2.0%, 0.017% | 95 712 | 0.18; 0.10% | met |
+
+What the table shows:
+
+- **Careful nesting meets D-164 on all three**, with orders rising steadily towards theory (for
+  example 1.91, 1.94, 1.97 for the concentric spheres' potential). On the same numbers of nodes
+  as `RefineMesh`, its potential and capacitance errors are three to four times smaller, and its
+  field errors about 1.5 times smaller.
+- **`RefineMesh` fails on all three**: its finest-pair orders, 1.74 to 1.80 for the potential and
+  capacitance and 0.91 to 0.93 for the field, are still climbing. Its errors are the largest of the
+  three at every level after the coarse one, though its meshes have exactly as many nodes as
+  careful nesting's.
+- **Independent meshes reach theory on the finest pair**, but the orders before it wander: on the
+  two-layer spheres the capacitance's fell from 1.78 to 1.55 before rising to 2.04, a dip D-164
+  rejects. Their quality stays close to the coarse mesh's (a worst radius ratio of 0.21 to 0.28),
+  since each mesh is made afresh. Halving the
+  meshing size does not quite halve the mean element size, so their finest meshes have about two
+  thirds of the others' nodes, and their errors are not directly comparable with the other two
+  columns'.
+
+On the coarse meshes themselves the worst radius ratio is 0.30 for all three benchmarks. Careful
+nesting lowers it slowly (to 0.18 to 0.25 after three levels, with at most 0.1% of the elements
+below 0.3), because the octahedron's cut makes children that are not all similar to the parent;
+`RefineMesh` lowers it to 0.04 to 0.05 at the first split. Every surface node of a careful-nesting
+mesh lies on its exact surface to rounding (9e-16 mm on the concentric spheres after three
+levels).
+
+### How the comparison was made {#careful-nesting-how-compared}
+
+All three methods start from the same coarse mesh, the one the build makes from each benchmark's
+`.geo` script (byte for byte), and are solved and measured by the benchmark's own code
+(`errorsOf(solve(mesh))`), in a Release build. Careful nesting's numbers are the committed
+studies' own, which a Release build reproduces to every printed digit. The other two were made
+with Gmsh 4.15.2's Python API, single-threaded, from the same scripts:
+
+- **`RefineMesh`**: `gmsh.open(geo)`, `gmsh.model.mesh.generate(3)`, then
+  `gmsh.model.mesh.refine()` once per level, writing each level. Its levels have exactly the node
+  counts of careful nesting's.
+- **Independent meshes**: for each level, `gmsh.open(geo)`, the option `Mesh.MeshSizeMax` set to
+  the coarse size halved once per level (0.5, 0.25, 0.125, 0.0625 mm for the spheres and the coax;
+  0.25 to 0.03125 mm for the octant), then `gmsh.model.mesh.generate(3)`.
+
+These measurements are recorded here and not repeated in CI: the studies' own criteria are what
+CI checks.
 
 ## The method
 
@@ -122,7 +169,7 @@ octahedron's cut can change the shapes. Cutting along the shortest of its three 
 usual choice for keeping the children close to the parent's shape. Bey (1995) shows that a
 consistent choice of diagonal keeps all descendants in at most three similarity classes, so
 their quality cannot drift; for the shortest-diagonal rule no such bound is claimed here, and the
-quality is measured instead (above). Bey's result is cited from the literature and was not
+quality is measured instead ([the comparison](#careful-nesting-comparison)). Bey's result is cited from the literature and was not
 reviewed in full text for this page.
 
 ## When the orders are smooth
@@ -160,9 +207,10 @@ when:
   `refineNested` is test support, not part of the installed library. To check a model's mesh
   convergence, make a family that keeps the coarse nodes, places new boundary and interface nodes
   on the exact surfaces, and splits elements by a fixed rule that keeps their shape. Gmsh's
-  `RefineMesh` does the first two but lowers element quality (above), so its observed orders
-  approach theory more slowly; independent meshes make the observed order depend on the mesh
-  family. Use at least four levels, so that three orders show whether they have become constant.
+  `RefineMesh` does the first two but lowers element quality, so its observed orders approach
+  theory more slowly; independent meshes make the observed order depend on the mesh family (see
+  [the comparison](#careful-nesting-comparison)). Use at least four levels, so that three orders
+  show whether they have become constant.
 
 ## References
 
