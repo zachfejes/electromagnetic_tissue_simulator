@@ -754,7 +754,7 @@ The badges were added in milestone 0.
 - Test-first, one behaviour per test, named after the behaviour; tests check exact exception types and reasons, not just that something throws (`tdd` and `testing` skills, D-98, D-101).
 - One `<ClassName>Test.cpp` per source file, in `tests/unit/<library>/`. Chains that span several slices go in `tests/integration/`.
 - Input files and reviewed expected outputs live in `tests/fixtures/<kind>/` (`mesh/`, `vtu/`, `render/`), each small enough to review. A golden file that can't be read by eye (binary) is built by a committed script, and the script is what gets reviewed (D-114). Reference images change only through the `update-render-reference` target and are reviewed side by side (D-118).
-- Shared test-only helpers live in `tests/support/`: `ScratchDirectory` (a per-test temporary directory), `VtuTestReader` (reads `.vtu` files back without an XML library, D-111), `BenchmarkErrors` (D-160), and `NestedRefinement` with `SurfaceProjections` (careful nesting for refinement studies, D-163). They are not part of the installed library.
+- Shared test-only helpers live in `tests/support/`: `ScratchDirectory` (a per-test temporary directory), `VtuTestReader` (reads `.vtu` files back without an XML library, D-111), `BenchmarkErrors` (D-160), `ConvergenceCriteria` (observed orders and their largest dip, D-164), and `NestedRefinement` with `SurfaceProjections` (careful nesting for refinement studies, D-163). They are not part of the installed library.
 - Coverage is 100% of lines and branches, with exclusions marked in the source and justified (D-7).
 
 ### Rendering test: hang at exit
@@ -822,7 +822,7 @@ Each milestone is a set of PRs, each one test-first.
    5. Analytical validation benchmarks (D-143, plus the two-layer spheres of D-144 and the anisotropic ellipsoids of D-158) and refinement studies, in six PRs (D-158):
       - 5a. ✅ Gmsh in the CI images and the `.geo` → `.msh` build rules (three PRs: CI image; rendering image and CI digests; rigorous digest and build rules).
       - 5b. ✅ Concentric spheres, with the shared benchmark tools, the `ETS_RIGOROUS_TESTS` option and the reasoning page `docs/validation.md` (D-160).
-      - 5b2. Careful nesting (D-163 to D-165), in two PRs: the refiner `refineNested`, its surface projections and the *Careful nesting* documentation page; then slice 5b's study moved onto it, with D-164's criteria.
+      - 5b2. ✅ Careful nesting (D-163 to D-165), in two PRs: the refiner `refineNested`, its surface projections and the *Careful nesting* documentation page; then slice 5b's study moved onto it, with D-164's criteria (`ConvergenceCriteria`), the whole shell solved, and the Gmsh refinement fixtures (`ets_add_gmsh_mesh_test`) removed.
       - 5c. Two-layer spheres and the coaxial section, on careful nesting; then the *Careful nesting* page updated with the committed studies' errors against Gmsh's `RefineMesh`, independent meshes and theory.
       - 5d. Sphere in an air box.
       - 5e. Anisotropic concentric ellipsoids.
