@@ -26,7 +26,6 @@
 // reduction is needed (D-165). The study solves once per level and takes the capacitance from
 // that solve's charge, Q/V; ConcentricSpheresTest checks capacitanceMatrix on the coarse mesh.
 
-#include "BenchmarkErrors.hpp"
 #include "ConcentricSpheres.hpp"
 #include "ConvergenceCriteria.hpp"
 #include "NestedRefinement.hpp"
