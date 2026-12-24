@@ -149,7 +149,39 @@ Each benchmark adds something the others can't test.
 - **Two-layer spheres** (slice 5c). The same geometry with two dielectrics in series. This adds an
   internal interface where @f$ \varepsilon_r @f$ jumps: the normal component of D must be
   continuous and E must jump by the ratio of permittivities. Tissue models are mostly made of such
-  layers, so this is the case that matters most for the project.
+  layers, so this is the case that matters most for the project. The spheres have radii 1 mm and
+  2 mm with the interface at 1.5 mm, @f$ \varepsilon_{r} = 2 @f$ inside it and 8 outside, so E
+  jumps by a factor of 4; the exact capacitance is that of two spherical capacitors in series,
+  @f$ C = 4\pi\varepsilon_0 / [(1/r_1 - 1/r_m)/\varepsilon_1 + (1/r_m - 1/r_2)/\varepsilon_2] @f$.
+  The interface is a surface of the mesh, so careful nesting keeps it on the exact sphere at every
+  level, as the interface theory requires (Li, Melenk, Wohlmuth and Zou, 2010). It is solved on
+  one octant, with natural conditions on the three cut planes, a reduction proven as D-165 asks:
+  - *the argument*: the geometry, materials and boundary values are unchanged by the reflections
+    @f$ x \to -x @f$, @f$ y \to -y @f$, @f$ z \to -z @f$, and the solution is unique, so it has
+    the same symmetry; its derivative normal to each cut plane is therefore zero, which is the
+    natural condition, and the octant's solution is the full one restricted to it. The same
+    argument holds for the discrete problem on a mesh that is its own mirror image;
+  - *the rescaling*: the octant holds an eighth of the charge and the energy, so its charge is
+    compared with @f$ CV/8 @f$; relative errors of the potential and field need none;
+  - *the check*: a per-PR test reflects the coarse octant across the three planes into the full
+    shell (`reflectAcrossPlane`, a test helper), solves both, and requires the octant's nodal
+    potentials and eight times its charge and energy to match the full shell's to the solver's
+    tolerance of 1e-10. They match to about 1e-15, rounding; a mirror stretched by 1% fails it.
+
+  The coarse octant (largest edge 0.25 mm, half of each layer's thickness) has 456 nodes. Its
+  study refines it three times, to 150 417 nodes, whose solve takes about 14 minutes in the Debug
+  build; the full shell to that level would be eight times larger. Measured orders, coarsest pair
+  first: potential 1.91, 1.94, 1.97; field 0.98, 0.99, 1.00; capacitance 1.94, 1.96, 1.99; nodal
+  potential 1.43, 1.55, 1.66 (reported only). The finest errors are 0.046% (potential), 2.0%
+  (field), 0.020% (capacitance) and 0.14% of V (nodal). Fitting the interface matters: with it
+  left out of the projections, its new nodes stay on the coarse mesh's flat facets, and the study
+  fails every check, the potential and field errors growing at the last refinement (orders
+  −0.22 and −0.33).
+
+  The exact field is evaluated by radius. Between an element's flat face and the curved interface
+  lies a sliver, O(h²) thick, where the computed field belongs to one layer and the exact field to
+  the other. It adds a term of order h to the field's L² error, the same order as the
+  discretization error, so it changes the field error's size slightly and its order not at all.
 - **Coaxial cylinders** (slice 5c). A second curved geometry, with a logarithmic potential instead
   of a @f$ 1/r @f$ one. It covers a field that is uniform along an axis and needs natural (zero-flux)
   ends to be exact, which tests the `Natural` condition (D-63) on a curved problem.

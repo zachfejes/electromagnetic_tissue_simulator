@@ -3,6 +3,7 @@
 #include "BenchmarkErrors.hpp"
 #include "ElectrostaticTestMeshes.hpp"
 #include "NestedRefinement.hpp"
+#include "RefinementStudy.hpp"
 #include "SurfaceProjections.hpp"
 
 #include "ets/core/MshReader.hpp"

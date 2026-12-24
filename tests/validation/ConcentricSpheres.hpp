@@ -20,6 +20,7 @@
 // slightly inside each sphere.
 
 #include "NestedRefinement.hpp"
+#include "RefinementStudy.hpp"
 
 #include "ets/core/TetrahedralMesh.hpp"
 #include "ets/core/Vector3.hpp"
@@ -67,15 +68,6 @@ Solved solve(const std::filesystem::path &meshFile);
 /// The shell's curved surfaces for careful nesting (D-163): "inner" and "outer", each projected
 /// onto its exact sphere, of radius INNER_RADIUS or OUTER_RADIUS about the origin, in m.
 std::map<std::string, SurfaceProjection> surfaces();
-
-/// How far a solution is from the exact one, each error relative to the size of what it measures.
-struct Errors {
-  double meanElementSize; ///< h = (|Ω_h| / N)^(1/3), in m.
-  double potential;       ///< ‖φ_h − φ‖ / ‖φ‖ in L²(Ω_h).
-  double field;           ///< ‖E_h − E‖ / ‖E‖ in L²(Ω_h): the energy-norm error.
-  double capacitance;     ///< |Q_h / V − C| / C, with Q_h the inner sphere's charge.
-  double nodalPotential;  ///< max_i |φ_i − φ(x_i)| / V.
-};
 
 /// The errors of `solved` against the exact solution.
 Errors errorsOf(const Solved &solved);
