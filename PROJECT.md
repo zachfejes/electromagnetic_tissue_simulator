@@ -825,7 +825,8 @@ Each milestone is a set of PRs, each one test-first.
       - 5a. ✅ Gmsh in the CI images and the `.geo` → `.msh` build rules (three PRs: CI image; rendering image and CI digests; rigorous digest and build rules).
       - 5b. ✅ Concentric spheres, with the shared benchmark tools, the `ETS_RIGOROUS_TESTS` option and the reasoning page `docs/validation.md` (D-160).
       - 5b2. ✅ Careful nesting (D-163 to D-165), in two PRs: the refiner `refineNested`, its surface projections and the *Careful nesting* documentation page; then slice 5b's study moved onto it, with D-164's criteria (`ConvergenceCriteria`), the whole shell solved, and the Gmsh refinement fixtures (`ets_add_gmsh_mesh_test`) removed.
-      - 5c. Two-layer spheres and the coaxial section, on careful nesting, in two PRs (D-167): the two-layer spheres on a proven octant (D-165), with `reflectAcrossPlane`; then the coaxial section. Then the *Careful nesting* page updated with the committed studies' errors against Gmsh's `RefineMesh`, independent meshes and theory.
+      - 5c. ✅ Two-layer spheres and the coaxial section, on careful nesting, in two PRs (D-167): the two-layer spheres on a proven octant (D-165), with `reflectAcrossPlane`; then the coaxial section, full length with natural end caps.
+      - 5c follow-up. The *Careful nesting* page updated with the committed studies' errors against Gmsh's `RefineMesh`, independent meshes and theory.
       - 5d. Sphere in an air box.
       - 5e. Anisotropic concentric ellipsoids.
       - 5f. The *Electrostatics: formulation, assumptions and validation* documentation page (D-144), grown from `docs/validation.md`, with each benchmark's convergence table and plot and ParaView pictures of each benchmark's solution rendered in the rigorous run and not compared with references (D-160).
