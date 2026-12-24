@@ -35,9 +35,10 @@ ets_add_gmsh_mesh(meshes/coaxial-section.geo TARGETS ets_validation_tests ets_re
 if(ETS_RIGOROUS_TESTS)
   # One CTest test per study, not one per gtest test: each gtest test in its own process would
   # repeat the suite's solves, minutes each. The filter runs one study's suite, so its solves run
-  # once and the other studies' not at all.
+  # once and the other studies' not at all. CI runs the studies side by side (D-168); the timeout
+  # leaves room for a slow runner: the two-layer study has taken 1030 s to 1730 s in CI.
   foreach(study ConcentricSpheres TwoLayerSpheres CoaxialCylinders)
     add_test(NAME ${study}.Refinement COMMAND ets_refinement_tests --gtest_filter=${study}Refinement.*)
-    set_tests_properties(${study}.Refinement PROPERTIES LABELS rigorous TIMEOUT 1800)
+    set_tests_properties(${study}.Refinement PROPERTIES LABELS rigorous TIMEOUT 2700)
   endforeach()
 endif()
