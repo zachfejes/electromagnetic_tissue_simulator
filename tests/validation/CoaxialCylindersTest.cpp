@@ -19,11 +19,16 @@ coax::Solved coarse() {
 }
 
 // Bounds on the coarse mesh's errors: the measured value (Gmsh 4.15.2, coaxial-section.geo with
-// meshSize 0.5) plus 10%, rounded up. Measured: potential 2.925e-2.
+// meshSize 0.5) plus 10%, rounded up. Measured: potential 2.925e-2, field 1.600e-1.
 constexpr double POTENTIAL_ERROR_BOUND = 3.3e-2;
+constexpr double FIELD_ERROR_BOUND = 1.8e-1;
 
 TEST(CoaxialCylinders, PotentialIsCloseToTheExactPotentialInL2) {
   EXPECT_LT(coax::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
+}
+
+TEST(CoaxialCylinders, FieldIsCloseToTheExactFieldInL2) {
+  EXPECT_LT(coax::errorsOf(coarse()).field, FIELD_ERROR_BOUND);
 }
 
 } // namespace
