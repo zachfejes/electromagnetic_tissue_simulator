@@ -1,0 +1,29 @@
+// The coaxial section benchmark on the coarse mesh, on every PR (label `validation`, D-160).
+//
+// As for the spheres, the coarse mesh's errors are a few per cent and each bound is the measured
+// value plus 10%, a regression check that Gmsh's fixed mesh (D-159) makes reproducible. What this
+// benchmark adds is a second curved geometry, with a logarithmic potential, and natural end caps
+// that must leave the section exactly two-dimensional (D-63, D-152).
+
+#include "CoaxialCylinders.hpp"
+#include "ValidationMeshes.hpp"
+
+#include <gtest/gtest.h>
+
+namespace {
+
+namespace coax = ets::test::coax;
+
+coax::Solved coarse() {
+  return coax::solve(ets::test::VALIDATION_MESH_DIRECTORY / "coaxial-section.msh");
+}
+
+// Bounds on the coarse mesh's errors: the measured value (Gmsh 4.15.2, coaxial-section.geo with
+// meshSize 0.5) plus 10%, rounded up. Measured: potential 2.925e-2.
+constexpr double POTENTIAL_ERROR_BOUND = 3.3e-2;
+
+TEST(CoaxialCylinders, PotentialIsCloseToTheExactPotentialInL2) {
+  EXPECT_LT(coax::errorsOf(coarse()).potential, POTENTIAL_ERROR_BOUND);
+}
+
+} // namespace
