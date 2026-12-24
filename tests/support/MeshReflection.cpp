@@ -8,6 +8,8 @@
 #include "ets/core/Vector3.hpp"
 
 #include <cstddef>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,7 +38,12 @@ Vector3 mirrored(PlaneNormal normal, Vector3 point) {
 
 TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal normal,
                                    const std::string &planeRegion) {
-  const RegionIndex plane = mesh.findRegion(planeRegion).value();
+  const std::optional<RegionIndex> found = mesh.findRegion(planeRegion);
+  if (!found) {
+    throw std::invalid_argument("reflectAcrossPlane: no region \"" + planeRegion +
+                                "\" to mirror across");
+  }
+  const RegionIndex plane = *found;
 
   std::vector<bool> onPlane(mesh.nodes().size(), false);
   for (const Triangle &triangle : mesh.boundaryTriangles()) {

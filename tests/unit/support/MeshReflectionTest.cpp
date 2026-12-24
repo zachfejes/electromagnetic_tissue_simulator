@@ -12,7 +12,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <functional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -172,5 +174,30 @@ TEST(ReflectAcrossPlaneTriangles, AreTheOtherSurfacesAndTheirMirrors) {
   EXPECT_THAT(sortedElements(reflected, reflected.boundaryTriangles()),
               ::testing::UnorderedElementsAreArray(expectedTriangles));
 }
+
+struct RejectedCase {
+  const char *name;
+  std::function<TetrahedralMesh()> mesh;
+  PlaneNormal normal;
+  std::string planeRegion;
+};
+
+class ReflectAcrossPlaneRejects : public ::testing::TestWithParam<RejectedCase> {};
+
+TEST_P(ReflectAcrossPlaneRejects, APlaneRegionItCannotMirrorAcross) {
+  const RejectedCase &input = GetParam();
+  const TetrahedralMesh mesh = input.mesh();
+
+  EXPECT_THROW(static_cast<void>(reflectAcrossPlane(mesh, input.normal, input.planeRegion)),
+               std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(Cases, ReflectAcrossPlaneRejects,
+                         ::testing::Values(RejectedCase{"MissingRegion",
+                                                        [] { return wedge(PlaneNormal::X); },
+                                                        PlaneNormal::X, "nowhere"}),
+                         [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
+                           return std::string(testCase.param.name);
+                         });
 
 } // namespace
