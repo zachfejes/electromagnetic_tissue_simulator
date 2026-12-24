@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <span>
 #include <stdexcept>
@@ -55,6 +56,7 @@ TetrahedralMesh wedge(PlaneNormal normal) {
   const std::vector<Vector3> forX{
       {1.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 1.0, 1.0}, {0.0, 0.0, 1.0}};
   std::vector<Vector3> nodes;
+  nodes.reserve(forX.size());
   for (const Vector3 &point : forX) {
     nodes.push_back(rotatedFor(normal, point));
   }
@@ -74,6 +76,7 @@ TetrahedralMesh straddling(PlaneNormal normal) {
   const std::vector<Vector3> forX{
       {0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0}, {-1.0, 0.0, 0.0}};
   std::vector<Vector3> nodes;
+  nodes.reserve(forX.size());
   for (const Vector3 &point : forX) {
     nodes.push_back(rotatedFor(normal, point));
   }
