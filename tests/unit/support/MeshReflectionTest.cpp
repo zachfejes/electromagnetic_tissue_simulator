@@ -1,0 +1,116 @@
+// Mirroring a mesh across a coordinate plane (D-165), checked on a two-tetrahedron wedge whose
+// mirrored nodes, elements and regions can be written out.
+
+#include "MeshReflection.hpp"
+
+#include "ets/core/Region.hpp"
+#include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Vector3.hpp"
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace {
+
+using ets::RegionKind;
+using ets::TetrahedralMesh;
+using ets::Vector3;
+using ets::test::PlaneNormal;
+using ets::test::reflectAcrossPlane;
+
+// The wedge's positions are small integers; negating one coordinate is exact.
+constexpr double EXACT = 0.0;
+
+// Moves a point written for the plane x = 0 onto the plane `normal` = 0 by a cyclic permutation
+// of the coordinates, a rotation, so elements keep their orientation.
+Vector3 rotatedFor(PlaneNormal normal, const Vector3 &point) {
+  switch (normal) {
+  case PlaneNormal::X:
+    return point;
+  case PlaneNormal::Y:
+    return {point.z, point.x, point.y};
+  case PlaneNormal::Z:
+    return {point.y, point.z, point.x};
+  }
+  return point;
+}
+
+// Two tetrahedra on one side of the plane `normal` = 0. Written for x = 0, nodes 1, 2 and 4 lie
+// on the plane and nodes 0 and 3 off it:
+//   0 (1, 0, 0), 1 (0, 0, 0), 2 (0, 1, 0), 3 (1, 1, 1), 4 (0, 0, 1);
+// "solid-a" is the tetrahedron (1, 2, 4, 0) and "solid-b" (2, 4, 0, 3), sharing the face
+// (2, 4, 0); "mirror" is the face (1, 2, 4) on the plane, and "outer" the face (0, 2, 3).
+TetrahedralMesh wedge(PlaneNormal normal) {
+  const std::vector<Vector3> forX{
+      {1.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 1.0, 1.0}, {0.0, 0.0, 1.0}};
+  std::vector<Vector3> nodes;
+  for (const Vector3 &point : forX) {
+    nodes.push_back(rotatedFor(normal, point));
+  }
+  return {nodes,
+          {{{1, 2, 4, 0}, 0}, {{2, 4, 0, 3}, 1}},
+          {{{1, 2, 4}, 2}, {{0, 2, 3}, 3}},
+          {{"solid-a", RegionKind::Volume, {}},
+           {"solid-b", RegionKind::Volume, {}},
+           {"mirror", RegionKind::Surface, {}},
+           {"outer", RegionKind::Surface, {}}}};
+}
+
+struct NodesCase {
+  const char *name;
+  PlaneNormal normal;
+  std::vector<Vector3> expectedNodes;
+};
+
+class ReflectAcrossPlaneNodes : public ::testing::TestWithParam<NodesCase> {};
+
+TEST_P(ReflectAcrossPlaneNodes, AreTheOriginalsThenAMirrorOfEachNodeOffThePlane) {
+  const NodesCase &input = GetParam();
+
+  const TetrahedralMesh reflected = reflectAcrossPlane(wedge(input.normal), input.normal, "mirror");
+
+  ASSERT_EQ(reflected.nodes().size(), input.expectedNodes.size());
+  for (std::size_t node = 0; node < input.expectedNodes.size(); ++node) {
+    EXPECT_NEAR(reflected.nodes()[node].x, input.expectedNodes.at(node).x, EXACT) << node;
+    EXPECT_NEAR(reflected.nodes()[node].y, input.expectedNodes.at(node).y, EXACT) << node;
+    EXPECT_NEAR(reflected.nodes()[node].z, input.expectedNodes.at(node).z, EXACT) << node;
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(Planes, ReflectAcrossPlaneNodes,
+                         ::testing::Values(NodesCase{"X",
+                                                     PlaneNormal::X,
+                                                     {{1.0, 0.0, 0.0},
+                                                      {0.0, 0.0, 0.0},
+                                                      {0.0, 1.0, 0.0},
+                                                      {1.0, 1.0, 1.0},
+                                                      {0.0, 0.0, 1.0},
+                                                      {-1.0, 0.0, 0.0},
+                                                      {-1.0, 1.0, 1.0}}},
+                                           NodesCase{"Y",
+                                                     PlaneNormal::Y,
+                                                     {{0.0, 1.0, 0.0},
+                                                      {0.0, 0.0, 0.0},
+                                                      {0.0, 0.0, 1.0},
+                                                      {1.0, 1.0, 1.0},
+                                                      {1.0, 0.0, 0.0},
+                                                      {0.0, -1.0, 0.0},
+                                                      {1.0, -1.0, 1.0}}},
+                                           NodesCase{"Z",
+                                                     PlaneNormal::Z,
+                                                     {{0.0, 0.0, 1.0},
+                                                      {0.0, 0.0, 0.0},
+                                                      {1.0, 0.0, 0.0},
+                                                      {1.0, 1.0, 1.0},
+                                                      {0.0, 1.0, 0.0},
+                                                      {0.0, 0.0, -1.0},
+                                                      {1.0, 1.0, -1.0}}}),
+                         [](const ::testing::TestParamInfo<NodesCase> &testCase) {
+                           return std::string(testCase.param.name);
+                         });
+
+} // namespace
