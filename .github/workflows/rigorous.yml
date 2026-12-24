@@ -50,8 +50,11 @@ jobs:
       - name: Run the rigorous tests
         # --verbose keeps every test's output in the log, passing ones included, so
         # the refinement studies' measured errors and orders are on record for each
-        # run (D-166). The other rigorous tests print a line or two each.
-        run: ctest --preset clang -L rigorous --verbose
+        # run (D-166). The other rigorous tests print a line or two each. -j3 runs the
+        # three refinement studies side by side on the runner's four cores, each on
+        # one, so the job takes as long as the slowest study, not their sum (D-168);
+        # every output line carries its test's number, so the log stays readable.
+        run: ctest --preset clang -L rigorous --verbose -j3
       - name: Print the rendered image
         # For reviewers who can't download artifacts: decode the lines between the
         # markers with base64. Printed here, not from pvbatch: printing it from
