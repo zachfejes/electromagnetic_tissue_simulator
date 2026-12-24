@@ -60,6 +60,14 @@ errors, each relative to the size of the quantity it measures:
   guarantee that, so the study requires the error to fall at every refinement, and reports the
   rate without a threshold.
 
+**Being replaced (D-163, D-164).** The criteria in the table above, and the independent meshes
+described below, are those of slice 5b. Slice 5c's investigation showed that independent meshes
+make the observed order depend on the mesh family, and that the 10% margin had no source. Each
+study is moving to meshes made by @ref careful-nesting, with D-164's criteria: the finest pair's
+orders within 5% of theory on both sides (1.9–2.1 for the potential and capacitance, 0.95–1.05
+for the field), orders that do not dip by more than 0.03 from one pair to the next, and every
+error falling at every refinement. This page is updated as each study moves.
+
 **Why the rate thresholds are 10% below theory.** An observed order from two meshes is only an
 estimate: unstructured meshes are not exact refinements of each other, and higher-order terms
 remain. A margin of 10% rejects a defect that lowers the order, such as an O(h) boundary error,
