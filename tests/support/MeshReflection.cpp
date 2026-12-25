@@ -159,7 +159,7 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
     const auto &corners = tetrahedron.nodes;
     tetrahedra.push_back(Tetrahedron{{mirror.at(corners[0]), mirror.at(corners[2]),
                                       mirror.at(corners[1]), mirror.at(corners[3])},
-                                     renumbered(tetrahedron.region)});
+                                     mirrorRegion.at(tetrahedron.region)});
   }
 
   std::vector<Triangle> triangles;

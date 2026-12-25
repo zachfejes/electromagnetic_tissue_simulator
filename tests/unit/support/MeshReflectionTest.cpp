@@ -286,6 +286,21 @@ TEST(ReflectAcrossPlaneRenaming, PutsTheMirroredTrianglesOfARenamedSurfaceInItsN
               ::testing::UnorderedElementsAreArray(expectedTriangles));
 }
 
+TEST(ReflectAcrossPlaneRenaming, PutsTheMirroredTetrahedraOfARenamedVolumeInItsNewRegion) {
+  // "solid-b" (0, 2, 3, 4) keeps its region; its mirror (2, 4, 5, 6) goes to "solid-b-mirror".
+  // "solid-a" is not renamed, so its mirror stays in it.
+  const std::vector<SortedElement> expectedTetrahedra{{{0, 1, 2, 4}, "solid-a"},
+                                                      {{0, 2, 3, 4}, "solid-b"},
+                                                      {{1, 2, 4, 5}, "solid-a"},
+                                                      {{2, 4, 5, 6}, "solid-b-mirror"}};
+
+  const TetrahedralMesh reflected = reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X,
+                                                       "mirror", {{"solid-b", "solid-b-mirror"}});
+
+  EXPECT_THAT(sortedElements(reflected, reflected.tetrahedra()),
+              ::testing::UnorderedElementsAreArray(expectedTetrahedra));
+}
+
 struct RejectedCase {
   const char *name;
   std::function<TetrahedralMesh()> mesh;
