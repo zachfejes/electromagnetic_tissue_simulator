@@ -307,7 +307,6 @@ struct RejectedCase {
   std::function<TetrahedralMesh()> mesh;
   PlaneNormal normal;
   std::string planeRegion;
-  std::map<std::string, std::string> mirrorRegionNames = {};
 };
 
 class ReflectAcrossPlaneRejects : public ::testing::TestWithParam<RejectedCase> {};
@@ -316,8 +315,7 @@ TEST_P(ReflectAcrossPlaneRejects, APlaneRegionItCannotMirrorAcross) {
   const RejectedCase &input = GetParam();
   const TetrahedralMesh mesh = input.mesh();
 
-  EXPECT_THROW(static_cast<void>(reflectAcrossPlane(mesh, input.normal, input.planeRegion,
-                                                    input.mirrorRegionNames)),
+  EXPECT_THROW(static_cast<void>(reflectAcrossPlane(mesh, input.normal, input.planeRegion)),
                std::invalid_argument);
 }
 
@@ -347,32 +345,38 @@ INSTANTIATE_TEST_SUITE_P(
                                    PlaneNormal::Z, "mirror"},
                       // Its mirror would be a second node at the same place.
                       RejectedCase{"StrayPlaneNode", wedgeWithAStrayPlaneNode, PlaneNormal::X,
-                                   "mirror"},
-                      // A misspelt name would otherwise be ignored, leaving the mirror in the
-                      // original region.
-                      RejectedCase{"RenamedRegionMissing",
-                                   [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::X,
-                                   "mirror",
-                                   {{"nowhere", "nowhere-mirror"}}},
-                      // Region names must be unique, among the old and the new.
-                      RejectedCase{"MirrorNameTaken",
-                                   [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::X,
-                                   "mirror",
-                                   {{"outer", "solid-a"}}},
-                      RejectedCase{"MirrorNameTwice",
-                                   [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::X,
-                                   "mirror",
-                                   {{"outer", "copy"}, {"solid-b", "copy"}}},
-                      // The plane region is removed, so its mirror would have no elements.
-                      RejectedCase{"PlaneRegionRenamed",
-                                   [] { return wedge(PlaneNormal::X); },
-                                   PlaneNormal::X,
-                                   "mirror",
-                                   {{"mirror", "mirror-copy"}}}),
+                                   "mirror"}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
+
+struct RejectedNamesCase {
+  const char *name;
+  std::map<std::string, std::string> mirrorRegionNames;
+};
+
+class ReflectAcrossPlaneRejectsMirrorNames : public ::testing::TestWithParam<RejectedNamesCase> {};
+
+TEST_P(ReflectAcrossPlaneRejectsMirrorNames, ItCannotGiveTheMirroredRegions) {
+  const RejectedNamesCase &input = GetParam();
+  const TetrahedralMesh mesh = wedge(PlaneNormal::X);
+
+  EXPECT_THROW(static_cast<void>(
+                   reflectAcrossPlane(mesh, PlaneNormal::X, "mirror", input.mirrorRegionNames)),
+               std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ReflectAcrossPlaneRejectsMirrorNames,
+    ::testing::Values(
+        // A misspelt name would otherwise be ignored, leaving the mirror in the original region.
+        RejectedNamesCase{"RenamedRegionMissing", {{"nowhere", "nowhere-mirror"}}},
+        // Region names must be unique, among the old and the new.
+        RejectedNamesCase{"MirrorNameTaken", {{"outer", "solid-a"}}},
+        RejectedNamesCase{"MirrorNameTwice", {{"outer", "copy"}, {"solid-b", "copy"}}},
+        // The plane region is removed, so its mirror would have no elements.
+        RejectedNamesCase{"PlaneRegionRenamed", {{"mirror", "mirror-copy"}}}),
+    [](const ::testing::TestParamInfo<RejectedNamesCase> &testCase) {
       return std::string(testCase.param.name);
     });
 
