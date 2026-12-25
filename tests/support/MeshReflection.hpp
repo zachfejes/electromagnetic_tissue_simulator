@@ -30,6 +30,12 @@ enum class PlaneNormal : std::uint8_t {
 /// triangles, which end up inside the mirrored mesh (the mesh rejects an empty region), and the
 /// regions after it move down by one index.
 ///
+/// `mirrorRegionNames` gives some regions' mirrored copies a region of their own: the mirrored
+/// elements of each region named as a key go into a new region of the same kind, with the mapped
+/// name, added after the others, while the originals keep their region. An antisymmetric
+/// reduction needs this: across the mid-plane between two electrodes at opposite voltages, the
+/// mirror electrode is a different terminal, held at the opposite voltage (slice 5d).
+///
 /// A node counts as on the plane when its distance from it is at most 1e-9 of the mesh's largest
 /// coordinate, since Gmsh writes nodes on a coordinate plane about 1e-16 of the model's size off
 /// it.
@@ -37,11 +43,15 @@ enum class PlaneNormal : std::uint8_t {
 /// @param mesh The mesh to mirror, in m, lying on one side of the plane.
 /// @param normal Which coordinate plane through the origin to mirror across.
 /// @param planeRegion The surface region of `mesh` that lies on the plane.
+/// @param mirrorRegionNames Names for the mirrored copies of some regions, by original name;
+///   empty by default, when every mirrored element stays in its own region.
 /// @return The mirrored mesh, twice the volume of `mesh`.
 /// @throws std::invalid_argument If `mesh` has no region `planeRegion`, if it is a volume, if
 ///   one of its nodes is off the plane, or if the rest of the mesh does not lie strictly on one
 ///   side of the plane (nodes on both sides, or a node on the plane but on no triangle of
-///   `planeRegion`), since the mirror image would then overlap the mesh or duplicate a node.
+///   `planeRegion`), since the mirror image would then overlap the mesh or duplicate a node; or if
+///   `mirrorRegionNames` names a region the mesh does not have or the plane region, or gives a
+///   name already used by a region or given twice.
 TetrahedralMesh
 reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal normal, const std::string &planeRegion,
                    const std::map<std::string, std::string> &mirrorRegionNames = {});
