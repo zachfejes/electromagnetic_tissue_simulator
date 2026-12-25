@@ -65,6 +65,14 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
                                 "\" is a volume; the plane must be a surface region");
   }
 
+  for (const auto &[original, renamed] : mirrorRegionNames) {
+    if (!mesh.findRegion(original)) {
+      throw std::invalid_argument(
+          std::format("reflectAcrossPlane: no region \"{}\" to give its mirror the name \"{}\"",
+                      original, renamed));
+    }
+  }
+
   std::vector<bool> onPlane(mesh.nodes().size(), false);
   for (const Triangle &triangle : mesh.boundaryTriangles()) {
     if (triangle.region == plane) {

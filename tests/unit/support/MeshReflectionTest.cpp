@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -306,6 +307,7 @@ struct RejectedCase {
   std::function<TetrahedralMesh()> mesh;
   PlaneNormal normal;
   std::string planeRegion;
+  std::map<std::string, std::string> mirrorRegionNames = {};
 };
 
 class ReflectAcrossPlaneRejects : public ::testing::TestWithParam<RejectedCase> {};
@@ -314,7 +316,8 @@ TEST_P(ReflectAcrossPlaneRejects, APlaneRegionItCannotMirrorAcross) {
   const RejectedCase &input = GetParam();
   const TetrahedralMesh mesh = input.mesh();
 
-  EXPECT_THROW(static_cast<void>(reflectAcrossPlane(mesh, input.normal, input.planeRegion)),
+  EXPECT_THROW(static_cast<void>(reflectAcrossPlane(mesh, input.normal, input.planeRegion,
+                                                    input.mirrorRegionNames)),
                std::invalid_argument);
 }
 
@@ -344,7 +347,14 @@ INSTANTIATE_TEST_SUITE_P(
                                    PlaneNormal::Z, "mirror"},
                       // Its mirror would be a second node at the same place.
                       RejectedCase{"StrayPlaneNode", wedgeWithAStrayPlaneNode, PlaneNormal::X,
-                                   "mirror"}),
+                                   "mirror"},
+                      // A misspelt name would otherwise be ignored, leaving the mirror in the
+                      // original region.
+                      RejectedCase{"RenamedRegionMissing",
+                                   [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X,
+                                   "mirror",
+                                   {{"nowhere", "nowhere-mirror"}}}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
       return std::string(testCase.param.name);
     });
