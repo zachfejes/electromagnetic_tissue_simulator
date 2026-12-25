@@ -354,7 +354,18 @@ INSTANTIATE_TEST_SUITE_P(
                                    [] { return wedge(PlaneNormal::X); },
                                    PlaneNormal::X,
                                    "mirror",
-                                   {{"nowhere", "nowhere-mirror"}}}),
+                                   {{"nowhere", "nowhere-mirror"}}},
+                      // Region names must be unique, among the old and the new.
+                      RejectedCase{"MirrorNameTaken",
+                                   [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X,
+                                   "mirror",
+                                   {{"outer", "solid-a"}}},
+                      RejectedCase{"MirrorNameTwice",
+                                   [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X,
+                                   "mirror",
+                                   {{"outer", "copy"}, {"solid-b", "copy"}}}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
       return std::string(testCase.param.name);
     });

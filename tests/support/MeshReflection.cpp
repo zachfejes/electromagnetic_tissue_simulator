@@ -13,6 +13,7 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -65,11 +66,18 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
                                 "\" is a volume; the plane must be a surface region");
   }
 
+  std::set<std::string> newNames;
   for (const auto &[original, renamed] : mirrorRegionNames) {
     if (!mesh.findRegion(original)) {
       throw std::invalid_argument(
           std::format("reflectAcrossPlane: no region \"{}\" to give its mirror the name \"{}\"",
                       original, renamed));
+    }
+    if (mesh.findRegion(renamed) || !newNames.insert(renamed).second) {
+      throw std::invalid_argument(
+          std::format("reflectAcrossPlane: the mirror name \"{}\" for region \"{}\" is already "
+                      "used; region names must be unique",
+                      renamed, original));
     }
   }
 
