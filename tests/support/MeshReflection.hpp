@@ -7,6 +7,7 @@
 #include "ets/core/TetrahedralMesh.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string>
 
 namespace ets::test {
@@ -41,7 +42,8 @@ enum class PlaneNormal : std::uint8_t {
 ///   one of its nodes is off the plane, or if the rest of the mesh does not lie strictly on one
 ///   side of the plane (nodes on both sides, or a node on the plane but on no triangle of
 ///   `planeRegion`), since the mirror image would then overlap the mesh or duplicate a node.
-TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal normal,
-                                   const std::string &planeRegion);
+TetrahedralMesh
+reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal normal, const std::string &planeRegion,
+                   const std::map<std::string, std::string> &mirrorRegionNames = {});
 
 } // namespace ets::test

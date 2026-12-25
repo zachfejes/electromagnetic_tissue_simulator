@@ -273,6 +273,19 @@ INSTANTIATE_TEST_SUITE_P(Stretches, ReflectAcrossPlaneTolerance,
                            return std::string(testCase.param.name);
                          });
 
+TEST(ReflectAcrossPlaneRenaming, PutsTheMirroredTrianglesOfARenamedSurfaceInItsNewRegion) {
+  // "outer" (0, 2, 3) keeps its region; its mirror (5, 2, 6) goes to "outer-mirror", as a mirror
+  // electrode held at the opposite voltage would need.
+  const std::vector<SortedElement> expectedTriangles{{{0, 2, 3}, "outer"},
+                                                     {{2, 5, 6}, "outer-mirror"}};
+
+  const TetrahedralMesh reflected = reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X,
+                                                       "mirror", {{"outer", "outer-mirror"}});
+
+  EXPECT_THAT(sortedElements(reflected, reflected.boundaryTriangles()),
+              ::testing::UnorderedElementsAreArray(expectedTriangles));
+}
+
 struct RejectedCase {
   const char *name;
   std::function<TetrahedralMesh()> mesh;

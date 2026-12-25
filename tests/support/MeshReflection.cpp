@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -51,7 +52,8 @@ Vector3 mirrored(PlaneNormal normal, Vector3 point) {
 } // namespace
 
 TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal normal,
-                                   const std::string &planeRegion) {
+                                   const std::string &planeRegion,
+                                   const std::map<std::string, std::string> &mirrorRegionNames) {
   const std::optional<RegionIndex> found = mesh.findRegion(planeRegion);
   if (!found) {
     throw std::invalid_argument("reflectAcrossPlane: no region \"" + planeRegion +
@@ -134,6 +136,19 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
     }
   }
 
+  // Each region's region for mirrored elements: its own, renumbered, or a new region named by
+  // mirrorRegionNames, added after the others.
+  std::vector<RegionIndex> mirrorRegion(mesh.regions().size());
+  for (std::size_t region = 0; region < mesh.regions().size(); ++region) {
+    const auto renamed = mirrorRegionNames.find(mesh.regions()[region].name);
+    if (renamed == mirrorRegionNames.end()) {
+      mirrorRegion.at(region) = renumbered(static_cast<RegionIndex>(region));
+    } else {
+      mirrorRegion.at(region) = static_cast<RegionIndex>(regions.size());
+      regions.push_back(Region{renamed->second, mesh.regions()[region].kind, {}});
+    }
+  }
+
   // A reflection reverses orientation, so two corners of each mirrored tetrahedron are swapped
   // to keep it upright.
   std::vector<Tetrahedron> tetrahedra;
@@ -159,7 +174,7 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
       const auto &corners = triangle.nodes;
       triangles.push_back(
           Triangle{{mirror.at(corners[0]), mirror.at(corners[1]), mirror.at(corners[2])},
-                   renumbered(triangle.region)});
+                   mirrorRegion.at(triangle.region)});
     }
   }
 
