@@ -68,6 +68,12 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
 
   std::set<std::string> newNames;
   for (const auto &[original, renamed] : mirrorRegionNames) {
+    if (original == planeRegion) {
+      throw std::invalid_argument(
+          std::format("reflectAcrossPlane: the plane region \"{}\" is removed by the reflection, "
+                      "so its mirror cannot be named \"{}\"",
+                      original, renamed));
+    }
     if (!mesh.findRegion(original)) {
       throw std::invalid_argument(
           std::format("reflectAcrossPlane: no region \"{}\" to give its mirror the name \"{}\"",

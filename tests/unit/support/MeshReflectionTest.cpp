@@ -365,7 +365,13 @@ INSTANTIATE_TEST_SUITE_P(
                                    [] { return wedge(PlaneNormal::X); },
                                    PlaneNormal::X,
                                    "mirror",
-                                   {{"outer", "copy"}, {"solid-b", "copy"}}}),
+                                   {{"outer", "copy"}, {"solid-b", "copy"}}},
+                      // The plane region is removed, so its mirror would have no elements.
+                      RejectedCase{"PlaneRegionRenamed",
+                                   [] { return wedge(PlaneNormal::X); },
+                                   PlaneNormal::X,
+                                   "mirror",
+                                   {{"mirror", "mirror-copy"}}}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
       return std::string(testCase.param.name);
     });
