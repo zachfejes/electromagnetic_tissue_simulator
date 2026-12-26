@@ -66,6 +66,16 @@ TEST_P(SpherePairDiscrete, ChargesOnTheFixedSurfacesBalance) {
               DISCRETE_IDENTITY_TOLERANCE * std::abs(solved.solution.surfaceCharges.at("sphere")));
 }
 
+TEST_P(SpherePairDiscrete, EnergyIsHalfTheChargesTimesTheirVoltages) {
+  // W = ½ Σ Q_i V_i (D-141): only the sphere, at V/2, has a non-zero voltage.
+  const pair::Solved solved = coarse(GetParam().walls);
+  const double halfChargeTimesVoltage =
+      0.5 * solved.solution.surfaceCharges.at("sphere") * pair::VOLTAGE / 2.0;
+
+  EXPECT_NEAR(solved.solution.energy, halfChargeTimesVoltage,
+              DISCRETE_IDENTITY_TOLERANCE * halfChargeTimesVoltage);
+}
+
 INSTANTIATE_TEST_SUITE_P(Walls, SpherePairDiscrete, WALLS_CASES, wallsCaseName);
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
