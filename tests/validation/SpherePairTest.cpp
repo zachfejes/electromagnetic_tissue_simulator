@@ -28,11 +28,18 @@ double relativeError(double capacitance) {
 
 // Bounds on the coarse octant's capacitance error against the open-space value: the measured
 // value (Gmsh 4.15.2, sphere-pair-octant.geo with boxSide 16) plus 10%, rounded up. Measured:
-// grounded walls 4.798e-2.
+// grounded walls 4.798e-2, natural walls 8.554e-3 (smaller, not better: on this mesh the
+// discretization error, which raises every capacitance, and the natural box's truncation error,
+// which lowers it, partly cancel).
 constexpr double GROUNDED_ERROR_BOUND = 5.3e-2;
+constexpr double NATURAL_ERROR_BOUND = 9.5e-3;
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
   EXPECT_LT(relativeError(pair::capacitanceOf(coarse(Walls::Grounded))), GROUNDED_ERROR_BOUND);
+}
+
+TEST(SpherePair, NaturalWallsCapacitanceIsCloseToTheOpenSpaceValue) {
+  EXPECT_LT(relativeError(pair::capacitanceOf(coarse(Walls::Natural))), NATURAL_ERROR_BOUND);
 }
 
 } // namespace
