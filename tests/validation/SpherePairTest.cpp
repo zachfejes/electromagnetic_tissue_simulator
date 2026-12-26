@@ -125,6 +125,16 @@ TEST_P(SpherePairOctant, FullPairsSphereChargeIsFourTimesTheOctants) {
               DISCRETE_IDENTITY_TOLERANCE * std::abs(fullCharge));
 }
 
+TEST_P(SpherePairOctant, MirrorSphereCarriesTheOppositeCharge) {
+  // The potential is odd across the mid-plane, so the mirror sphere's charge is −Q: the
+  // antisymmetry that lets the octant hold the mid-plane at 0 V.
+  const pair::Solved full = pair::solve(coarseFullPairMesh(), GetParam().walls);
+  const double charge = full.solution.surfaceCharges.at("sphere");
+
+  EXPECT_NEAR(full.solution.surfaceCharges.at("sphere-mirror"), -charge,
+              DISCRETE_IDENTITY_TOLERANCE * std::abs(charge));
+}
+
 INSTANTIATE_TEST_SUITE_P(Walls, SpherePairOctant, WALLS_CASES, wallsCaseName);
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
