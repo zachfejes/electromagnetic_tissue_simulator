@@ -41,22 +41,39 @@ if(NOT found_gmsh_version STREQUAL ETS_GMSH_VERSION)
 endif()
 message(STATUS "Gmsh ${found_gmsh_version}: ${ETS_GMSH_EXECUTABLE}")
 
-# ets_add_gmsh_mesh(<geo-file> TARGETS <target>...)
+# ets_add_gmsh_mesh(<geo-file> [OUTPUT <name>] [SET <parameter> <value>...] TARGETS <target>...)
 #
-# Meshes <geo-file> in 3D at build time into <build>/meshes/<name>.msh (the .geo's name with
-# .msh), with the script's own default settings, and makes each <target> depend on it.
+# Meshes <geo-file> in 3D at build time into <build>/meshes/<name>.msh, and makes each <target>
+# depend on it. <name> defaults to the .geo's name; SET passes parameters to the script
+# (`gmsh -setnumber <parameter> <value>`), so one script can make several meshes, such as the same
+# geometry at several sizes, each with its own OUTPUT name.
 function(ets_add_gmsh_mesh geo_file)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "TARGETS")
-  get_filename_component(name ${geo_file} NAME_WE)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "OUTPUT" "SET;TARGETS")
+  get_filename_component(geo_name ${geo_file} NAME_WE)
   get_filename_component(geo_path ${geo_file} ABSOLUTE)
+  if(arg_OUTPUT)
+    set(name ${arg_OUTPUT})
+  else()
+    set(name ${geo_name})
+  endif()
+  list(LENGTH arg_SET set_length)
+  math(EXPR set_odd "${set_length} % 2")
+  if(set_odd)
+    message(FATAL_ERROR "ets_add_gmsh_mesh(${geo_file}): SET takes <parameter> <value> pairs, got: ${arg_SET}")
+  endif()
+  set(parameters)
+  while(arg_SET)
+    list(POP_FRONT arg_SET parameter value)
+    list(APPEND parameters -setnumber ${parameter} ${value})
+  endwhile()
   set(output ${PROJECT_BINARY_DIR}/meshes/${name}.msh)
-  ets_gmsh_command(command ${geo_path} ${output})
+  ets_gmsh_command(command ${geo_path} ${output} ${parameters})
   add_custom_command(
     OUTPUT ${output}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_BINARY_DIR}/meshes
     COMMAND ${command}
     DEPENDS ${geo_path}
-    COMMENT "Meshing ${name}.geo with Gmsh ${ETS_GMSH_VERSION}"
+    COMMENT "Meshing ${geo_name}.geo into ${name}.msh with Gmsh ${ETS_GMSH_VERSION}"
     VERBATIM)
   add_custom_target(ets_mesh_${name} DEPENDS ${output})
   foreach(target IN LISTS arg_TARGETS)
@@ -65,9 +82,9 @@ function(ets_add_gmsh_mesh geo_file)
 endfunction()
 
 # The Gmsh command line every mesh uses: 3D, one thread (so the mesh is the same on every run),
-# .msh 4.1 ASCII, warnings and errors only.
+# .msh 4.1 ASCII, warnings and errors only, followed by any extra options (such as -setnumber).
 function(ets_gmsh_command out_var geo_path output)
   set(${out_var}
-      ${ETS_GMSH_EXECUTABLE} -3 -nt 1 -format msh41 -v 2 ${geo_path} -o ${output}
+      ${ETS_GMSH_EXECUTABLE} -3 -nt 1 -format msh41 -v 2 ${ARGN} ${geo_path} -o ${output}
       PARENT_SCOPE)
 endfunction()
