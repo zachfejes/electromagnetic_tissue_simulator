@@ -12,12 +12,16 @@
 
 #include "ets/core/MshReader.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/Vector3.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <tuple>
+#include <vector>
 
 namespace {
 
@@ -143,6 +147,25 @@ TEST_P(SpherePairOctant, FullPairsEnergyIsEightTimesTheOctants) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Walls, SpherePairOctant, WALLS_CASES, wallsCaseName);
+
+TEST(SpherePairOctant, FullPairsCopiesShareTheirCutPlaneNodes) {
+  // Copies that did not share their cut-plane nodes would each solve the octant's problem on their
+  // own, and pass the tests above while proving nothing (as found for the two-layer spheres,
+  // docs/audits/mutation-evidence-pr61.md): the full pair must be one conforming mesh, with no two
+  // nodes at the same place.
+  const ets::TetrahedralMesh full = coarseFullPairMesh();
+  std::vector<ets::Vector3> nodes(full.nodes().begin(), full.nodes().end());
+  const auto byCoordinates = [](const ets::Vector3 &left, const ets::Vector3 &right) {
+    return std::tie(left.x, left.y, left.z) < std::tie(right.x, right.y, right.z);
+  };
+  std::ranges::sort(nodes, byCoordinates);
+
+  for (std::size_t node = 1; node < nodes.size(); ++node) {
+    ASSERT_TRUE(byCoordinates(nodes.at(node - 1), nodes.at(node)))
+        << "two nodes at (" << nodes.at(node).x << ", " << nodes.at(node).y << ", "
+        << nodes.at(node).z << ") m";
+  }
+}
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
   EXPECT_LT(relativeError(pair::capacitanceOf(coarse(Walls::Grounded))), GROUNDED_ERROR_BOUND);
