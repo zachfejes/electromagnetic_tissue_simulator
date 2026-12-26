@@ -116,6 +116,15 @@ TEST_P(SpherePairOctant, PotentialsEqualTheFullPairsAtTheOctantsNodes) {
   }
 }
 
+TEST_P(SpherePairOctant, FullPairsSphereChargeIsFourTimesTheOctants) {
+  const double octantCharge = coarse(GetParam().walls).solution.surfaceCharges.at("sphere");
+  const double fullCharge =
+      pair::solve(coarseFullPairMesh(), GetParam().walls).solution.surfaceCharges.at("sphere");
+
+  EXPECT_NEAR(fullCharge, pair::SPHERE_COPIES * octantCharge,
+              DISCRETE_IDENTITY_TOLERANCE * std::abs(fullCharge));
+}
+
 INSTANTIATE_TEST_SUITE_P(Walls, SpherePairOctant, WALLS_CASES, wallsCaseName);
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
