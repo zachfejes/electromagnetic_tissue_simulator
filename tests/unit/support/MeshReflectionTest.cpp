@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -273,6 +274,34 @@ INSTANTIATE_TEST_SUITE_P(Stretches, ReflectAcrossPlaneTolerance,
                            return std::string(testCase.param.name);
                          });
 
+TEST(ReflectAcrossPlaneRenaming, PutsTheMirroredTrianglesOfARenamedSurfaceInItsNewRegion) {
+  // "outer" (0, 2, 3) keeps its region; its mirror (5, 2, 6) goes to "outer-mirror", as a mirror
+  // electrode held at the opposite voltage would need.
+  const std::vector<SortedElement> expectedTriangles{{{0, 2, 3}, "outer"},
+                                                     {{2, 5, 6}, "outer-mirror"}};
+
+  const TetrahedralMesh reflected = reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X,
+                                                       "mirror", {{"outer", "outer-mirror"}});
+
+  EXPECT_THAT(sortedElements(reflected, reflected.boundaryTriangles()),
+              ::testing::UnorderedElementsAreArray(expectedTriangles));
+}
+
+TEST(ReflectAcrossPlaneRenaming, PutsTheMirroredTetrahedraOfARenamedVolumeInItsNewRegion) {
+  // "solid-b" (0, 2, 3, 4) keeps its region; its mirror (2, 4, 5, 6) goes to "solid-b-mirror".
+  // "solid-a" is not renamed, so its mirror stays in it.
+  const std::vector<SortedElement> expectedTetrahedra{{{0, 1, 2, 4}, "solid-a"},
+                                                      {{0, 2, 3, 4}, "solid-b"},
+                                                      {{1, 2, 4, 5}, "solid-a"},
+                                                      {{2, 4, 5, 6}, "solid-b-mirror"}};
+
+  const TetrahedralMesh reflected = reflectAcrossPlane(wedge(PlaneNormal::X), PlaneNormal::X,
+                                                       "mirror", {{"solid-b", "solid-b-mirror"}});
+
+  EXPECT_THAT(sortedElements(reflected, reflected.tetrahedra()),
+              ::testing::UnorderedElementsAreArray(expectedTetrahedra));
+}
+
 struct RejectedCase {
   const char *name;
   std::function<TetrahedralMesh()> mesh;
@@ -318,6 +347,36 @@ INSTANTIATE_TEST_SUITE_P(
                       RejectedCase{"StrayPlaneNode", wedgeWithAStrayPlaneNode, PlaneNormal::X,
                                    "mirror"}),
     [](const ::testing::TestParamInfo<RejectedCase> &testCase) {
+      return std::string(testCase.param.name);
+    });
+
+struct RejectedNamesCase {
+  const char *name;
+  std::map<std::string, std::string> mirrorRegionNames;
+};
+
+class ReflectAcrossPlaneRejectsMirrorNames : public ::testing::TestWithParam<RejectedNamesCase> {};
+
+TEST_P(ReflectAcrossPlaneRejectsMirrorNames, ItCannotGiveTheMirroredRegions) {
+  const RejectedNamesCase &input = GetParam();
+  const TetrahedralMesh mesh = wedge(PlaneNormal::X);
+
+  EXPECT_THROW(static_cast<void>(
+                   reflectAcrossPlane(mesh, PlaneNormal::X, "mirror", input.mirrorRegionNames)),
+               std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, ReflectAcrossPlaneRejectsMirrorNames,
+    ::testing::Values(
+        // A misspelt name would otherwise be ignored, leaving the mirror in the original region.
+        RejectedNamesCase{"RenamedRegionMissing", {{"nowhere", "nowhere-mirror"}}},
+        // Region names must be unique, among the old and the new.
+        RejectedNamesCase{"MirrorNameTaken", {{"outer", "solid-a"}}},
+        RejectedNamesCase{"MirrorNameTwice", {{"outer", "copy"}, {"solid-b", "copy"}}},
+        // The plane region is removed, so its mirror would have no elements.
+        RejectedNamesCase{"PlaneRegionRenamed", {{"mirror", "mirror-copy"}}}),
+    [](const ::testing::TestParamInfo<RejectedNamesCase> &testCase) {
       return std::string(testCase.param.name);
     });
 

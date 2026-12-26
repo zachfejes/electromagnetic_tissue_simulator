@@ -11,7 +11,9 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -51,7 +53,8 @@ Vector3 mirrored(PlaneNormal normal, Vector3 point) {
 } // namespace
 
 TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal normal,
-                                   const std::string &planeRegion) {
+                                   const std::string &planeRegion,
+                                   const std::map<std::string, std::string> &mirrorRegionNames) {
   const std::optional<RegionIndex> found = mesh.findRegion(planeRegion);
   if (!found) {
     throw std::invalid_argument("reflectAcrossPlane: no region \"" + planeRegion +
@@ -61,6 +64,27 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
   if (mesh.regions()[plane].kind != RegionKind::Surface) {
     throw std::invalid_argument("reflectAcrossPlane: region \"" + planeRegion +
                                 "\" is a volume; the plane must be a surface region");
+  }
+
+  std::set<std::string> newNames;
+  for (const auto &[original, renamed] : mirrorRegionNames) {
+    if (original == planeRegion) {
+      throw std::invalid_argument(
+          std::format("reflectAcrossPlane: the plane region \"{}\" is removed by the reflection, "
+                      "so its mirror cannot be named \"{}\"",
+                      original, renamed));
+    }
+    if (!mesh.findRegion(original)) {
+      throw std::invalid_argument(
+          std::format(R"(reflectAcrossPlane: no region "{}" to give its mirror the name "{}")",
+                      original, renamed));
+    }
+    if (mesh.findRegion(renamed) || !newNames.insert(renamed).second) {
+      throw std::invalid_argument(
+          std::format("reflectAcrossPlane: the mirror name \"{}\" for region \"{}\" is already "
+                      "used; region names must be unique",
+                      renamed, original));
+    }
   }
 
   std::vector<bool> onPlane(mesh.nodes().size(), false);
@@ -134,6 +158,19 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
     }
   }
 
+  // Each region's region for mirrored elements: its own, renumbered, or a new region named by
+  // mirrorRegionNames, added after the others.
+  std::vector<RegionIndex> mirrorRegion(mesh.regions().size());
+  for (std::size_t region = 0; region < mesh.regions().size(); ++region) {
+    const auto renamed = mirrorRegionNames.find(mesh.regions()[region].name);
+    if (renamed == mirrorRegionNames.end()) {
+      mirrorRegion.at(region) = renumbered(static_cast<RegionIndex>(region));
+    } else {
+      mirrorRegion.at(region) = static_cast<RegionIndex>(regions.size());
+      regions.push_back(Region{renamed->second, mesh.regions()[region].kind, {}});
+    }
+  }
+
   // A reflection reverses orientation, so two corners of each mirrored tetrahedron are swapped
   // to keep it upright.
   std::vector<Tetrahedron> tetrahedra;
@@ -144,7 +181,7 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
     const auto &corners = tetrahedron.nodes;
     tetrahedra.push_back(Tetrahedron{{mirror.at(corners[0]), mirror.at(corners[2]),
                                       mirror.at(corners[1]), mirror.at(corners[3])},
-                                     renumbered(tetrahedron.region)});
+                                     mirrorRegion.at(tetrahedron.region)});
   }
 
   std::vector<Triangle> triangles;
@@ -159,7 +196,7 @@ TetrahedralMesh reflectAcrossPlane(const TetrahedralMesh &mesh, PlaneNormal norm
       const auto &corners = triangle.nodes;
       triangles.push_back(
           Triangle{{mirror.at(corners[0]), mirror.at(corners[1]), mirror.at(corners[2])},
-                   renumbered(triangle.region)});
+                   mirrorRegion.at(triangle.region)});
     }
   }
 
