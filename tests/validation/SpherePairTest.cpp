@@ -135,6 +135,13 @@ TEST_P(SpherePairOctant, MirrorSphereCarriesTheOppositeCharge) {
               DISCRETE_IDENTITY_TOLERANCE * std::abs(charge));
 }
 
+TEST_P(SpherePairOctant, FullPairsEnergyIsEightTimesTheOctants) {
+  const double octantEnergy = coarse(GetParam().walls).solution.energy;
+  const double fullEnergy = pair::solve(coarseFullPairMesh(), GetParam().walls).solution.energy;
+
+  EXPECT_NEAR(fullEnergy, pair::OCTANTS * octantEnergy, DISCRETE_IDENTITY_TOLERANCE * fullEnergy);
+}
+
 INSTANTIATE_TEST_SUITE_P(Walls, SpherePairOctant, WALLS_CASES, wallsCaseName);
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
