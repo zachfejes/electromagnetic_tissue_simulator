@@ -40,6 +40,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iostream>
+#include <numbers>
 
 namespace {
 
@@ -72,7 +73,7 @@ struct Series {
   // The three-grid observed order.
   [[nodiscard]] double order() const {
     return std::log((capacitance[0] - capacitance[1]) / (capacitance[1] - capacitance[2])) /
-           std::log(2.0);
+           std::numbers::ln2;
   }
   // Richardson's extrapolation to h = 0 for an order-p method.
   [[nodiscard]] double extrapolated(double p) const {

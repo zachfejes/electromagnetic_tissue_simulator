@@ -7,7 +7,6 @@
 #include "ets/core/MshReader.hpp"
 #include "ets/core/Region.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
-#include "ets/core/Vector3.hpp"
 #include "ets/physics/MaterialAssignment.hpp"
 #include "ets/physics/Tensor3.hpp"
 #include "ets/solvers/ElectrostaticSolution.hpp"
