@@ -199,10 +199,52 @@ Each benchmark adds something the others can't test.
   1.62, 1.72 (reported only). The finest errors are 0.048% (potential), 2.0% (field), 0.017%
   (capacitance) and 0.13% of V (nodal). With the cylinders left out of the projections the study
   fails every check, the potential's error growing at the last two refinements.
-- **Sphere in an air box** (slice 5d). A dielectric sphere in a uniform applied field, with an
-  outer box standing in for infinite space (D-34). The exact solution is for an unbounded domain,
-  so this measures the error from truncating space at a finite box. That error doesn't fall with h,
-  and the study must show it stays below a stated bound.
+- **A pair of spheres in an air box** (slice 5d, D-169). Two equal conducting spheres, radius
+  1 mm with centres 4 mm apart, held at +V/2 and −V/2 in a cubic box that stands in for open space
+  (D-34). It tests the one assumption the other benchmarks can't: that a finite box with grounded
+  or natural outer walls approximates open space, and how well. Its exact open-space capacitance,
+  @f$ C = 4\pi\varepsilon_0 (C_{aa} - C_{ab})/2 @f$, comes from the two-sphere capacitance
+  coefficients (Lekner, *Proc. R. Soc. A* 468, 2012, eqs 1.4 and 1.5; Maxwell; Smythe), and agrees
+  to 2e-13 with two independent calculations.
+  - *The bracket.* With the spheres' potentials fixed, the field minimizes the stored energy
+    (Dirichlet's principle; Jackson, *Classical Electrodynamics*, 3rd ed., §1.12), and
+    @f$ C = 2W/V^2 @f$. A grounded box's solution, extended by zero outside it, is admissible in
+    open space, so its capacitance is at least C; the open-space solution, restricted to the box,
+    is admissible for a box with natural walls, whose condition @f$ \mathbf D\cdot\mathbf n = 0 @f$
+    is what the minimum satisfies there, so that box's capacitance is at most C. This is why a
+    pair is used rather than one sphere: an isolated conductor with natural walls has nowhere to
+    send its field, and its capacitance is zero at every box size.
+  - *The closing law.* The pair carries no net charge, so its far field is a dipole's, falling as
+    @f$ r^{-3} @f$; the energy outside a box of side L, and with it the bracket's width, falls as
+    @f$ (s/L)^3 @f$, s the spacing. Measured, the gap is about @f$ 2.4\,(s/L)^3 @f$ of C: a box six
+    times the spacing brackets C within 1%, thirteen times within 0.1%. For a net charge, whose
+    field falls only as @f$ r^{-2} @f$, a grounded box's error falls only as a/L.
+  - *The octant.* By symmetry one eighth is solved: the planes through the spheres' axis are
+    natural (each sphere is its own mirror image there) and the mid-plane is held at 0 V (each
+    sphere's mirror is the other, at the opposite voltage, so the potential is odd across it). A
+    per-PR test reflects the octant into the full pair, the mirror sphere renamed and held at
+    −V/2, and requires the two solutions to agree to the solver's tolerance (D-165); they agree to
+    about 1e-15.
+  - *The checks.* Per PR, on the box four times the spacing: each wall's coarse capacitance within
+    its measured value plus 10%, grounded strictly above natural on the same mesh (exact for the
+    discrete solutions too, the grounded problem being the natural one with more constraints), the
+    charge balance and @f$ W = \tfrac12\sum Q_iV_i @f$, and the octant's equivalence. The study,
+    at boxes 3, 4, 6 and 8 times the spacing with three careful-nesting levels each, checks D-169's
+    three criteria, since the truncation error doesn't fall with h and D-164's orders against an
+    exact answer can't apply:
+    1. at each box size, the order observed from three nested levels (without an exact answer
+       for the box: @f$ p = \ln((C_0-C_1)/(C_1-C_2))/\ln 2 @f$) is within D-164's band, 1.9 to 2.1
+       (measured 2.01 to 2.04);
+    2. the capacitances extrapolated to h = 0 bracket C, grounded above and natural below, each
+       margin at least ten times the extrapolation's uncertainty, the shift when the observed
+       order replaces 2 (measured: at least 55 times);
+    3. the bracket's width closes with an exponent within 5% of 3 between successive box sizes
+       (measured 2.99, 2.99, 3.00).
+
+    Each criterion fails against a defect it is meant to catch: a sphere left on the coarse
+    mesh's flat facets fails the bracket, an unrefined level fails the order, and a box of the
+    wrong size fails the closing law. The study's finest solves take a few minutes in the Debug
+    build.
 - **Anisotropic concentric ellipsoids** (slice 5e, D-158). The concentric spheres stretched by an
   anisotropic, rotated @f$ \varepsilon_r @f$. The change of variables
   @f$ \mathbf y = \varepsilon_r^{-1/2}\mathbf x @f$ turns the problem into Laplace's equation, so
