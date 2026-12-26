@@ -1,6 +1,6 @@
 # ets: project instructions
 
-`PROJECT.md` is the source of truth for scope, requirements (FR-/NFR-), decisions (D-) and milestones. Read it before starting a change. Use the `/tdd` skill for any change to application code and the `/testing` skill for any test work.
+`PROJECT.md` is the source of truth for scope, requirements (FR-/NFR-), decisions (D-) and milestones. Read it before starting a change. Use the `/tdd` skill for any change to application code and the `/testing` skill for any test work. Use the `/research` skill whenever a source, threshold or parameter from the literature shapes the work, and before proposing any test, benchmark or slice: it separates sources reviewed in full from those known from memory or summaries (register in `docs/references.md`), and requires a proposal's value over the existing suite to be shown first (D-170).
 
 ## Commands
 
@@ -45,6 +45,7 @@ docker/render/           rendering image for the rigorous tests (CI image plus h
 docs/                    Doxygen config and documentation pages
 docs/audits/             behaviour audits: method, results and findings
 docs/reference/          reference data (e.g. tissue properties) with a Markdown assessment of each; not read by the build
+docs/references.md       register of every cited source and whether it was reviewed in full (D-170)
 tools/                   project tooling (coverage gate)
 ```
 
