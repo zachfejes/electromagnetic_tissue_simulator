@@ -42,4 +42,12 @@ TEST(SpherePair, NaturalWallsCapacitanceIsCloseToTheOpenSpaceValue) {
   EXPECT_LT(relativeError(pair::capacitanceOf(coarse(Walls::Natural))), NATURAL_ERROR_BOUND);
 }
 
+TEST(SpherePair, GroundedWallsGiveMoreCapacitanceThanNaturalWallsOnTheSameMesh) {
+  // Exact for the discrete solutions too: the grounded problem is the natural one with the walls'
+  // nodes also held at 0 V, so its energy minimum, ½ C V², is at least the natural one's, and
+  // strictly greater wherever the natural solution is not 0 V on the walls, as here.
+  EXPECT_GT(pair::capacitanceOf(coarse(Walls::Grounded)),
+            pair::capacitanceOf(coarse(Walls::Natural)));
+}
+
 } // namespace
