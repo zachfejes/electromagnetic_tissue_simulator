@@ -10,14 +10,14 @@ configure_file(ValidationMeshes.hpp.in generated/ValidationMeshes.hpp @ONLY)
 # The benchmarks' exact solutions and solves, shared by the per-PR tests and the refinement
 # studies.
 add_library(ets_validation_support STATIC CoaxialCylinders.cpp ConcentricSpheres.cpp RefinementStudy.cpp
-                                            TwoLayerSpheres.cpp)
+                                            SpherePair.cpp TwoLayerSpheres.cpp)
 target_include_directories(ets_validation_support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
                                                          ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ets_validation_support PUBLIC ets::core ets::physics ets::solvers ets_test_support)
 ets_set_compiler_options(ets_validation_support)
 
 add_executable(ets_validation_tests GmshMeshTest.cpp CoaxialCylindersTest.cpp ConcentricSpheresTest.cpp
-                                    TwoLayerSpheresTest.cpp)
+                                    SpherePairTest.cpp TwoLayerSpheresTest.cpp)
 target_link_libraries(ets_validation_tests PRIVATE ets_validation_support GTest::gtest_main GTest::gmock)
 ets_set_compiler_options(ets_validation_tests)
 gtest_discover_tests(ets_validation_tests PROPERTIES LABELS validation)
@@ -31,6 +31,7 @@ ets_set_compiler_options(ets_refinement_tests)
 ets_add_gmsh_mesh(meshes/spherical-shell.geo TARGETS ets_validation_tests ets_refinement_tests)
 ets_add_gmsh_mesh(meshes/two-layer-octant.geo TARGETS ets_validation_tests ets_refinement_tests)
 ets_add_gmsh_mesh(meshes/coaxial-section.geo TARGETS ets_validation_tests ets_refinement_tests)
+ets_add_gmsh_mesh(meshes/sphere-pair-octant.geo TARGETS ets_validation_tests)
 
 if(ETS_RIGOROUS_TESTS)
   # One CTest test per study, not one per gtest test: each gtest test in its own process would
