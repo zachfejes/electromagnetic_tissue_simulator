@@ -15,7 +15,7 @@
 //   W    = ½ C V²
 //
 // (any electromagnetism text, e.g. D. J. Griffiths, Introduction to Electrodynamics, 4th ed.,
-// problem 4.21 with εᵣ; Jackson, Classical Electrodynamics, 3rd ed., §1.12). The formulas hold
+// problem 4.21 with εᵣ [from memory]). The formulas hold
 // for every r > 0, so they can be evaluated anywhere on the polyhedral mesh, whose facets cut
 // slightly inside each sphere.
 

@@ -9,7 +9,7 @@
 // is refined from the one before in memory: no further Gmsh meshes are made.
 //
 // Theory (D-164): for first-order elements on meshes fitted to smooth surfaces, Li, Melenk,
-// Wohlmuth and Zou (Appl. Numer. Math. 60, 2010, Theorems 4.2 and 4.6) prove
+// Wohlmuth and Zou (ASC Report 13/2008, Theorems 4.2 and 4.6) prove
 // ‖φ_h − φ‖_L² = O(h²) and ‖E_h − E‖_L² = O(h); the capacitance comes from the stored energy,
 // whose error is the square of the energy-norm error, so it falls as h². The observed order
 // between two meshes is p = ln(e_c / e_f) / ln(h_c / h_f), with h the mean element size.

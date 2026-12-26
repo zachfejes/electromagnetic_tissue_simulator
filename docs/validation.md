@@ -33,7 +33,8 @@ With first-order (linear) tetrahedra and a smooth exact solution, finite element
 *The Finite Element Method for Elliptic Problems*, §3.2) predicts how each kind of error falls with
 the mean element size @f$ h @f$. Approximating curved surfaces and interfaces by flat facets keeps
 these rates as long as the facets approach the surfaces as @f$ h^2 @f$: Li, Melenk, Wohlmuth and
-Zou (*Appl. Numer. Math.* 60, 2010, Theorems 4.2 and 4.6) prove orders 2 and 1 with no logarithmic
+Zou (ASC Report 13/2008, published in *Appl. Numer. Math.* 60, 2010; Theorems 4.2 and 4.6 of the
+report) prove orders 2 and 1 with no logarithmic
 factor in 3D, and @ref careful-nesting builds meshes that meet that condition at every level
 (D-163, D-164). ets measures four errors, each relative to the size of the quantity it measures:
 

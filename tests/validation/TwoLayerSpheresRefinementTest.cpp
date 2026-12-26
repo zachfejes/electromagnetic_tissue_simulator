@@ -7,8 +7,8 @@
 // interface and the outer sphere onto its exact sphere, so the interface stays fitted at every
 // level, as the interface theory requires. The cut planes are flat and need no projection.
 //
-// Theory (D-164): Li, Melenk, Wohlmuth and Zou (Appl. Numer. Math. 60, 2010, Theorems 4.2 and
-// 4.6, Example 3.2) prove ‖φ_h − φ‖_L² = O(h²) and ‖E_h − E‖_L² = O(h) for first-order elements on
+// Theory (D-164): Li, Melenk, Wohlmuth and Zou (ASC Report 13/2008, Theorems 4.2 and 4.6,
+// Example 3.2) prove ‖φ_h − φ‖_L² = O(h²) and ‖E_h − E‖_L² = O(h) for first-order elements on
 // meshes fitted to a smooth interface whose polyhedral approximation is O(h²) from it, with no
 // logarithmic factor in 3D; the capacitance, from the stored energy, falls as h². The criteria
 // are D-164's, as for the concentric spheres. Measured: potential orders 1.91, 1.94, 1.97; field

@@ -7,8 +7,8 @@
 // its exact cylinder; the end caps are flat, and a cylinder's projection keeps a rim node on its
 // cap. The rims, where a cylinder meets a cap at a right angle with the fixed and natural
 // conditions on either side, are no singularity: the exact solution is smooth up to them, so the
-// theoretical orders of D-164 hold (Li, Melenk, Wohlmuth and Zou, Appl. Numer. Math. 60, 2010,
-// Theorems 4.2 and 4.6, for the curved surfaces). Measured: potential orders 1.95, 1.97, 1.99;
+// theoretical orders of D-164 hold (Li, Melenk, Wohlmuth and Zou, ASC Report 13/2008, Theorems
+// 4.2 and 4.6, for the curved surfaces). Measured: potential orders 1.95, 1.97, 1.99;
 // field 0.99, 1.00, 1.00; capacitance 1.98, 1.99, 2.00; nodal 1.47, 1.62, 1.72.
 //
 // The finest mesh has 96 000 nodes and its solve takes about 2.5 minutes in the Debug build, so
