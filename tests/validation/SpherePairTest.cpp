@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <string>
 
 namespace {
 
@@ -33,6 +34,39 @@ double relativeError(double capacitance) {
 // which lowers it, partly cancel).
 constexpr double GROUNDED_ERROR_BOUND = 5.3e-2;
 constexpr double NATURAL_ERROR_BOUND = 9.5e-3;
+
+// The charge balance and W = ½ Σ Q V hold exactly for the exact discrete solution, and to the
+// solve's residual for the computed one; the solver guarantees a backward error of at most 1e-10
+// (D-144). Measured: balance 2.5e-15 and 2.7e-15, energy 1.2e-15 and 6.4e-16 (grounded, natural).
+constexpr double DISCRETE_IDENTITY_TOLERANCE = 1e-10;
+
+struct WallsCase {
+  const char *name;
+  Walls walls;
+};
+
+const auto WALLS_CASES =
+    ::testing::Values(WallsCase{"Grounded", Walls::Grounded}, WallsCase{"Natural", Walls::Natural});
+
+std::string wallsCaseName(const ::testing::TestParamInfo<WallsCase> &testCase) {
+  return testCase.param.name;
+}
+
+class SpherePairDiscrete : public ::testing::TestWithParam<WallsCase> {};
+
+TEST_P(SpherePairDiscrete, ChargesOnTheFixedSurfacesBalance) {
+  // The sphere's charge returns to the mid-plane and, with grounded walls, to the walls.
+  const pair::Solved solved = coarse(GetParam().walls);
+  double total = 0.0;
+  for (const auto &[surface, charge] : solved.solution.surfaceCharges) {
+    total += charge;
+  }
+
+  EXPECT_NEAR(total, 0.0,
+              DISCRETE_IDENTITY_TOLERANCE * std::abs(solved.solution.surfaceCharges.at("sphere")));
+}
+
+INSTANTIATE_TEST_SUITE_P(Walls, SpherePairDiscrete, WALLS_CASES, wallsCaseName);
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
   EXPECT_LT(relativeError(pair::capacitanceOf(coarse(Walls::Grounded))), GROUNDED_ERROR_BOUND);
