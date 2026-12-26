@@ -59,7 +59,8 @@ constexpr double EXACT_CAPACITANCE_TOLERANCE = 1e-12;
 
 // The tilted parallel-plate capacitor of ElectrostaticSolverTest's charge tests: plate area
 // A = 4 mm × 5 mm, gap L = 3 mm, εᵣ with principal value εₙₙ = 5 along the plate normal, and
-// natural sides, so C = ε₀ εₙₙ A / L exactly (Jackson, Classical Electrodynamics, §1.11).
+// natural sides, so C = ε₀ εₙₙ A / L exactly (Jackson, Classical Electrodynamics, §1.11 [from
+// memory]).
 const double PLATE_CAPACITANCE = ets::VACUUM_PERMITTIVITY * 5.0 * (0.004 * 0.005) / 0.003; // F
 
 MaterialAssignment plateMaterials(const TetrahedralMesh &mesh) {

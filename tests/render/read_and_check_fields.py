@@ -44,7 +44,7 @@ NORMAL_PERMITTIVITY = 5.0  # εᵣ's principal value along the slab normal n
 AXIS = numpy.array([1.0, 2.0, 2.0]) / 3.0  # the slab's rotation axis, a unit vector
 ANGLE = 0.7  # rad, the slab's rotation angle
 SHIFT = numpy.array([0.02, -0.01, 0.005])  # m, the slab's translation after the rotation
-VACUUM_PERMITTIVITY = 8.8541878188e-12  # ε₀ in F/m, CODATA 2022
+VACUUM_PERMITTIVITY = 8.8541878188e-12  # ε₀ in F/m, CODATA 2022 [from memory]
 # Tolerances, as in the library's unit tests (ElectrostaticSolverTest.cpp): only rounding
 # separates first-order elements from this linear solution. The largest differences measured
 # there are 1.6e-15 V for φ and 1.5e-15 of |E| for E and D; ParaView must read the values exactly

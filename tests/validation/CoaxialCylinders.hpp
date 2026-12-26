@@ -17,10 +17,10 @@
 //
 // (the capacitance of coaxial tubes, e.g. D. J. Griffiths, Introduction to Electrodynamics,
 // 4th ed., chapter 2, per unit length in vacuum; with a linear dielectric, ε₀ becomes ε₀εᵣ, §4.4;
-// D-143 gives C′ = 2πε / ln(b/a)). The field is radial, so D · n = 0 on the end
-// caps, whose normal is the axis: the natural condition holds there exactly, and the section of
-// length L has the infinite cylinders' solution with no fringing. The formulas hold for every
-// ρ > 0, so they can be evaluated anywhere on the polyhedral mesh. The rims, where a cylinder
+// D-143 gives C′ = 2πε / ln(b/a); Griffiths [from memory]). The field is radial, so D · n = 0 on
+// the end caps, whose normal is the axis: the natural condition holds there exactly, and the
+// section of length L has the infinite cylinders' solution with no fringing. The formulas hold for
+// every ρ > 0, so they can be evaluated anywhere on the polyhedral mesh. The rims, where a cylinder
 // meets a cap at a right angle, are no singularity: the exact solution is smooth up to them.
 
 #include "NestedRefinement.hpp"
@@ -48,8 +48,8 @@ constexpr double LENGTH = 2.0e-3;
 constexpr double RELATIVE_PERMITTIVITY = 3.0;
 /// Potential of the inner cylinder, in V: not 1, so a lost V shows in φ, E, Q and W.
 constexpr double VOLTAGE = 2.5;
-/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the exact
-/// solution shares nothing with the code under test.
+/// ε₀, in F/m (CODATA 2022 [from memory]), written here rather than taken from the library so the
+/// exact solution shares nothing with the code under test.
 constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 
 /// The exact potential φ(x), in V, at a position in m.

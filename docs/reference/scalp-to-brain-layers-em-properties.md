@@ -25,7 +25,7 @@ which gives εr = Re ε̂ and σ = −ωε₀ Im ε̂.
 
 All checks were run with a short Python script that reads the workbook.
 
-- **Model parameters.** The Cole-Cole parameters for all nine tissue models (dry skin, fat, tendon, cortical bone, cancellous bone, dura, CSF, grey matter, white matter) match Gabriel's published values (Gabriel, Lau & Gabriel 1996, Part III).
+- **Model parameters.** The Cole-Cole parameters for all nine tissue models (dry skin, fat, tendon, cortical bone, cancellous bone, dura, CSF, grey matter, white matter) match Gabriel's published values (Gabriel, Lau & Gabriel 1996, Part III) [from memory: compared with remembered values, not with the paper; D-170].
 - **RF columns.** εr and σ were recomputed independently from those parameters at 1 MHz, 128 MHz, 900 MHz and 2.45 GHz for every layer. Every value agrees with the Layers sheet to within 2%, a difference consistent with rounding. The largest deviations are 1.8% for skin and 1.5% for cortical bone.
 - **Thermal arithmetic.** The perfusion conversion for the galea and pericranium (4830 W/m³/°C, which gives 63 mL/min/kg) and the metabolic heat for bone and brain (W/kg × ρ) are correct.
 - **Constant.** The calculator uses the CODATA 2018 value ε₀ = 8.8541878128 × 10⁻¹² F/m; the library uses CODATA 2022 (D-119). The relative difference, 7 × 10⁻¹⁰, is negligible.
@@ -81,7 +81,7 @@ The quasi-static approximation needs the model to be much smaller than the wavel
 
 ### 2. The two data sources disagree at low frequency
 
-The low-frequency column mostly comes from a meta-analysis of measurements (McCann et al. 2019). The RF columns come from the Gabriel model. They disagree strongly:
+The low-frequency column mostly comes from a meta-analysis of measurements (McCann et al. 2019 [secondary, via the workbook]). The RF columns come from the Gabriel model. They disagree strongly:
 
 | Layer | Low-freq column (S/m) | Cole-Cole at 10 Hz (S/m) | Cole-Cole at 1 MHz (S/m) |
 |---|---|---|---|
