@@ -7,16 +7,23 @@
 // separates the two errors and checks the bracket.
 
 #include "SpherePair.hpp"
+#include "MeshReflection.hpp"
 #include "ValidationMeshes.hpp"
+
+#include "ets/core/MshReader.hpp"
+#include "ets/core/TetrahedralMesh.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstddef>
 #include <string>
 
 namespace {
 
 namespace pair = ets::test::pair;
+using ets::test::PlaneNormal;
+using ets::test::reflectAcrossPlane;
 using pair::Walls;
 
 pair::Solved coarse(Walls walls) {
@@ -77,6 +84,39 @@ TEST_P(SpherePairDiscrete, EnergyIsHalfTheChargesTimesTheirVoltages) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Walls, SpherePairDiscrete, WALLS_CASES, wallsCaseName);
+
+// The full pair: the coarse octant reflected across the mid-plane, its mirror sphere renamed so it
+// can be held at −V/2, then across y = 0 and z = 0. Each reflection keeps the nodes it is given at
+// their indices, so the octant's nodes come first.
+ets::TetrahedralMesh coarseFullPairMesh() {
+  ets::TetrahedralMesh mesh = ets::readMsh(
+      ets::test::VALIDATION_MESH_DIRECTORY / "sphere-pair-octant.msh", pair::LENGTH_SCALE);
+  mesh = reflectAcrossPlane(mesh, PlaneNormal::X, "midplane", {{"sphere", "sphere-mirror"}});
+  mesh = reflectAcrossPlane(mesh, PlaneNormal::Y, "symmetry-y");
+  mesh = reflectAcrossPlane(mesh, PlaneNormal::Z, "symmetry-z");
+  return mesh;
+}
+
+// The octant against the full pair made from it (D-165 (c)). SpherePair.hpp's argument (even in
+// y and z, odd in x) says the two discrete solutions agree exactly, so they must agree to the
+// solver's tolerance. Measured (grounded, natural): potentials 1.1e-15 and 2.2e-15 V-relative,
+// sphere charge 1.0e-15 and 3.6e-15, mirror charge 9.0e-16 and 4.8e-15, energy 6.0e-15 and
+// 8.6e-16.
+class SpherePairOctant : public ::testing::TestWithParam<WallsCase> {};
+
+TEST_P(SpherePairOctant, PotentialsEqualTheFullPairsAtTheOctantsNodes) {
+  const pair::Solved octant = coarse(GetParam().walls);
+  const pair::Solved full = pair::solve(coarseFullPairMesh(), GetParam().walls);
+
+  ASSERT_GT(full.mesh.nodes().size(), octant.mesh.nodes().size());
+  for (std::size_t node = 0; node < octant.mesh.nodes().size(); ++node) {
+    ASSERT_NEAR(octant.solution.potential.at(node), full.solution.potential.at(node),
+                DISCRETE_IDENTITY_TOLERANCE * pair::VOLTAGE)
+        << "node " << node;
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(Walls, SpherePairOctant, WALLS_CASES, wallsCaseName);
 
 TEST(SpherePair, GroundedWallsCapacitanceIsCloseToTheOpenSpaceValue) {
   EXPECT_LT(relativeError(pair::capacitanceOf(coarse(Walls::Grounded))), GROUNDED_ERROR_BOUND);
