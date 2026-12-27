@@ -7,9 +7,10 @@
 // criteria:
 //
 // 1. **At each box size, the mesh converges at order 2.** Without an exact answer for the box,
-//    the observed order comes from three nested levels, p = ln((C₀ − C₁)/(C₁ − C₂)) / ln 2
-//    (Roache's three-grid estimate [from memory]; Oberkampf and Trucano, pp. 25, 34), held to
-//    D-164's band, 1.9 to 2.1.
+//    the observed order comes from three nested levels, p = ln((C₀ − C₁)/(C₁ − C₂)) / ln 2:
+//    if C_k = C + K h_k^p with h halving at each level, then C₀ − C₁ = K h₁^p (2^p − 1) and
+//    C₁ − C₂ = K h₂^p (2^p − 1), whose ratio is 2^p (Oberkampf and Trucano, pp. 25 and 34, use
+//    three meshes this way). Held to D-164's band, 1.9 to 2.1.
 // 2. **Grounded and natural walls bracket the open-space capacitance.** At each box size, the
 //    capacitance extrapolated to h = 0 by Richardson's rule for order 2, C₂ − (C₁ − C₂)/3, is at
 //    least C with grounded walls and at most C with natural walls (SpherePair.hpp gives the

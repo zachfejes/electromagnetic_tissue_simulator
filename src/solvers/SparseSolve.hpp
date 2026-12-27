@@ -21,7 +21,11 @@ inline constexpr double BACKWARD_ERROR_LIMIT = 1e-10;
 //   η = ‖b − K x‖ / (‖K‖ ‖x‖ + ‖b‖),
 //
 // the smallest relative change to K and b that makes the computed x exact, and 0 when the
-// denominator is 0 (b = 0 and x = 0, the exact answer, or no unknowns). It must be at most
+// denominator is 0 (b = 0 and x = 0, the exact answer, or no unknowns). Why it is the smallest,
+// with r = b − K x and d = ‖K‖ ‖x‖ + ‖b‖: if (K + ΔK) x = b + Δb with ‖ΔK‖ ≤ ε ‖K‖ and
+// ‖Δb‖ ≤ ε ‖b‖, then r = ΔK x − Δb, so ‖r‖ ≤ ε d and ε ≥ η; and ε = η is reached by
+// ΔK = (‖K‖ / d) r zᵀ and Δb = −(‖b‖ / d) r, with z = ±e_k at the entry k of x of largest
+// magnitude (zᵀx = ‖x‖, ‖z‖₁ = 1, so ‖r zᵀ‖ = ‖r‖). It must be at most
 // BACKWARD_ERROR_LIMIT; NaN fails too. `caller` starts the message of the SolverError thrown
 // otherwise, which gives η, the limit and the number of unknowns.
 Eigen::VectorXd solveSymmetricPositiveDefinite(const Eigen::SparseMatrix<double> &matrix,

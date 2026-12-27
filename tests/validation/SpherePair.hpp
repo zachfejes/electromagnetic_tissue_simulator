@@ -9,7 +9,7 @@
 // coefficients (Maxwell, Treatise, 1891, §173; Smythe, Static and Dynamic Electricity, 1950,
 // §5.08 [both secondary, via Lekner]; as given by J. Lekner, Electrostatics of two charged
 // conducting spheres, Proc. R. Soc. A 468 (2012), doi:10.1098/rspa.2012.0133, eqs 1.4 and 1.5
-// [partly read: the first six PDF pages, which hold them], in Gaussian units, where they have the
+// (p. 2), in Gaussian units (p. 12), where they have the
 // dimension of length; in SI each is multiplied by 4π ε₀)
 //
 //   C_aa = a b sinh U Σ_{n≥0} [a sinh nU + b sinh (n+1)U]⁻¹,
