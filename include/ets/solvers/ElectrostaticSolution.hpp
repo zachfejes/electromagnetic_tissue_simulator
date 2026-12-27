@@ -48,11 +48,15 @@ struct ElectrostaticSolution {
   /// depends on temperature, polarising them also exchanges heat with their surroundings, and the
   /// internal energy density is
   /// @f$ \tfrac12 \varepsilon_0 E^2 (\varepsilon_r + T\, \partial\varepsilon_r / \partial T) @f$
-  /// (Landau and Lifshitz, Electrodynamics of Continuous Media, §10 [from memory]). For water near
-  /// 298 K,
+  /// (Landau and Lifshitz, Electrodynamics of Continuous Media, §10 [from memory]). It follows from
+  /// the free energy density at fixed D, @f$ f = D^2 / (2 \varepsilon_0 \varepsilon_r) @f$: the
+  /// entropy density is @f$ s = -\partial f / \partial T =
+  /// D^2 (\partial\varepsilon_r / \partial T) / (2 \varepsilon_0 \varepsilon_r^2) @f$, and
+  /// @f$ u = f + T s @f$ with @f$ D = \varepsilon_0 \varepsilon_r E @f$ gives the expression above.
+  /// For water near 298 K,
   /// @f$ T\, \partial\varepsilon_r / \partial T \approx -107 @f$ against
-  /// @f$ \varepsilon_r \approx 78 @f$, so the difference is not small: do not use this value for
-  /// heat or energy-content bookkeeping (D-153).
+  /// @f$ \varepsilon_r \approx 78 @f$ [from memory], so the difference is not small: do not use
+  /// this value for heat or energy-content bookkeeping (D-153).
   double energy;
 
   /// @brief The charge on each `FixedPotential` surface, in C, by surface name; `Natural`
