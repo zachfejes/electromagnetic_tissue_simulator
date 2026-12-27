@@ -71,7 +71,7 @@ constexpr double CENTRE_SEPARATION = 4.0e-3;
 /// The potential difference V between the spheres, in V: the octant's sphere is at V/2, its
 /// mirror at −V/2. Not 1, so a lost V shows in C.
 constexpr double VOLTAGE = 2.5;
-/// ε₀, in F/m (CODATA 2022 [from memory]), written here rather than taken from the library so the
+/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the
 /// exact solution shares nothing with the code under test.
 constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 /// The full pair has this many copies of the octant's sphere surface (D-165 (b)).
