@@ -90,6 +90,17 @@ class LogLogSvgAxes(unittest.TestCase):
 
         self.assertEqual(labels, expected)
 
+    def test_spans_a_whole_decade_when_every_value_is_one_power_of_ten(self):
+        # The values 1.0 alone give the decade [10^0, 10^1], not an empty range.
+        series = [("potential", [1.0, 1.0])]
+        expected = ["0", "1"]
+
+        svg = ET.fromstring(log_log_svg([1.0, 10.0], series))
+        labels = [text.get("data-decade") for text in svg.iter(SVG + "text")
+                  if text.get("data-axis") == "y"]
+
+        self.assertEqual(labels, expected)
+
     def test_titles_each_axis(self):
         series = [("potential", [1.0, 0.25])]
         expected = {"x": "mean element size h (m)", "y": "relative error"}
@@ -147,10 +158,12 @@ class LogLogSvgReferenceSlopes(unittest.TestCase):
 
 class LogLogSvgRejectedInputs(unittest.TestCase):
     def test_rejects_a_series_with_a_value_that_is_not_positive_naming_it(self):
-        series = [("potential", [1.0, 0.5]), ("gap", [1.0, -0.5])]
+        for bad_value in (-0.5, 0.0):
+            with self.subTest(bad_value=bad_value):
+                series = [("potential", [1.0, 0.5]), ("gap", [1.0, bad_value])]
 
-        with self.assertRaisesRegex(ValueError, "series gap: every value must be positive"):
-            log_log_svg([1.0, 2.0], series)
+                with self.assertRaisesRegex(ValueError, "series gap: every value must be positive"):
+                    log_log_svg([1.0, 2.0], series)
 
     def test_rejects_a_fifth_series_rather_than_reuse_a_colour(self):
         series = [(f"s{index}", [1.0, 0.5]) for index in range(5)]
