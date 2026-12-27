@@ -17,5 +17,13 @@ class ReadSeriesAcceptedInputs(unittest.TestCase):
         self.assertEqual(rows, expected_rows)
 
 
+class ReadSeriesRejectedInputs(unittest.TestCase):
+    def test_rejects_a_row_with_the_wrong_number_of_fields_naming_its_line(self):
+        text = "h,potential\n0.5,0.25\n0.25\n"
+
+        with self.assertRaisesRegex(ValueError, "line 3: 1 fields, expected 2"):
+            read_series(text)
+
+
 if __name__ == "__main__":
     unittest.main()

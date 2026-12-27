@@ -10,8 +10,13 @@ comments (the run and commit the numbers came from).
 
 def read_series(text):
     """Returns (columns, rows) from CSV text: a header line, then rows of numbers."""
-    lines = [line.strip() for line in text.splitlines()]
-    lines = [line for line in lines if line and not line.startswith("#")]
-    columns = [name.strip() for name in lines[0].split(",")]
-    rows = [[float(field) for field in line.split(",")] for line in lines[1:]]
+    numbered = [(number, line.strip()) for number, line in enumerate(text.splitlines(), start=1)]
+    numbered = [(number, line) for number, line in numbered if line and not line.startswith("#")]
+    columns = [name.strip() for name in numbered[0][1].split(",")]
+    rows = []
+    for number, line in numbered[1:]:
+        fields = line.split(",")
+        if len(fields) != len(columns):
+            raise ValueError(f"line {number}: {len(fields)} fields, expected {len(columns)}")
+        rows.append([float(field) for field in fields])
     return columns, rows
