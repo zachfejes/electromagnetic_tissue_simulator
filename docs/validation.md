@@ -1,9 +1,73 @@
-# Validation {#validation}
+# Electrostatics: formulation, assumptions and validation {#validation}
 
-This page explains how ets shows that its solutions are right, and why each check is there.
-Milestone 3's validation benchmarks (D-143, D-144, D-158) compare the electrostatic solver with
-problems whose answers are known exactly. Each check below says what it would catch that the
-others would miss. The numbers come from the tests themselves (`tests/validation/`).
+This page states what ets's electrostatic solver computes, the assumptions every result rests on,
+and the evidence that it computes it correctly (D-144). It gives the equations and their
+discretization, the assumptions and limits table, and each validation benchmark with its geometry,
+exact solution and literature source, measured errors and convergence rates, and how to reproduce
+them. Each check says what it would catch that the others would miss.
+
+The measured numbers and plots are a snapshot of one rigorous CI run, named where they appear,
+taken from `docs/validation-data/` and redrawn by `tools/docs/draw_validation_plots.sh`. They are
+taken again from the release's CI run at release 0.1 (D-172). The tests themselves live in
+`tests/validation/`.
+
+## Formulation
+
+In every volume region, with no free charge (the sources are terminal voltages, D-18), the
+potential @f$ \varphi @f$ satisfies
+
+@f[ -\nabla\cdot(\varepsilon_0\varepsilon_r\nabla\varphi) = 0, \qquad
+    \mathbf E = -\nabla\varphi, \qquad \mathbf D = \varepsilon_0\varepsilon_r\mathbf E, @f]
+
+with @f$ \varepsilon_r @f$ a symmetric, positive definite tensor per region (D-120, D-122). Each
+surface region is either held at a **fixed potential** (`FixedPotential`, a Dirichlet condition;
+0 V for a grounded surface) or **natural** (`Natural`): nothing is imposed, which means
+@f$ \mathbf D\cdot\mathbf n = 0 @f$ on an outer boundary and no surface charge on an interior one
+(D-140).
+
+**Weak form.** For every test function @f$ v @f$ that is zero on the fixed-potential surfaces,
+
+@f[ \int_\Omega \nabla v\cdot(\varepsilon_0\varepsilon_r\nabla\varphi)\,dV = 0 . @f]
+
+The natural condition comes out of it with nothing imposed, and at an interface between materials
+the normal component of D is continuous without any special treatment.
+
+**Discretization.** First-order (linear) basis functions on tetrahedra: @f$ \nabla\varphi @f$ is
+constant in each element, and the element matrix is
+@f$ K_e = V_e\, G_e^{\mathsf T}(\varepsilon_0\varepsilon_r) G_e @f$, with @f$ V_e @f$ the element's
+volume and the columns of the 3 × 4 matrix @f$ G_e @f$ the gradients of its four basis functions.
+Fixed nodes are moved to the right-hand side and the reduced system is solved by a sparse
+LDLᵀ factorization (D-142); the solve is rejected if its normwise backward error exceeds 10⁻¹⁰
+(D-144). E and D are reported per element, the potential per node.
+
+**Derived quantities.** The stored energy is @f$ W = \tfrac12\int\mathbf E\cdot\mathbf D\,dV
+= \tfrac12\varphi^{\mathsf T}K\varphi @f$. The charge on each fixed surface is the sum of its nodes'
+reactions, @f$ r_i = (K\varphi)_i = -\sum_e V_e\nabla\lambda_i\cdot\mathbf D_e @f$, computed from
+each element's D; a node on several fixed surfaces shares its reaction among them in proportion to
+their area at the node (D-156). The capacitance matrix drives each terminal at 1 V in turn with the others at 0 V and
+reads the charges, @f$ Q = CV @f$ (D-141, D-157).
+
+## Assumptions and limits
+
+Every result from the electrostatic solver rests on these (D-144). *Enforced* means the library
+throws rather than return a result; *tested* means a test checks the claim; *documented* means only
+the documentation protects the user.
+
+| Assumption | What goes wrong if it doesn't hold | How it is enforced |
+|---|---|---|
+| Fields are static (∂/∂t = 0). | Displacement and conduction currents are missing; where they matter the answer is wrong. | Enforced: a non-zero frequency is rejected (D-139). |
+| Materials are linear: εᵣ depends on frequency and temperature, not on the field. | Field-dependent materials (ferroelectrics, saturation) can't be represented. | By construction: `PropertyModel` takes only f and T (D-123). Documented. |
+| εᵣ is symmetric and positive definite. | A non-symmetric tensor needs a different solver; a non-positive one is not passive and makes the problem ill-posed. | Enforced: non-symmetric εᵣ rejected (D-120, D-139); positive definiteness checked by `Material` (D-121). |
+| Material values are used only within their stated range. | Extrapolated data can be far off. | Enforced: tables reject f and T outside their range (D-123); library entries carry their validity range (D-136). |
+| Each region has one uniform temperature. | Thermal gradients inside a region are ignored. | Documented; per-region temperatures via `OperatingPoint` (D-134). |
+| The stored energy is the electrostatic free energy at fixed temperature, W = ½ ∫ E · D dV. | Read as the materials' internal energy or used for heat bookkeeping, it omits the heat exchanged on polarisation, ½ ε₀ T (∂εᵣ/∂T) E² per unit volume, which for water is larger than ½ ε₀ εᵣ E² itself. | Documented on `ElectrostaticSolution::energy` (D-153). |
+| No free volume charge. | Space charge (e.g. a semiconductor depletion region) is missing. | By construction: the public API has no charge input. Documented. |
+| A conductor is ideal and its terminal surface encloses it, so its interior is equipotential (E = 0). | A partly covered conductor, or one whose own resistance matters, is modelled wrongly. | Tested in the benchmarks (interior potential equals the terminal voltage). The enclosure is the user's modelling choice: documented. |
+| No floating conductors (every conductor is a terminal). | An isolated conductor is treated as a dielectric, which gives a wrong field near it. | Documented as unsupported (D-139). |
+| Open space is truncated by an air box with grounded or natural outer surfaces. | Too small a box biases capacitance up (grounded) or down (natural). For an isolated conductor natural walls give no answer at all (C = 0): use grounded walls, whose error falls only as a/L. | Tested: the sphere-pair benchmark shows the two bracketing the open-space answer and the gap closing as (s/L)³ for a pair with no net charge, about 2.4 (s/L)³ of C (D-34, D-169). Documented, with guidance on box size. |
+| Curved surfaces are approximated by flat triangles. | A geometric error of order h², added to the discretisation error. | Tested: the curved benchmarks include it in the measured convergence rate (D-143). |
+| First-order elements: φ, energy and capacitance converge as h², E and D as h, and E is constant per element. | Too coarse a mesh, or a field read from one element near a sharp edge, gives a misleading value. | Tested: refinement studies check the rates (D-143). Documented: users should run their own refinement study, and the page says how. |
+| The linear system is solved accurately. | A singular or ill-conditioned matrix could give a quiet wrong answer. | Enforced: a group of volume regions with no fixed potential is rejected (D-140, D-151), a failed factorisation throws `SolverError` (D-149), and the backward error of every solve must be at most 10⁻¹⁰ (D-144). |
 
 ## Two kinds of evidence
 
@@ -134,140 +198,238 @@ Both hold to within the solver's backward error of 1e-10 (D-144). The measured v
 
 Each benchmark adds something the others can't test.
 
-- **Concentric spheres** (slice 5b). A dielectric between a sphere held at V and an outer sphere
-  at 0 V, with the exact potential @f$ \varphi = V(1/r - 1/r_2)/(1/r_1 - 1/r_2) @f$ and capacitance
-  @f$ C = 4\pi\varepsilon_0\varepsilon_r r_1 r_2/(r_2 - r_1) @f$. This is the simplest problem with
-  a curved geometry and a non-uniform field: the field falls as @f$ 1/r^2 @f$ across the gap.
-  Errors in the element integrals, the boundary conditions, the geometry reading and the field and
-  charge post-processing all show. The values @f$ \varepsilon_r = 4 @f$ and V = 2.5 V are
-  deliberately not 1, so that a lost factor of either shows in the results. Its study refines the
-  coarse mesh (438 nodes, largest edge 0.5 mm) three times by careful nesting, to 142 566 nodes;
-  the finest solve takes about 14 minutes in the Debug build. The whole shell is solved, so no
-  symmetry reduction is needed (D-165). Measured orders, coarsest pair first: potential 1.91, 1.94,
-  1.97; field 0.97, 0.99, 0.99; capacitance 1.96, 1.96, 1.98; nodal potential 0.97, 1.33, 1.55
-  (reported only). The finest errors are 0.099% (potential), 3.4% (field), 0.051% (capacitance)
-  and 0.27% of V (nodal).
-- **Two-layer spheres** (slice 5c). The same geometry with two dielectrics in series. This adds an
-  internal interface where @f$ \varepsilon_r @f$ jumps: the normal component of D must be
-  continuous and E must jump by the ratio of permittivities. Tissue models are mostly made of such
-  layers, so this is the case that matters most for the project. The spheres have radii 1 mm and
-  2 mm with the interface at 1.5 mm, @f$ \varepsilon_{r} = 2 @f$ inside it and 8 outside, so E
-  jumps by a factor of 4; the exact capacitance is that of two spherical capacitors in series,
-  @f$ C = 4\pi\varepsilon_0 / [(1/r_1 - 1/r_m)/\varepsilon_1 + (1/r_m - 1/r_2)/\varepsilon_2] @f$.
-  The interface is a surface of the mesh, so careful nesting keeps it on the exact sphere at every
-  level, as the interface theory requires (Li, Melenk, Wohlmuth and Zou, 2010). It is solved on
-  one octant, with natural conditions on the three cut planes, a reduction proven as D-165 asks:
-  - *the argument*: the geometry, materials and boundary values are unchanged by the reflections
-    @f$ x \to -x @f$, @f$ y \to -y @f$, @f$ z \to -z @f$, and the solution is unique, so it has
-    the same symmetry; its derivative normal to each cut plane is therefore zero, which is the
-    natural condition, and the octant's solution is the full one restricted to it. The same
-    argument holds for the discrete problem on a mesh that is its own mirror image;
-  - *the rescaling*: the octant holds an eighth of the charge and the energy, so its charge is
-    compared with @f$ CV/8 @f$; relative errors of the potential and field need none;
-  - *the check*: a per-PR test reflects the coarse octant across the three planes into the full
-    shell (`reflectAcrossPlane`, a test helper), solves both, and requires the octant's nodal
-    potentials and eight times its charge and energy to match the full shell's to the solver's
-    tolerance of 1e-10. They match to about 1e-15, rounding; a mirror stretched by 1% fails it.
+### Concentric spheres {#validation-concentric-spheres}
 
-  The coarse octant (largest edge 0.25 mm, half of each layer's thickness) has 456 nodes. Its
-  study refines it three times, to 150 417 nodes, whose solve takes about 14 minutes in the Debug
-  build; the full shell to that level would be eight times larger. Measured orders, coarsest pair
-  first: potential 1.91, 1.94, 1.97; field 0.98, 0.99, 1.00; capacitance 1.94, 1.96, 1.99; nodal
-  potential 1.43, 1.55, 1.66 (reported only). The finest errors are 0.046% (potential), 2.0%
-  (field), 0.020% (capacitance) and 0.14% of V (nodal). Fitting the interface matters: with it
-  left out of the projections, its new nodes stay on the coarse mesh's flat facets, and the study
-  fails every check, the potential and field errors growing at the last refinement (orders
-  −0.22 and −0.33).
+*Slice 5b.* A dielectric between a sphere held at V and an outer sphere
+at 0 V, with the exact potential @f$ \varphi = V(1/r - 1/r_2)/(1/r_1 - 1/r_2) @f$ and capacitance
+@f$ C = 4\pi\varepsilon_0\varepsilon_r r_1 r_2/(r_2 - r_1) @f$. This is the simplest problem with
+a curved geometry and a non-uniform field: the field falls as @f$ 1/r^2 @f$ across the gap.
+Errors in the element integrals, the boundary conditions, the geometry reading and the field and
+charge post-processing all show. The values @f$ \varepsilon_r = 4 @f$ and V = 2.5 V are
+deliberately not 1, so that a lost factor of either shows in the results. Its study refines the
+coarse mesh (438 nodes, largest edge 0.5 mm) three times by careful nesting, to 142 566 nodes;
+the finest solve takes about 14 minutes in the Debug build. The whole shell is solved, so no
+symmetry reduction is needed (D-165). Measured orders, coarsest pair first: potential 1.91, 1.94,
+1.97; field 0.97, 0.99, 0.99; capacitance 1.96, 1.96, 1.98; nodal potential 0.97, 1.33, 1.55
+(reported only). The finest errors are 0.099% (potential), 3.4% (field), 0.051% (capacitance)
+and 0.27% of V (nodal).
 
-  The exact field is evaluated by radius. Between an element's flat face and the curved interface
-  lies a sliver, O(h²) thick, where the computed field belongs to one layer and the exact field to
-  the other. It adds a term of order h to the field's L² error, the same order as the
-  discretization error, so it changes the field error's size slightly and its order not at all.
-- **Coaxial cylinders** (slice 5c). A second curved geometry, with a logarithmic potential instead
-  of a @f$ 1/r @f$ one. It covers a field that is uniform along an axis and needs natural (zero-flux)
-  ends to be exact, which tests the `Natural` condition (D-63) on a curved problem. The cylinders
-  have radii 1 mm (at 2.5 V) and 2 mm (at 0 V) and are cut to 2 mm long, with
-  @f$ \varepsilon_r = 3 @f$; the exact potential is @f$ \varphi = V\ln(b/\rho)/\ln(b/a) @f$ and the
-  capacitance @f$ C = 2\pi\varepsilon_0\varepsilon_r L/\ln(b/a) @f$. The field is radial, so
-  @f$ \mathbf D\cdot\mathbf n = 0 @f$ on the end caps: the natural condition holds there
-  exactly, and the section has the infinite cylinders' solution with no fringing. The rims, where
-  a cylinder meets a cap at a right angle, are no singularity, since the exact solution is smooth
-  up to them. Careful nesting projects the two cylinders; the caps are flat, and a cylinder's
-  projection keeps a rim node on its cap. The coarse mesh (largest edge 0.5 mm) has 330 nodes;
-  the study refines it three times, to 95 712 nodes, whose solve takes about 2.5 minutes in the
-  Debug build, so the whole section is solved. Measured orders, coarsest pair first: potential
-  1.95, 1.97, 1.99; field 0.99, 1.00, 1.00; capacitance 1.98, 1.99, 2.00; nodal potential 1.47,
-  1.62, 1.72 (reported only). The finest errors are 0.048% (potential), 2.0% (field), 0.017%
-  (capacitance) and 0.13% of V (nodal). With the cylinders left out of the projections the study
-  fails every check, the potential's error growing at the last two refinements.
-- **A pair of spheres in an air box** (slice 5d, D-169). Two equal conducting spheres, radius
-  1 mm with centres 4 mm apart, held at +V/2 and −V/2 in a cubic box that stands in for open space
-  (D-34). It tests the one assumption the other benchmarks can't: that a finite box with grounded
-  or natural outer walls approximates open space, and how well. Its exact open-space capacitance,
-  @f$ C = 4\pi\varepsilon_0 (C_{aa} - C_{ab})/2 @f$, comes from the two-sphere capacitance
-  coefficients (Lekner, *Proc. R. Soc. A* 468, 2012, eqs 1.4 and 1.5 [partly read: the first six PDF pages, which hold them]; Maxwell and Smythe [secondary, via Lekner]), and agrees
-  to 2e-13 with two independent calculations.
-  - *The bracket.* With the spheres' potentials fixed, the field minimizes the stored energy
-    (Dirichlet's principle; Jackson, *Classical Electrodynamics*, 3rd ed., §1.12), and
-    @f$ C = 2W/V^2 @f$. A grounded box's solution, extended by zero outside it, is admissible in
-    open space, so its capacitance is at least C; the open-space solution, restricted to the box,
-    is admissible for a box with natural walls, whose condition @f$ \mathbf D\cdot\mathbf n = 0 @f$
-    is what the minimum satisfies there, so that box's capacitance is at most C. This is why a
-    pair is used rather than one sphere: an isolated conductor with natural walls has nowhere to
-    send its field, and its capacitance is zero at every box size.
-  - *The closing law.* The pair carries no net charge, so its far field is a dipole's, falling as
-    @f$ r^{-3} @f$; the energy outside a box of side L, and with it the bracket's width, falls as
-    @f$ (s/L)^3 @f$, s the spacing. Measured, the gap is about @f$ 2.4\,(s/L)^3 @f$ of C: a box six
-    times the spacing brackets C within 1%, thirteen times within 0.1%. For a net charge, whose
-    field falls only as @f$ r^{-2} @f$, a grounded box's error falls only as a/L.
-  - *The octant.* By symmetry one eighth is solved: the planes through the spheres' axis are
-    natural (each sphere is its own mirror image there) and the mid-plane is held at 0 V (each
-    sphere's mirror is the other, at the opposite voltage, so the potential is odd across it). A
-    per-PR test reflects the octant into the full pair, the mirror sphere renamed and held at
-    −V/2, and requires the two solutions to agree to the solver's tolerance (D-165); they agree to
-    about 1e-15.
-  - *The checks.* Per PR, on the box four times the spacing: each wall's coarse capacitance within
-    its measured value plus 10%, grounded strictly above natural on the same mesh (exact for the
-    discrete solutions too, the grounded problem being the natural one with more constraints), the
-    charge balance and @f$ W = \tfrac12\sum Q_iV_i @f$, and the octant's equivalence. The study,
-    at boxes 3, 4, 6 and 8 times the spacing with three careful-nesting levels each, checks D-169's
-    three criteria, since the truncation error doesn't fall with h and D-164's orders against an
-    exact answer can't apply:
-    1. at each box size, the order observed from three nested levels (without an exact answer
-       for the box: @f$ p = \ln((C_0-C_1)/(C_1-C_2))/\ln 2 @f$) is within D-164's band, 1.9 to 2.1
-       (measured 2.01 to 2.04);
-    2. the capacitances extrapolated to h = 0 bracket C, grounded above and natural below, each
-       margin at least ten times the extrapolation's uncertainty, the shift when the observed
-       order replaces 2 (measured: at least 55 times);
-    3. the bracket's width closes with an exponent within 5% of 3 between successive box sizes
-       (measured 2.99, 2.99, 3.00).
+@image html concentric-spheres.svg "The concentric spheres, in cross-section."
 
-    Each criterion fails against a defect it is meant to catch: a sphere left on the coarse
-    mesh's flat facets fails the bracket, an unrefined level fails the order, and a box of the
-    wrong size fails the closing law. The study's finest solves take a few minutes in the Debug
-    build.
-- **Anisotropic media: no benchmark, by design** (slice 5e, D-171). Anisotropic concentric
-  ellipsoids were planned (D-158) and not built, because they would catch nothing the unit tests
-  miss. The patch tests in `ElectrostaticSolverTest` use rotated, full permittivity tensors,
-  including two different ones in a layered stack, and reproduce linear and piecewise-linear
-  potentials exactly, which checks every entry of the tensor in the element stiffness and the
-  displacement. Defects in the tensor path run as mutations (off-diagonal terms ignored, their
-  signs flipped, two entries swapped) each fail those tests, and pass every benchmark on this page.
-  Convergence then follows from a change of variables: with @f$ F F^{\mathsf T} = \varepsilon_r @f$,
-  a uniform anisotropic problem on a mesh is exactly the isotropic problem on the mesh mapped by
-  @f$ F^{-1} @f$, its element stiffness @f$ \det F @f$ times the isotropic one, so the rates the
-  isotropic benchmarks show carry over. Slice 5e's probe confirmed both: the mapping identity to
-  8e-16, and finest orders 1.96, 1.011 and 1.988 (potential, field, capacitance) on an ellipsoid
-  shell with eigenvalues 1, 3 and 10. The argument fails once the tensor varies in space (fibre
-  orientations, D-122) or elements are of higher order; an anisotropic benchmark comes with
-  either.
+Measured relative errors per careful-nesting level (snapshot of rigorous run [51959323863](https://github.com/zachfejes/electromagnetic_tissue_simulator/actions/runs/51959323863) on `main` at 3ad9229, Debug build; `docs/validation-data/`):
 
-## Pictures
+| Level | h (µm) | Potential | Field | Capacitance | Nodal (of V) |
+|---|---|---|---|---|---|
+| 0 | 265.8 | 5.565e-02 | 2.657e-01 | 3.015e-02 | 3.957e-02 |
+| 1 | 133.4 | 1.486e-02 | 1.358e-01 | 7.812e-03 | 2.021e-02 |
+| 2 | 66.7 | 3.875e-03 | 6.859e-02 | 2.010e-03 | 8.055e-03 |
+| 3 | 33.4 | 9.901e-04 | 3.445e-02 | 5.109e-04 | 2.749e-03 |
+| order 0→1 | | 1.914 | 0.973 | 1.958 | 0.974 |
+| order 1→2 | | 1.942 | 0.987 | 1.961 | 1.329 |
+| order 2→3 | | 1.969 | 0.994 | 1.977 | 1.552 |
 
-The rigorous run will also render each benchmark's solution with ParaView, for this page and for
-review (D-160): for example, the potential on a cut through the spherical shell. They are compared with nothing. The quantitative checks above decide
-pass or fail, because a picture can't show that a value is right to 1e-3. Pixel-compared reference
-images would also fail at every Gmsh update, for no physical reason.
+@image html concentric-spheres-convergence.svg "Relative errors against the mean element size, with order-2 and order-1 reference lines."
+
+### Two-layer spheres {#validation-two-layer-spheres}
+
+*Slice 5c.* The same geometry with two dielectrics in series. This adds an
+internal interface where @f$ \varepsilon_r @f$ jumps: the normal component of D must be
+continuous and E must jump by the ratio of permittivities. Tissue models are mostly made of such
+layers, so this is the case that matters most for the project. The spheres have radii 1 mm and
+2 mm with the interface at 1.5 mm, @f$ \varepsilon_{r} = 2 @f$ inside it and 8 outside, so E
+jumps by a factor of 4; the exact capacitance is that of two spherical capacitors in series,
+@f$ C = 4\pi\varepsilon_0 / [(1/r_1 - 1/r_m)/\varepsilon_1 + (1/r_m - 1/r_2)/\varepsilon_2] @f$.
+The interface is a surface of the mesh, so careful nesting keeps it on the exact sphere at every
+level, as the interface theory requires (Li, Melenk, Wohlmuth and Zou, 2010). It is solved on
+one octant, with natural conditions on the three cut planes, a reduction proven as D-165 asks:
+- *the argument*: the geometry, materials and boundary values are unchanged by the reflections
+  @f$ x \to -x @f$, @f$ y \to -y @f$, @f$ z \to -z @f$, and the solution is unique, so it has
+  the same symmetry; its derivative normal to each cut plane is therefore zero, which is the
+  natural condition, and the octant's solution is the full one restricted to it. The same
+  argument holds for the discrete problem on a mesh that is its own mirror image;
+- *the rescaling*: the octant holds an eighth of the charge and the energy, so its charge is
+  compared with @f$ CV/8 @f$; relative errors of the potential and field need none;
+- *the check*: a per-PR test reflects the coarse octant across the three planes into the full
+  shell (`reflectAcrossPlane`, a test helper), solves both, and requires the octant's nodal
+  potentials and eight times its charge and energy to match the full shell's to the solver's
+  tolerance of 1e-10. They match to about 1e-15, rounding; a mirror stretched by 1% fails it.
+
+The coarse octant (largest edge 0.25 mm, half of each layer's thickness) has 456 nodes. Its
+study refines it three times, to 150 417 nodes, whose solve takes about 14 minutes in the Debug
+build; the full shell to that level would be eight times larger. Measured orders, coarsest pair
+first: potential 1.91, 1.94, 1.97; field 0.98, 0.99, 1.00; capacitance 1.94, 1.96, 1.99; nodal
+potential 1.43, 1.55, 1.66 (reported only). The finest errors are 0.046% (potential), 2.0%
+(field), 0.020% (capacitance) and 0.14% of V (nodal). Fitting the interface matters: with it
+left out of the projections, its new nodes stay on the coarse mesh's flat facets, and the study
+fails every check, the potential and field errors growing at the last refinement (orders
+−0.22 and −0.33).
+
+The exact field is evaluated by radius. Between an element's flat face and the curved interface
+lies a sliver, O(h²) thick, where the computed field belongs to one layer and the exact field to
+the other. It adds a term of order h to the field's L² error, the same order as the
+discretization error, so it changes the field error's size slightly and its order not at all.
+
+@image html two-layer-spheres.svg "The two-layer spheres: the solved octant, cut at z = 0."
+
+Measured relative errors per careful-nesting level (snapshot of rigorous run [51959323863](https://github.com/zachfejes/electromagnetic_tissue_simulator/actions/runs/51959323863) on `main` at 3ad9229, Debug build; `docs/validation-data/`):
+
+| Level | h (µm) | Potential | Field | Capacitance | Nodal (of V) |
+|---|---|---|---|---|---|
+| 0 | 130.7 | 2.593e-02 | 1.557e-01 | 1.180e-02 | 3.480e-02 |
+| 1 | 65.4 | 6.908e-03 | 7.914e-02 | 3.087e-03 | 1.292e-02 |
+| 2 | 32.7 | 1.808e-03 | 3.992e-02 | 7.943e-04 | 4.412e-03 |
+| 3 | 16.4 | 4.625e-04 | 2.001e-02 | 2.000e-04 | 1.398e-03 |
+| order 0→1 | | 1.911 | 0.978 | 1.937 | 1.431 |
+| order 1→2 | | 1.935 | 0.988 | 1.959 | 1.551 |
+| order 2→3 | | 1.967 | 0.997 | 1.990 | 1.658 |
+
+@image html two-layer-spheres-convergence.svg "Relative errors against the mean element size, with order-2 and order-1 reference lines."
+
+### Coaxial cylinders {#validation-coaxial-cylinders}
+
+*Slice 5c.* A second curved geometry, with a logarithmic potential instead
+of a @f$ 1/r @f$ one. It covers a field that is uniform along an axis and needs natural (zero-flux)
+ends to be exact, which tests the `Natural` condition (D-63) on a curved problem. The cylinders
+have radii 1 mm (at 2.5 V) and 2 mm (at 0 V) and are cut to 2 mm long, with
+@f$ \varepsilon_r = 3 @f$; the exact potential is @f$ \varphi = V\ln(b/\rho)/\ln(b/a) @f$ and the
+capacitance @f$ C = 2\pi\varepsilon_0\varepsilon_r L/\ln(b/a) @f$. The field is radial, so
+@f$ \mathbf D\cdot\mathbf n = 0 @f$ on the end caps: the natural condition holds there
+exactly, and the section has the infinite cylinders' solution with no fringing. The rims, where
+a cylinder meets a cap at a right angle, are no singularity, since the exact solution is smooth
+up to them. Careful nesting projects the two cylinders; the caps are flat, and a cylinder's
+projection keeps a rim node on its cap. The coarse mesh (largest edge 0.5 mm) has 330 nodes;
+the study refines it three times, to 95 712 nodes, whose solve takes about 2.5 minutes in the
+Debug build, so the whole section is solved. Measured orders, coarsest pair first: potential
+1.95, 1.97, 1.99; field 0.99, 1.00, 1.00; capacitance 1.98, 1.99, 2.00; nodal potential 1.47,
+1.62, 1.72 (reported only). The finest errors are 0.048% (potential), 2.0% (field), 0.017%
+(capacitance) and 0.13% of V (nodal). With the cylinders left out of the projections the study
+fails every check, the potential's error growing at the last two refinements.
+
+@image html coaxial-cylinders.svg "The coaxial section, cut through its axis."
+
+Measured relative errors per careful-nesting level (snapshot of rigorous run [51959323863](https://github.com/zachfejes/electromagnetic_tissue_simulator/actions/runs/51959323863) on `main` at 3ad9229, Debug build; `docs/validation-data/`):
+
+| Level | h (µm) | Potential | Field | Capacitance | Nodal (of V) |
+|---|---|---|---|---|---|
+| 0 | 265.2 | 2.925e-02 | 1.600e-01 | 1.084e-02 | 3.624e-02 |
+| 1 | 132.6 | 7.554e-03 | 8.056e-02 | 2.751e-03 | 1.306e-02 |
+| 2 | 66.3 | 1.922e-03 | 4.037e-02 | 6.920e-04 | 4.250e-03 |
+| 3 | 33.2 | 4.845e-04 | 2.019e-02 | 1.730e-04 | 1.287e-03 |
+| order 0→1 | | 1.953 | 0.990 | 1.979 | 1.473 |
+| order 1→2 | | 1.974 | 0.997 | 1.991 | 1.620 |
+| order 2→3 | | 1.989 | 1.000 | 2.000 | 1.723 |
+
+@image html coaxial-cylinders-convergence.svg "Relative errors against the mean element size, with order-2 and order-1 reference lines."
+
+### A pair of spheres in an air box {#validation-sphere-pair}
+
+*Slice 5d, D-169.* Two equal conducting spheres, radius
+1 mm with centres 4 mm apart, held at +V/2 and −V/2 in a cubic box that stands in for open space
+(D-34). It tests the one assumption the other benchmarks can't: that a finite box with grounded
+or natural outer walls approximates open space, and how well. Its exact open-space capacitance,
+@f$ C = 4\pi\varepsilon_0 (C_{aa} - C_{ab})/2 @f$, comes from the two-sphere capacitance
+coefficients (Lekner, *Proc. R. Soc. A* 468, 2012, eqs 1.4 and 1.5 [partly read: the first six PDF pages, which hold them]; Maxwell and Smythe [secondary, via Lekner]), and agrees
+to 2e-13 with two independent calculations.
+- *The bracket.* With the spheres' potentials fixed, the field minimizes the stored energy
+  (Dirichlet's principle; Jackson, *Classical Electrodynamics*, 3rd ed., §1.12), and
+  @f$ C = 2W/V^2 @f$. A grounded box's solution, extended by zero outside it, is admissible in
+  open space, so its capacitance is at least C; the open-space solution, restricted to the box,
+  is admissible for a box with natural walls, whose condition @f$ \mathbf D\cdot\mathbf n = 0 @f$
+  is what the minimum satisfies there, so that box's capacitance is at most C. This is why a
+  pair is used rather than one sphere: an isolated conductor with natural walls has nowhere to
+  send its field, and its capacitance is zero at every box size.
+- *The closing law.* The pair carries no net charge, so its far field is a dipole's, falling as
+  @f$ r^{-3} @f$; the energy outside a box of side L, and with it the bracket's width, falls as
+  @f$ (s/L)^3 @f$, s the spacing. Measured, the gap is about @f$ 2.4\,(s/L)^3 @f$ of C: a box six
+  times the spacing brackets C within 1%, thirteen times within 0.1%. For a net charge, whose
+  field falls only as @f$ r^{-2} @f$, a grounded box's error falls only as a/L.
+- *The octant.* By symmetry one eighth is solved: the planes through the spheres' axis are
+  natural (each sphere is its own mirror image there) and the mid-plane is held at 0 V (each
+  sphere's mirror is the other, at the opposite voltage, so the potential is odd across it). A
+  per-PR test reflects the octant into the full pair, the mirror sphere renamed and held at
+  −V/2, and requires the two solutions to agree to the solver's tolerance (D-165); they agree to
+  about 1e-15.
+- *The checks.* Per PR, on the box four times the spacing: each wall's coarse capacitance within
+  its measured value plus 10%, grounded strictly above natural on the same mesh (exact for the
+  discrete solutions too, the grounded problem being the natural one with more constraints), the
+  charge balance and @f$ W = \tfrac12\sum Q_iV_i @f$, and the octant's equivalence. The study,
+  at boxes 3, 4, 6 and 8 times the spacing with three careful-nesting levels each, checks D-169's
+  three criteria, since the truncation error doesn't fall with h and D-164's orders against an
+  exact answer can't apply:
+  1. at each box size, the order observed from three nested levels (without an exact answer
+     for the box: @f$ p = \ln((C_0-C_1)/(C_1-C_2))/\ln 2 @f$) is within D-164's band, 1.9 to 2.1
+     (measured 2.01 to 2.04);
+  2. the capacitances extrapolated to h = 0 bracket C, grounded above and natural below, each
+     margin at least ten times the extrapolation's uncertainty, the shift when the observed
+     order replaces 2 (measured: at least 55 times);
+  3. the bracket's width closes with an exponent within 5% of 3 between successive box sizes
+     (measured 2.99, 2.99, 3.00).
+
+  Each criterion fails against a defect it is meant to catch: a sphere left on the coarse
+  mesh's flat facets fails the bracket, an unrefined level fails the order, and a box of the
+  wrong size fails the closing law. The study's finest solves take a few minutes in the Debug
+  build.
+
+@image html sphere-pair.svg "The sphere pair: the z = 0 plane, the solved octant shaded."
+
+Capacitances per careful-nesting level, observed orders and extrapolated errors against the open-space value, per box size and kind of wall (snapshot of rigorous run [51959323863](https://github.com/zachfejes/electromagnetic_tissue_simulator/actions/runs/51959323863) on `main` at 3ad9229, Debug build; `docs/validation-data/`):
+
+| Box / spacing | Walls | C, level 0 (F) | C, level 1 (F) | C, level 2 (F) | Order | Extrapolated error |
+|---|---|---|---|---|---|---|
+| 3 | grounded | 7.98603e-14 | 7.78282e-14 | 7.73334e-14 | 2.038 | +3.434% |
+| 3 | natural | 7.29381e-14 | 7.12485e-14 | 7.08351e-14 | 2.031 | -5.240% |
+| 4 | grounded | 7.81864e-14 | 7.62603e-14 | 7.57880e-14 | 2.028 | +1.373% |
+| 4 | natural | 7.52447e-14 | 7.34734e-14 | 7.30376e-14 | 2.023 | -2.298% |
+| 6 | grounded | 7.75816e-14 | 7.55635e-14 | 7.50662e-14 | 2.021 | +0.394% |
+| 6 | natural | 7.67035e-14 | 7.47342e-14 | 7.42483e-14 | 2.019 | -0.697% |
+| 8 | grounded | 7.74054e-14 | 7.53921e-14 | 7.48938e-14 | 2.014 | +0.162% |
+| 8 | natural | 7.70345e-14 | 7.50418e-14 | 7.45484e-14 | 2.014 | -0.298% |
+
+@image html sphere-pair-convergence.svg "Extrapolated relative errors and the gap between the walls against the box size, with an order −3 reference line."
+
+### Anisotropic media: no benchmark, by design {#validation-anisotropic}
+
+*Slice 5e, D-171.* Anisotropic concentric
+ellipsoids were planned (D-158) and not built, because they would catch nothing the unit tests
+miss. The patch tests in `ElectrostaticSolverTest` use rotated, full permittivity tensors,
+including two different ones in a layered stack, and reproduce linear and piecewise-linear
+potentials exactly, which checks every entry of the tensor in the element stiffness and the
+displacement. Defects in the tensor path run as mutations (off-diagonal terms ignored, their
+signs flipped, two entries swapped) each fail those tests, and pass every benchmark on this page.
+Convergence then follows from a change of variables: with @f$ F F^{\mathsf T} = \varepsilon_r @f$,
+a uniform anisotropic problem on a mesh is exactly the isotropic problem on the mesh mapped by
+@f$ F^{-1} @f$, its element stiffness @f$ \det F @f$ times the isotropic one, so the rates the
+isotropic benchmarks show carry over. Slice 5e's probe confirmed both: the mapping identity to
+8e-16, and finest orders 1.96, 1.011 and 1.988 (potential, field, capacitance) on an ellipsoid
+shell with eigenvalues 1, 3 and 10. The argument fails once the tensor varies in space (fibre
+orientations, D-122) or elements are of higher order; an anisotropic benchmark comes with
+either.
+
+## Diagrams and plots
+
+Each benchmark has a geometry diagram (`docs/images/<benchmark>.svg`, drawn by hand) and a
+convergence plot (`docs/images/<benchmark>-convergence.svg`, drawn from the snapshot tables by
+`tools/docs/loglog_plot.py`, a standard-library script with its own tests). The diagrams show
+what each test is; the plots show the same numbers as the tables. Neither decides anything: the
+quantitative checks above pass or fail. Renderings of each benchmark's solution with ParaView,
+planned in D-160, were deferred: they could only be checked for being non-empty, so they would
+catch no defect, and a geometry diagram explains a benchmark more directly (D-172).
+
+## Reproducing these results
+
+From the repository root, with Gmsh 4.15.2 installed (D-159):
+
+```sh
+cmake --preset clang -DETS_RIGOROUS_TESTS=ON && cmake --build --preset clang
+ctest --preset clang -L validation                 # the per-PR checks, seconds
+ctest --preset clang -L rigorous --verbose -j3     # the refinement studies, about 20 minutes
+```
+
+The studies print the tables on this page. To update the snapshot, copy each study's table from a
+rigorous run on `main` into `docs/validation-data/` with the run and commit in its header, redraw
+the plots with `tools/docs/draw_validation_plots.sh`, and update the tables and the run named on
+this page. The meshes are deterministic (Gmsh is pinned and single-threaded, D-159), so another
+machine reproduces the errors to rounding; solve times differ.
 
 ## What is not checked here
 

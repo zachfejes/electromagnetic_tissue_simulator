@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+<style>text { font-family: sans-serif; font-size: 13px; fill: #191919; } .grid { stroke: #e5e5e5; stroke-width: 1; } .reference { stroke: #666666; stroke-width: 1.5; }</style>
+<rect width="640" height="400" fill="#ffffff"/>
+<line x1="80.0" y1="30" x2="80.0" y2="340" class="grid"/>
+<text data-axis="x" data-decade="-5" x="80.0" y="360" text-anchor="middle">10<tspan dy="-6" font-size="10">-5</tspan></text>
+<line x1="280.0" y1="30" x2="280.0" y2="340" class="grid"/>
+<text data-axis="x" data-decade="-4" x="280.0" y="360" text-anchor="middle">10<tspan dy="-6" font-size="10">-4</tspan></text>
+<line x1="480.0" y1="30" x2="480.0" y2="340" class="grid"/>
+<text data-axis="x" data-decade="-3" x="480.0" y="360" text-anchor="middle">10<tspan dy="-6" font-size="10">-3</tspan></text>
+<line x1="80" y1="340.0" x2="480" y2="340.0" class="grid"/>
+<text data-axis="y" data-decade="-5" x="72" y="344.0" text-anchor="end">10<tspan dy="-6" font-size="10">-5</tspan></text>
+<line x1="80" y1="278.0" x2="480" y2="278.0" class="grid"/>
+<text data-axis="y" data-decade="-4" x="72" y="282.0" text-anchor="end">10<tspan dy="-6" font-size="10">-4</tspan></text>
+<line x1="80" y1="216.0" x2="480" y2="216.0" class="grid"/>
+<text data-axis="y" data-decade="-3" x="72" y="220.0" text-anchor="end">10<tspan dy="-6" font-size="10">-3</tspan></text>
+<line x1="80" y1="154.0" x2="480" y2="154.0" class="grid"/>
+<text data-axis="y" data-decade="-2" x="72" y="158.0" text-anchor="end">10<tspan dy="-6" font-size="10">-2</tspan></text>
+<line x1="80" y1="92.0" x2="480" y2="92.0" class="grid"/>
+<text data-axis="y" data-decade="-1" x="72" y="96.0" text-anchor="end">10<tspan dy="-6" font-size="10">-1</tspan></text>
+<line x1="80" y1="30.0" x2="480" y2="30.0" class="grid"/>
+<text data-axis="y" data-decade="0" x="72" y="34.0" text-anchor="end">10<tspan dy="-6" font-size="10">0</tspan></text>
+<polyline data-series="potential" points="303.2,128.3 243.1,164.0 182.9,200.1 122.7,236.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="303.2" cy="128.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="243.1" cy="164.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="182.9" cy="200.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="122.7" cy="236.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="504" y1="40" x2="528" y2="40" stroke="#257de0" stroke-width="2"/>
+<text data-legend="1" x="536" y="44">potential</text>
+<polyline data-series="field" points="303.2,80.1 243.1,98.3 182.9,116.7 122.7,135.3" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="303.2" cy="80.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="243.1" cy="98.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="182.9" cy="116.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="122.7" cy="135.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="504" y1="62" x2="528" y2="62" stroke="#f47230" stroke-width="2"/>
+<text data-legend="1" x="536" y="66">field</text>
+<polyline data-series="capacitance" points="303.2,149.5 243.1,185.6 182.9,222.2 122.7,259.3" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="303.2" cy="149.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="243.1" cy="185.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="182.9" cy="222.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="122.7" cy="259.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<line x1="504" y1="84" x2="528" y2="84" stroke="#00b894" stroke-width="2"/>
+<text data-legend="1" x="536" y="88">capacitance</text>
+<polyline data-series="nodal" points="303.2,120.4 243.1,147.1 182.9,176.0 122.7,207.0" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="303.2" cy="120.4" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="243.1" cy="147.1" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="182.9" cy="176.0" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="122.7" cy="207.0" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<line x1="504" y1="106" x2="528" y2="106" stroke="#f2a600" stroke-width="2"/>
+<text data-legend="1" x="536" y="110">nodal</text>
+<line data-slope="2" x1="122.7" y1="278.0" x2="303.2" y2="166.1" class="reference" stroke-dasharray="6 4"/>
+<text data-slope="2" x="309.2" y="170.1" fill="#666666" font-size="11">order 2</text>
+<line data-slope="1" x1="122.7" y1="278.0" x2="303.2" y2="222.0" class="reference" stroke-dasharray="6 4"/>
+<text data-slope="1" x="309.2" y="226.0" fill="#666666" font-size="11">order 1</text>
+<text data-title="x" x="280.0" y="388" text-anchor="middle">mean element size h (m)</text>
+<text data-title="y" x="18" y="185.0" text-anchor="middle" transform="rotate(-90 18 185.0)">relative error</text>
+</svg>

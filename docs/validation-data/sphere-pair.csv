@@ -1,0 +1,7 @@
+# Rigorous run 51959323863 (https://github.com/zachfejes/electromagnetic_tissue_simulator/actions/runs/51959323863) on main at 3ad9229503ec185164ca6ec73243462c0f806247, 2026-12-26, Debug build (D-172).
+# Sphere pair: capacitance extrapolated to h = 0, relative error against the open-space value, by box side over spacing; gap = grounded − natural.
+box_over_spacing,grounded,natural,gap
+3,0.0343387,0.0523974,0.0867361
+4,0.0137271,0.0229766,0.0367037
+6,0.00393983,0.00697245,0.01091228
+8,0.00162494,0.00298309,0.00460803

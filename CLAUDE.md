@@ -23,6 +23,7 @@ All commands run from the repository root. Builds use CMake presets (`CMakePrese
 | Apply formatting | `clang-format -i $(git ls-files '*.cpp' '*.hpp')` |
 | API docs (fails on any undocumented public item) | `mkdir -p build/docs && doxygen docs/Doxyfile` (output in `build/docs/html`; Doxygen won't create missing parent directories) |
 | Coverage gate script's own tests | `python3 -m unittest discover -s tools/coverage` |
+| Convergence plot script's tests, and redrawing the validation page's plots | `python3 -m unittest discover -s tools/docs`; `tools/docs/draw_validation_plots.sh` |
 
 Always rebuild before running tests; a stale binary gives false results.
 
@@ -46,7 +47,7 @@ docs/                    Doxygen config and documentation pages
 docs/audits/             behaviour audits: method, results and findings
 docs/reference/          reference data (e.g. tissue properties) with a Markdown assessment of each; not read by the build
 docs/references.md       register of every cited source and whether it was reviewed in full (D-170)
-tools/                   project tooling (coverage gate)
+tools/                   project tooling (coverage gate; the validation page's convergence plots)
 ```
 
 Libraries: `ets::core` (target `ets_core`), `ets::physics` (target `ets_physics`, which links `ets::core`) and `ets::solvers` (target `ets_solvers`, which links `ets::physics`, and Eigen privately; D-150). Internal headers live next to their sources in `src/<library>/` (namespace `ets::detail`) and are not installed.

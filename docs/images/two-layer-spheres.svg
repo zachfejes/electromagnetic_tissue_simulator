@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" viewBox="0 0 600 340" font-family="sans-serif" font-size="13">
+<rect width="600" height="340" fill="#ffffff"/>
+<path d="M290,300 A220,220 0 0 0 70,80 L70,135.0 A165.0,165.0 0 0 1 235.0,300 Z" fill="#9fc3ef"/>
+<path d="M235.0,300 A165.0,165.0 0 0 0 70,135.0 L70,190 A110,110 0 0 1 180,300 Z" fill="#d6e6fa"/>
+<path d="M70,300 L180,300 A110,110 0 0 0 70,190 Z" fill="#aab2bb"/>
+<path d="M180,300 A110,110 0 0 0 70,190" fill="none" stroke="#191919" stroke-width="2.5"/>
+<path d="M235.0,300 A165.0,165.0 0 0 0 70,135.0" fill="none" stroke="#666666" stroke-width="1"/>
+<path d="M290,300 A220,220 0 0 0 70,80" fill="none" stroke="#191919" stroke-width="2.5"/>
+<line x1="70" y1="300" x2="70" y2="74" stroke="#666666" stroke-width="2" stroke-dasharray="6 4"/>
+<line x1="70" y1="300" x2="296" y2="300" stroke="#666666" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="167.2" y="206.8" text-anchor="middle" fill="#191919" font-size="13">εᵣ = 2</text>
+<text x="206.1" y="167.9" text-anchor="middle" fill="#191919" font-size="13">εᵣ = 8</text>
+<text x="108.9" y="265.1" text-anchor="middle" fill="#191919" font-size="13">2.5 V</text>
+<text x="144.0" y="84.8" text-anchor="start" fill="#666666" font-size="12">0 V</text>
+<text x="180" y="318" text-anchor="middle" fill="#666666" font-size="12">1</text>
+<text x="235.0" y="318" text-anchor="middle" fill="#666666" font-size="12">1.5</text>
+<text x="290" y="318" text-anchor="middle" fill="#666666" font-size="12">2 mm</text>
+<text x="40" y="318" text-anchor="middle" fill="#666666" font-size="12">y = 0</text>
+<text x="62.0" y="190.0" text-anchor="end" fill="#666666" font-size="12">x = 0</text>
+<line x1="360" y1="36" x2="388" y2="36" stroke="#191919" stroke-width="2.5"/>
+<text x="398" y="40" fill="#191919">fixed potential</text>
+<line x1="360" y1="58" x2="388" y2="58" stroke="#666666" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="398" y="62" fill="#191919">natural, D · n = 0 (cut plane)</text>
+<line x1="360" y1="80" x2="388" y2="80" stroke="#666666" stroke-width="1"/>
+<text x="398" y="84" fill="#191919">material interface</text>
+<rect x="364" y="94" width="20" height="14" fill="#d6e6fa" stroke="#666666" stroke-width="0.5"/>
+<text x="398" y="106" fill="#191919">inner layer, εᵣ = 2</text>
+<rect x="364" y="116" width="20" height="14" fill="#9fc3ef" stroke="#666666" stroke-width="0.5"/>
+<text x="398" y="128" fill="#191919">outer layer, εᵣ = 8</text>
+<rect x="364" y="138" width="20" height="14" fill="#aab2bb" stroke="#666666" stroke-width="0.5"/>
+<text x="398" y="150" fill="#191919">conductor (not meshed)</text>
+<text x="360" y="180" fill="#666666" font-size="12">One eighth (x, y, z ≥ 0), cut at z = 0;</text>
+<text x="360" y="197" fill="#666666" font-size="12">radii 1, 1.5 (interface) and 2 mm;</text>
+<text x="360" y="214" fill="#666666" font-size="12">the plane z = 0 is natural too.</text>
+<text x="360" y="231" fill="#666666" font-size="12">C = 4πε₀ / Σ (1/rᵢ − 1/rᵢ₊₁)/εᵣᵢ.</text>
+<text x="360" y="248" fill="#666666" font-size="12">The interface is meshed and refined</text>
+<text x="360" y="265" fill="#666666" font-size="12">onto its exact sphere.</text>
+</svg>
