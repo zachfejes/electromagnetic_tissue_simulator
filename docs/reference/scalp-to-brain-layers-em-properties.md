@@ -115,7 +115,7 @@ The skull is consistent: the outer table, diploë and inner table in series give
 White matter, skull, galea and dura are flagged as anisotropic, but every value is an isotropic average.
 - **In a flat layered slab**, the skull's anisotropy (conduction along the bone versus through it) has fixed directions. A global-frame tensor can represent it (D-122).
 - **In a real head** the directions vary from element to element: the skull curves, and white-matter fibre tracts come from diffusion MRI. That needs anisotropy oriented per element (open question **Per-element anisotropy**).
-- **The workbook would also need anisotropy ratios.** About 10:1 (along to across) is commonly used in head models for white matter and for skull (tangential to radial); this figure hasn't been checked against a specific source here.
+- **The workbook would also need anisotropy ratios.** About 10:1 (along to across) is commonly used in head models for white matter and for skull (tangential to radial). For white matter, Tuch et al. (2001, p. 11697, reviewed in full) report conductivity anisotropy "on the order of ten", citing Nicholson (1965) [secondary, via Tuch]; the skull figure hasn't been checked against a source (D-171).
 
 ### 5. Some layers are too thin to mesh separately
 

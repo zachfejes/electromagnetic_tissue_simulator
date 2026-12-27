@@ -246,19 +246,26 @@ Each benchmark adds something the others can't test.
     mesh's flat facets fails the bracket, an unrefined level fails the order, and a box of the
     wrong size fails the closing law. The study's finest solves take a few minutes in the Debug
     build.
-- **Anisotropic concentric ellipsoids** (slice 5e, D-158). The concentric spheres stretched by an
-  anisotropic, rotated @f$ \varepsilon_r @f$. The change of variables
-  @f$ \mathbf y = \varepsilon_r^{-1/2}\mathbf x @f$ turns the problem into Laplace's equation, so
-  the exact solution is known and @f$ C = \sqrt{\det\varepsilon_r}\,4\pi\varepsilon_0 r_1 r_2/(r_2 -
-  r_1) @f$. This is the only benchmark that checks the full tensor path, off-diagonal terms
-  included, on curved geometry. It replaced a manufactured solution, which would have needed a
-  volume source term that nothing else uses (D-158).
+- **Anisotropic media: no benchmark, by design** (slice 5e, D-171). Anisotropic concentric
+  ellipsoids were planned (D-158) and not built, because they would catch nothing the unit tests
+  miss. The patch tests in `ElectrostaticSolverTest` use rotated, full permittivity tensors,
+  including two different ones in a layered stack, and reproduce linear and piecewise-linear
+  potentials exactly, which checks every entry of the tensor in the element stiffness and the
+  displacement. Defects in the tensor path run as mutations (off-diagonal terms ignored, their
+  signs flipped, two entries swapped) each fail those tests, and pass every benchmark on this page.
+  Convergence then follows from a change of variables: with @f$ F F^{\mathsf T} = \varepsilon_r @f$,
+  a uniform anisotropic problem on a mesh is exactly the isotropic problem on the mesh mapped by
+  @f$ F^{-1} @f$, its element stiffness @f$ \det F @f$ times the isotropic one, so the rates the
+  isotropic benchmarks show carry over. Slice 5e's probe confirmed both: the mapping identity to
+  8e-16, and finest orders 1.96, 1.011 and 1.988 (potential, field, capacitance) on an ellipsoid
+  shell with eigenvalues 1, 3 and 10. The argument fails once the tensor varies in space (fibre
+  orientations, D-122) or elements are of higher order; an anisotropic benchmark comes with
+  either.
 
 ## Pictures
 
 The rigorous run will also render each benchmark's solution with ParaView, for this page and for
-review (D-160): for example, the potential on a cut through the spherical shell, and the pointwise
-error for the ellipsoids. They are compared with nothing. The quantitative checks above decide
+review (D-160): for example, the potential on a cut through the spherical shell. They are compared with nothing. The quantitative checks above decide
 pass or fail, because a picture can't show that a value is right to 1e-3. Pixel-compared reference
 images would also fail at every Gmsh update, for no physical reason.
 
