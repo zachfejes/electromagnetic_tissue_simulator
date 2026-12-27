@@ -48,8 +48,8 @@ struct Tensor3 {
   /// @brief The eigenvalues of the symmetric part, in ascending order.
   ///
   /// Computed by cyclic Jacobi iteration (Golub & Van Loan, *Matrix Computations*, section
-  /// 8.5): each plane rotation @f$ J^{\mathsf T} S J @f$ zeroes one off-diagonal pair of the
-  /// symmetric part @f$ S @f$, and sweeps repeat until the off-diagonal sum of squares is at
+  /// 8.5 [from memory]): each plane rotation @f$ J^{\mathsf T} S J @f$ zeroes one off-diagonal pair
+  /// of the symmetric part @f$ S @f$, and sweeps repeat until the off-diagonal sum of squares is at
   /// most @f$ \varepsilon^2 \lVert S \rVert_F^2 @f$, with @f$ \varepsilon @f$ the machine
   /// epsilon. The eigenvalues are then accurate to a small multiple of
   /// @f$ \varepsilon \lVert S \rVert_F @f$, including repeated ones; a diagonal tensor gives its

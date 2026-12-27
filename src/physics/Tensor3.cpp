@@ -48,7 +48,7 @@ Tensor3 Tensor3::symmetricPart() const noexcept {
 }
 
 std::array<double, 3> Tensor3::symmetricPartEigenvalues() const noexcept {
-  // Cyclic Jacobi iteration (Golub & Van Loan, section 8.5): each rotation zeroes one
+  // Cyclic Jacobi iteration (Golub & Van Loan, section 8.5 [from memory]): each rotation zeroes one
   // off-diagonal pair of the symmetric part, and the off-diagonal norm falls quadratically.
   // The result is accurate to about machine precision times the largest eigenvalue, even when
   // eigenvalues repeat (D-121).

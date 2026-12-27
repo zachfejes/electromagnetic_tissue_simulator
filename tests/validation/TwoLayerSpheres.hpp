@@ -18,8 +18,8 @@
 //   C    = Q / V = 4π ε₀ / S         (capacitors in series),
 //
 // (C is D-144's: two spherical capacitors in series; the boundary conditions at a dielectric
-// interface are those of D. J. Griffiths, Introduction to Electrodynamics, 4th ed., §4.4). The
-// formulas are evaluated by radius anywhere on the polyhedral mesh: between an
+// interface are those of D. J. Griffiths, Introduction to Electrodynamics, 4th ed., §4.4 [from
+// memory]). The formulas are evaluated by radius anywhere on the polyhedral mesh: between an
 // element's flat face and the curved interface the exact field of the other layer applies, in a
 // sliver O(h²) thick, which adds a term of order h to the field's L² error, the same order as
 // the discretization error, so it changes the error's size a little and its order not at all.
@@ -67,8 +67,8 @@ constexpr double INNER_PERMITTIVITY = 2.0;
 constexpr double OUTER_PERMITTIVITY = 8.0;
 /// Potential of the inner sphere, in V: not 1, so a lost V shows in φ, E, Q and W.
 constexpr double VOLTAGE = 2.5;
-/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the exact
-/// solution shares nothing with the code under test.
+/// ε₀, in F/m (CODATA 2022 [from memory]), written here rather than taken from the library so the
+/// exact solution shares nothing with the code under test.
 constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 /// The full shell is this many copies of the octant (D-165 (b)).
 constexpr double OCTANTS = 8.0;

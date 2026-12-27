@@ -30,10 +30,11 @@ A benchmark has two halves, run at different times:
 ## The error measures, and why each
 
 With first-order (linear) tetrahedra and a smooth exact solution, finite element theory (Ciarlet,
-*The Finite Element Method for Elliptic Problems*, §3.2) predicts how each kind of error falls with
+*The Finite Element Method for Elliptic Problems*, §3.2 [from memory]) predicts how each kind of error falls with
 the mean element size @f$ h @f$. Approximating curved surfaces and interfaces by flat facets keeps
 these rates as long as the facets approach the surfaces as @f$ h^2 @f$: Li, Melenk, Wohlmuth and
-Zou (*Appl. Numer. Math.* 60, 2010, Theorems 4.2 and 4.6) prove orders 2 and 1 with no logarithmic
+Zou (ASC Report 13/2008, published in *Appl. Numer. Math.* 60, 2010; Theorems 4.2 and 4.6 of the
+report) prove orders 2 and 1 with no logarithmic
 factor in 3D, and @ref careful-nesting builds meshes that meet that condition at every level
 (D-163, D-164). ets measures four errors, each relative to the size of the quantity it measures:
 
@@ -80,7 +81,7 @@ rejecting a defect that lowers an order, such as an O(h) geometry error, which g
 instead of 2. An order *above* theory is as suspect as one below: errors of opposite sign that
 cancel can raise an observed order, and a planted interface defect gave a capacitance order of
 5.65. Slice 5b's earlier 10% margin had no source; its figure resembles the safety-factor rule of
-Roy and Oberkampf's Grid Convergence Index, which estimates one solution's uncertainty and is not
+Roy and Oberkampf's Grid Convergence Index [from memory], which estimates one solution's uncertainty and is not
 a pass mark for code (D-164).
 
 **Why the orders must be smooth.** On careful nesting the orders rise steadily towards theory as
@@ -204,7 +205,7 @@ Each benchmark adds something the others can't test.
   (D-34). It tests the one assumption the other benchmarks can't: that a finite box with grounded
   or natural outer walls approximates open space, and how well. Its exact open-space capacitance,
   @f$ C = 4\pi\varepsilon_0 (C_{aa} - C_{ab})/2 @f$, comes from the two-sphere capacitance
-  coefficients (Lekner, *Proc. R. Soc. A* 468, 2012, eqs 1.4 and 1.5; Maxwell; Smythe), and agrees
+  coefficients (Lekner, *Proc. R. Soc. A* 468, 2012, eqs 1.4 and 1.5 [partly read: the first six PDF pages, which hold them]; Maxwell and Smythe [secondary, via Lekner]), and agrees
   to 2e-13 with two independent calculations.
   - *The bracket.* With the spheres' potentials fixed, the field minimizes the stored energy
     (Dirichlet's principle; Jackson, *Classical Electrodynamics*, 3rd ed., §1.12), and

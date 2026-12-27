@@ -8,13 +8,14 @@
 //
 // 1. **At each box size, the mesh converges at order 2.** Without an exact answer for the box,
 //    the observed order comes from three nested levels, p = ln((C₀ − C₁)/(C₁ − C₂)) / ln 2
-//    (Roache's three-grid estimate; Oberkampf and Trucano), held to D-164's band, 1.9 to 2.1.
+//    (Roache's three-grid estimate [from memory]; Oberkampf and Trucano, pp. 25, 34), held to
+//    D-164's band, 1.9 to 2.1.
 // 2. **Grounded and natural walls bracket the open-space capacitance.** At each box size, the
 //    capacitance extrapolated to h = 0 by Richardson's rule for order 2, C₂ − (C₁ − C₂)/3, is at
 //    least C with grounded walls and at most C with natural walls (SpherePair.hpp gives the
 //    argument). Each margin must be at least ten times the extrapolation's uncertainty, taken as
 //    the shift when the observed order replaces 2 in the rule (the uncertainty Roache's Grid
-//    Convergence Index estimates).
+//    Convergence Index estimates [secondary, via Oberkampf and Trucano, p. 10]).
 // 3. **The bracket closes as the box's side cubed.** The pair's far field is a dipole's, so the
 //    gap between the two walls' extrapolated capacitances falls as (s/L)³. Its exponent between
 //    successive box sizes must be within 5% of 3, as D-164 holds orders to their theory.

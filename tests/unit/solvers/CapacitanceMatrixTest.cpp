@@ -59,7 +59,8 @@ constexpr double EXACT_CAPACITANCE_TOLERANCE = 1e-12;
 
 // The tilted parallel-plate capacitor of ElectrostaticSolverTest's charge tests: plate area
 // A = 4 mm × 5 mm, gap L = 3 mm, εᵣ with principal value εₙₙ = 5 along the plate normal, and
-// natural sides, so C = ε₀ εₙₙ A / L exactly (Jackson, Classical Electrodynamics, §1.11).
+// natural sides, so C = ε₀ εₙₙ A / L exactly (Jackson, Classical Electrodynamics, §1.11 [from
+// memory]).
 const double PLATE_CAPACITANCE = ets::VACUUM_PERMITTIVITY * 5.0 * (0.004 * 0.005) / 0.003; // F
 
 MaterialAssignment plateMaterials(const TetrahedralMesh &mesh) {
@@ -212,7 +213,8 @@ TEST(CapacitanceMatrix, GivesTheChargesAndEnergyOfASolveAtArbitraryVoltages) {
 }
 
 TEST(CapacitanceMatrix, GivesASymmetricMatrixWithPositiveDiagonalAndNegativeCoupling) {
-  // Properties every Maxwell capacitance matrix has (Jackson, Classical Electrodynamics, §1.13):
+  // Properties every Maxwell capacitance matrix has (its coefficients are defined in Jackson,
+  // Classical Electrodynamics, 3rd ed., §1.11, eq. 1.61; the properties [from memory]):
   // it is symmetric; a terminal driven positive carries positive charge (C_ii > 0) and induces
   // negative charge on every other terminal (C_ij < 0). Here no surface is a grounded reference,
   // so every flux line ends on a terminal and each column sums to zero. Each column comes from its

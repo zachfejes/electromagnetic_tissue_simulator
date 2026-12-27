@@ -16,7 +16,7 @@ inline constexpr double BACKWARD_ERROR_LIMIT = 1e-10;
 // throws SolverError, its message starting with `caller`.
 //
 // The check is the normwise backward error (Rigal and Gaches 1967; Higham, Accuracy and Stability
-// of Numerical Algorithms, §7.1), in ∞-norms:
+// of Numerical Algorithms, §7.1; both [from memory]), in ∞-norms:
 //
 //   η = ‖b − K x‖ / (‖K‖ ‖x‖ + ‖b‖),
 //

@@ -392,10 +392,10 @@ TEST(ElectrostaticSolver, GivesTheStoredEnergyOfASeriesCapacitor) {
   // capacitor with two dielectrics in series. Its capacitance is C = ε₀ A / (t₁/ε₁ + t₂/ε₂), with
   // plate area A = 4 mm × 4 mm, t₁ = 2 mm, ε₁ = 5 (the bottom layer's principal value along the
   // plate normal) and t₂ = 1 mm, ε₂ = 20, so with 3 V across it the stored energy is
-  // W = ½ C V² (Jackson, Classical Electrodynamics, §1.11). The field has no fringe: it is uniform
-  // in each layer, which first-order elements represent exactly, so W is exact up to rounding.
-  // The node perturbation keeps the outer faces and the interface flat, so the layer volumes are
-  // A t₁ and A t₂.
+  // W = ½ C V² (Jackson, Classical Electrodynamics, 3rd ed., eq. 1.62 [partly read: p. 43]). The
+  // field has no fringe: it is uniform in each layer, which first-order elements represent exactly,
+  // so W is exact up to rounding. The node perturbation keeps the outer faces and the interface
+  // flat, so the layer volumes are A t₁ and A t₂.
   const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
   const TetrahedralMesh mesh = seriesStack();
   const MaterialAssignment materials(mesh,
@@ -476,11 +476,11 @@ TetrahedralMesh withInteriorSurface(const TetrahedralMesh &mesh, const std::stri
 TEST(ElectrostaticSolver, GivesEachPlateOfAParallelPlateCapacitorItsCharge) {
   // The patch test with Natural side faces: a parallel-plate capacitor with a uniform field and no
   // fringe, so its capacitance is exactly C = ε₀ εₙₙ A / L (Jackson, Classical Electrodynamics,
-  // §1.11), with plate area A = 4 mm × 5 mm, thickness L = 3 mm and εₙₙ = 5 the permittivity's
-  // principal value along the plate normal. With 1.5 V on the bottom plate and −0.5 V on the top
-  // one, the bottom plate carries Q = C × 2 V and the top one −Q. Natural surfaces carry no
-  // charge and have no entry. Neither plate is at 1 V or 0 V, so a charge read as a capacitance,
-  // or one that assumes a grounded plate, would show.
+  // §1.11 [from memory]), with plate area A = 4 mm × 5 mm, thickness L = 3 mm and εₙₙ = 5 the
+  // permittivity's principal value along the plate normal. With 1.5 V on the bottom plate and −0.5
+  // V on the top one, the bottom plate carries Q = C × 2 V and the top one −Q. Natural surfaces
+  // carry no charge and have no entry. Neither plate is at 1 V or 0 V, so a charge read as a
+  // capacitance, or one that assumes a grounded plate, would show.
   const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
   const TetrahedralMesh mesh = tiltedBox();
   const MaterialAssignment materials(mesh,

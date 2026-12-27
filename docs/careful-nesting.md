@@ -245,10 +245,10 @@ Read in full text for D-163 and D-164:
 - W. L. Oberkampf and T. G. Trucano, *Design of and comparison with verification and validation
   benchmarks*, Sandia National Laboratories.
 
-Cited from the literature, not reviewed in full text:
+Not reviewed in full (labels as in the sources register, `docs/references.md`, D-170):
 
 - J. H. Bramble and J. T. King, *A finite element method for interface problems in domains with
   smooth boundaries and interfaces*, Advances in Computational Mathematics 6 (1996) 109–138
-  (doi:10.1007/BF02127700, as listed by Xu and Zhang).
-- J. Bey, *Tetrahedral grid refinement*, Computing 55 (1995) 355–378.
-- P. Grisvard, *Elliptic Problems in Nonsmooth Domains*, Pitman, 1985 (cited by Chen and Zou).
+  (doi:10.1007/BF02127700, as listed by Xu and Zhang) [secondary, via Xu and Zhang].
+- J. Bey, *Tetrahedral grid refinement*, Computing 55 (1995) 355–378 [from memory].
+- P. Grisvard, *Elliptic Problems in Nonsmooth Domains*, Pitman, 1985 [secondary, via Chen and Zou].

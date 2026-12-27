@@ -15,7 +15,7 @@
 //   W    = ½ C V²
 //
 // (any electromagnetism text, e.g. D. J. Griffiths, Introduction to Electrodynamics, 4th ed.,
-// problem 4.21 with εᵣ; Jackson, Classical Electrodynamics, 3rd ed., §1.12). The formulas hold
+// problem 4.21 with εᵣ [from memory]). The formulas hold
 // for every r > 0, so they can be evaluated anywhere on the polyhedral mesh, whose facets cut
 // slightly inside each sphere.
 
@@ -42,8 +42,8 @@ constexpr double OUTER_RADIUS = 2.0e-3;
 constexpr double RELATIVE_PERMITTIVITY = 4.0;
 /// Potential of the inner sphere, in V: not 1, so a lost V shows in φ, E, Q and W.
 constexpr double VOLTAGE = 2.5;
-/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the exact
-/// solution shares nothing with the code under test.
+/// ε₀, in F/m (CODATA 2022 [from memory]), written here rather than taken from the library so the
+/// exact solution shares nothing with the code under test.
 constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 
 /// The exact potential φ(x), in V, at a position in m.

@@ -34,7 +34,7 @@ double factorial(int value) {
 
 // The degree-5 Grundmann–Möller rule on a tetrahedron (A. Grundmann and H. M. Möller, "Invariant
 // integration formulas for the n-simplex by combinatorial methods", SIAM J. Numer. Anal. 15
-// (1978) 282–290), with n = 3, s = 2 and degree d = 2s + 1 = 5:
+// (1978) 282–290 [from memory]), with n = 3, s = 2 and degree d = 2s + 1 = 5:
 //
 //   ∫_T f dV ≈ n! |T| Σ_{i=0}^{s} (−1)^i 2^(−2s) (d + n − 2i)^d / (i! (d + n − i)!)
 //                       Σ_{|β| = s − i} f(λ_j = (2β_j + 1) / (d + n − 2i)),
