@@ -1,9 +1,11 @@
 """Tests for loglog_plot.py. Run with: python3 -m unittest discover -s tools/docs"""
 
+import tempfile
 import unittest
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from loglog_plot import log_log_svg, read_series
+from loglog_plot import log_log_svg, main, read_series
 
 SVG = "{http://www.w3.org/2000/svg}"
 
@@ -131,6 +133,22 @@ class LogLogSvgRejectedInputs(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "at most 4 series, got 5"):
             log_log_svg([1.0, 2.0], series)
+
+
+class CommandLine(unittest.TestCase):
+    def test_plots_the_chosen_columns_of_a_table_file_into_an_svg_file(self):
+        table = "# run 1\nh,potential,field,nodal\n2e-4,0.04,0.2,0.05\n1e-4,0.01,0.1,0.02\n"
+        expected_series = ["potential", "field"]
+
+        with tempfile.TemporaryDirectory() as directory:
+            data, output = Path(directory, "study.csv"), Path(directory, "study.svg")
+            data.write_text(table)
+            main([str(data), str(output), "--x", "h", "--y", "potential,field",
+                  "--slope", "2:potential"])
+            svg = ET.fromstring(output.read_text())
+
+        drawn = [line.get("data-series") for line in svg.iter(SVG + "polyline")]
+        self.assertEqual(drawn, expected_series)
 
 
 if __name__ == "__main__":

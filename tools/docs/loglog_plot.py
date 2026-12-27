@@ -7,7 +7,10 @@ DATA.csv has a header line of column names, then rows of numbers; lines starting
 comments (the run and commit the numbers came from).
 """
 
+import argparse
 import math
+import sys
+from pathlib import Path
 
 
 def read_series(text):
@@ -135,3 +138,30 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
     )
     parts.append("</svg>")
     return "\n".join(parts)
+
+
+def main(argv):
+    """Runs the command line (see the module docstring)."""
+    parser = argparse.ArgumentParser(description="Draw a log-log convergence plot as SVG.")
+    parser.add_argument("data")
+    parser.add_argument("output")
+    parser.add_argument("--x", required=True)
+    parser.add_argument("--y", required=True)
+    parser.add_argument("--slope", action="append", default=[])
+    parser.add_argument("--x-label", default="")
+    parser.add_argument("--y-label", default="")
+    arguments = parser.parse_args(argv)
+
+    columns, rows = read_series(Path(arguments.data).read_text())
+
+    def column(name):
+        return [row[columns.index(name)] for row in rows]
+
+    series = [(name, column(name)) for name in arguments.y.split(",")]
+    slopes = [(float(order), name) for order, name in (s.split(":") for s in arguments.slope)]
+    svg = log_log_svg(column(arguments.x), series, slopes, arguments.x_label, arguments.y_label)
+    Path(arguments.output).write_text(svg + "\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
