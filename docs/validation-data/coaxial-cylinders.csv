@@ -1,0 +1,7 @@
+# Rigorous run 51959323863 (https://github.com/zachfejes/electromagnetic_tissue_simulator/actions/runs/51959323863) on main at 3ad9229503ec185164ca6ec73243462c0f806247, 2026-12-26, Debug build (D-172).
+# Relative errors per careful-nesting level, coarsest first (CTest test 624's table).
+h,potential,field,capacitance,nodal
+0.000265224,0.0292512,0.160036,0.0108416,0.0362446
+0.000132623,0.00755424,0.0805597,0.00275132,0.0130593
+6.63128e-05,0.00192247,0.0403673,0.000691968,0.00424975
+3.31566e-05,0.00048446,0.0201872,0.000172954,0.00128731

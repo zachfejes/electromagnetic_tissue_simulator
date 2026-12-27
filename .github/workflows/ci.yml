@@ -58,6 +58,8 @@ jobs:
         run: cmake --preset clang && cmake --build --preset clang && ctest --preset clang
       - name: Test the coverage gate script
         run: python3 -m unittest discover -s tools/coverage -v
+      - name: Test the convergence plot script
+        run: python3 -m unittest discover -s tools/docs -v
 
   sanitizers:
     runs-on: ubuntu-24.04
