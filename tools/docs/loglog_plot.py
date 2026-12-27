@@ -65,6 +65,20 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
         return round(px, 1), round(py, 1)
 
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}">']
+    for decade in range(x_low, x_high + 1):
+        px = point(10.0**decade, 10.0**y_low)[0]
+        parts.append(f'<line x1="{px}" y1="{TOP}" x2="{px}" y2="{BOTTOM}" class="grid"/>')
+        parts.append(
+            f'<text data-axis="x" data-decade="{decade}" x="{px}" y="{BOTTOM + 20}" '
+            f'text-anchor="middle">10<tspan dy="-6" font-size="10">{decade}</tspan></text>'
+        )
+    for decade in range(y_low, y_high + 1):
+        py = point(10.0**x_low, 10.0**decade)[1]
+        parts.append(f'<line x1="{LEFT}" y1="{py}" x2="{RIGHT}" y2="{py}" class="grid"/>')
+        parts.append(
+            f'<text data-axis="y" data-decade="{decade}" x="{LEFT - 8}" y="{py + 4}" '
+            f'text-anchor="end">10<tspan dy="-6" font-size="10">{decade}</tspan></text>'
+        )
     for name, values in series:
         points = " ".join("{},{}".format(*point(x, y)) for x, y in zip(x_values, values))
         parts.append(f'<polyline data-series="{name}" points="{points}" fill="none"/>')

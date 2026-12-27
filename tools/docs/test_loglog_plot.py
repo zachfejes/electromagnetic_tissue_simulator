@@ -49,6 +49,20 @@ class LogLogSvgSeries(unittest.TestCase):
         self.assertEqual(line.get("points"), expected_points)
 
 
+class LogLogSvgAxes(unittest.TestCase):
+    def test_labels_every_decade_on_both_axes(self):
+        x_values = [1.0, 10.0]
+        series = [("potential", [1.0, 100.0])]
+        expected = {"x": ["0", "1"], "y": ["0", "1", "2"]}
+
+        svg = ET.fromstring(log_log_svg(x_values, series))
+
+        for axis, decades in expected.items():
+            labels = [text.get("data-decade") for text in svg.iter(SVG + "text")
+                      if text.get("data-axis") == axis]
+            self.assertEqual(labels, decades)
+
+
 class LogLogSvgReferenceSlopes(unittest.TestCase):
     def test_draws_a_dashed_line_of_the_order_below_its_series_finest_point(self):
         # The order-2 line runs from half the series' value at its smallest x, (1, 0.5), to
