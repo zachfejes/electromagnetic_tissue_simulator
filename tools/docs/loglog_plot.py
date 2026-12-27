@@ -125,5 +125,13 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
             f'<text data-slope="{order:g}" x="{x2 + 6}" y="{y2 + 4}" fill="{TEXT_SECONDARY}" '
             f'font-size="11">order {order:g}</text>'
         )
+    parts.append(
+        f'<text data-title="x" x="{(LEFT + RIGHT) / 2}" y="{HEIGHT - 12}" '
+        f'text-anchor="middle">{x_label}</text>'
+    )
+    parts.append(
+        f'<text data-title="y" x="18" y="{(TOP + BOTTOM) / 2}" text-anchor="middle" '
+        f'transform="rotate(-90 18 {(TOP + BOTTOM) / 2})">{y_label}</text>'
+    )
     parts.append("</svg>")
     return "\n".join(parts)

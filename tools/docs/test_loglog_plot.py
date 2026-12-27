@@ -77,6 +77,18 @@ class LogLogSvgAxes(unittest.TestCase):
                       if text.get("data-axis") == axis]
             self.assertEqual(labels, decades)
 
+    def test_titles_each_axis(self):
+        series = [("potential", [1.0, 0.25])]
+        expected = {"x": "mean element size h (m)", "y": "relative error"}
+
+        svg = ET.fromstring(
+            log_log_svg([2.0, 1.0], series, x_label=expected["x"], y_label=expected["y"])
+        )
+        titles = {text.get("data-title"): text.text for text in svg.iter(SVG + "text")
+                  if text.get("data-title")}
+
+        self.assertEqual(titles, expected)
+
 
 class LogLogSvgReferenceSlopes(unittest.TestCase):
     def test_draws_a_dashed_line_of_the_order_below_its_series_finest_point(self):
