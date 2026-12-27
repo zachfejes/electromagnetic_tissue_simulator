@@ -49,6 +49,24 @@ class LogLogSvgSeries(unittest.TestCase):
         self.assertEqual(line.get("points"), expected_points)
 
 
+class LogLogSvgReferenceSlopes(unittest.TestCase):
+    def test_draws_a_dashed_line_of_the_order_below_its_series_finest_point(self):
+        # The order-2 line runs from half the series' value at its smallest x, (1, 0.5), to
+        # (10, 50). With it, y spans the decades [0.1, 100]: 0.5 maps to 340 − 0.699/3 × 310
+        # = 267.8 and 50 to 340 − 2.699/3 × 310 = 61.1.
+        x_values = [1.0, 10.0]
+        series = [("potential", [1.0, 100.0])]
+        expected = {"x1": 80.0, "y1": 267.8, "x2": 480.0, "y2": 61.1}
+
+        svg = ET.fromstring(log_log_svg(x_values, series, slopes=[(2.0, "potential")]))
+        lines = [line for line in svg.iter(SVG + "line") if line.get("data-slope") == "2"]
+
+        self.assertEqual(len(lines), 1)
+        for attribute, value in expected.items():
+            self.assertAlmostEqual(float(lines[0].get(attribute)), value, places=1)
+        self.assertIsNotNone(lines[0].get("stroke-dasharray"))
+
+
 class LogLogSvgRejectedInputs(unittest.TestCase):
     def test_rejects_a_series_with_a_value_that_is_not_positive_naming_it(self):
         series = [("potential", [1.0, 0.5]), ("gap", [1.0, -0.5])]
