@@ -49,5 +49,13 @@ class LogLogSvgSeries(unittest.TestCase):
         self.assertEqual(line.get("points"), expected_points)
 
 
+class LogLogSvgRejectedInputs(unittest.TestCase):
+    def test_rejects_a_series_with_a_value_that_is_not_positive_naming_it(self):
+        series = [("potential", [1.0, 0.5]), ("gap", [1.0, -0.5])]
+
+        with self.assertRaisesRegex(ValueError, "series gap: every value must be positive"):
+            log_log_svg([1.0, 2.0], series)
+
+
 if __name__ == "__main__":
     unittest.main()

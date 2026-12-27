@@ -37,6 +37,9 @@ def decades(values):
 
 def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
     """Returns an SVG document plotting each (name, values) series against x_values."""
+    for name, values in [("x", x_values)] + list(series):
+        if any(value <= 0 for value in values):
+            raise ValueError(f"series {name}: every value must be positive on a log scale")
     x_low, x_high = decades(x_values)
     y_low, y_high = decades([value for _, values in series for value in values])
 
