@@ -1,7 +1,7 @@
 """Draws log-log convergence plots as SVG, using only the standard library (D-172).
 
 Usage: python3 tools/docs/loglog_plot.py DATA.csv OUT.svg --x COLUMN --y COLUMN[,COLUMN...]
-       [--slope ORDER:COLUMN ...] [--x-label TEXT] [--y-label TEXT]
+       [--slope=ORDER ...] [--x-label TEXT] [--y-label TEXT]
 
 DATA.csv has a header line of column names, then rows of numbers; lines starting with # are
 comments (the run and commit the numbers came from).
@@ -48,14 +48,15 @@ def decades(values):
     return low, max(high, low + 1)
 
 
-def reference_line(x_values, values, order):
-    """A line of slope `order` from half the series' value at its smallest x, across its x range.
+def reference_line(x_values, series, order):
+    """A line of slope `order` from half the lowest series' value at the smallest x, across x.
 
-    Returns ((x_start, y_start), (x_end, y_end), order), so the line sits just below the
-    series' finest point, where an observed order is read.
+    Returns ((x_start, y_start), (x_end, y_end), order). Starting below every series at the
+    finest point, where an observed order is read, the line never hides a series.
     """
     finest = min(range(len(x_values)), key=lambda index: x_values[index])
-    x_start, y_start = x_values[finest], values[finest] / 2.0
+    x_start = x_values[finest]
+    y_start = min(values[finest] for _, values in series) / 2.0
     x_end = max(x_values)
     return (x_start, y_start), (x_end, y_start * (x_end / x_start) ** order), order
 
@@ -67,7 +68,7 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
     for name, values in [("x", x_values)] + list(series):
         if any(value <= 0 for value in values):
             raise ValueError(f"series {name}: every value must be positive on a log scale")
-    references = [reference_line(x_values, dict(series)[name], order) for order, name in slopes]
+    references = [reference_line(x_values, series, order) for order in slopes]
     x_low, x_high = decades(x_values)
     y_low, y_high = decades(
         [value for _, values in series for value in values]
@@ -160,7 +161,7 @@ def main(argv):
         return [row[columns.index(name)] for row in rows]
 
     series = [(name, column(name)) for name in arguments.y.split(",")]
-    slopes = [(float(order), name) for order, name in (s.split(":") for s in arguments.slope)]
+    slopes = [float(order) for order in arguments.slope]
     svg = log_log_svg(column(arguments.x), series, slopes, arguments.x_label, arguments.y_label)
     Path(arguments.output).write_text(svg + "\n")
 

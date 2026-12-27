@@ -101,7 +101,7 @@ class LogLogSvgReferenceSlopes(unittest.TestCase):
         series = [("potential", [1.0, 100.0])]
         expected = {"x1": 80.0, "y1": 267.8, "x2": 480.0, "y2": 61.1}
 
-        svg = ET.fromstring(log_log_svg(x_values, series, slopes=[(2.0, "potential")]))
+        svg = ET.fromstring(log_log_svg(x_values, series, slopes=[2.0]))
         lines = [line for line in svg.iter(SVG + "line") if line.get("data-slope") == "2"]
 
         self.assertEqual(len(lines), 1)
@@ -109,12 +109,25 @@ class LogLogSvgReferenceSlopes(unittest.TestCase):
             self.assertAlmostEqual(float(lines[0].get(attribute)), value, places=1)
         self.assertIsNotNone(lines[0].get("stroke-dasharray"))
 
+    def test_starts_every_reference_line_below_the_lowest_series_so_none_hides_a_series(self):
+        # At the smallest x (1), the lowest series is "capacitance" at 0.4: the order-2 line
+        # starts at 0.2, not at half the potential's 0.8, which would lie on the capacitance.
+        x_values = [1.0, 10.0]
+        series = [("potential", [0.8, 80.0]), ("capacitance", [0.4, 40.0])]
+        expected_start = (80.0, 308.9)  # y spans [0.1, 100]: 0.2 maps to 340 − 0.301/3 × 310
+
+        svg = ET.fromstring(log_log_svg(x_values, series, slopes=[2.0]))
+        line = next(line for line in svg.iter(SVG + "line") if line.get("data-slope") == "2")
+
+        self.assertAlmostEqual(float(line.get("x1")), expected_start[0], places=1)
+        self.assertAlmostEqual(float(line.get("y1")), expected_start[1], places=0)
+
     def test_names_each_reference_line_by_its_order(self):
         series = [("potential", [1.0, 0.25]), ("field", [1.0, 0.5])]
         expected = ["order 2", "order 1"]
 
         svg = ET.fromstring(
-            log_log_svg([2.0, 1.0], series, slopes=[(2.0, "potential"), (1.0, "field")])
+            log_log_svg([2.0, 1.0], series, slopes=[2.0, 1.0])
         )
         names = [text.text for text in svg.iter(SVG + "text") if text.get("data-slope")]
 
@@ -144,7 +157,7 @@ class CommandLine(unittest.TestCase):
             data, output = Path(directory, "study.csv"), Path(directory, "study.svg")
             data.write_text(table)
             main([str(data), str(output), "--x", "h", "--y", "potential,field",
-                  "--slope", "2:potential"])
+                  "--slope", "2"])
             svg = ET.fromstring(output.read_text())
 
         drawn = [line.get("data-series") for line in svg.iter(SVG + "polyline")]
