@@ -79,6 +79,17 @@ class LogLogSvgAxes(unittest.TestCase):
                       if text.get("data-axis") == axis]
             self.assertEqual(labels, decades)
 
+    def test_labels_the_data_x_values_when_x_spans_one_decade(self):
+        # Box sizes 3 to 8 lie inside one decade, whose 10^0 and 10^1 labels alone can't be read.
+        series = [("gap", [0.09, 0.04, 0.01, 0.005])]
+        expected = ["3", "4", "6", "8"]
+
+        svg = ET.fromstring(log_log_svg([3.0, 4.0, 6.0, 8.0], series))
+        labels = [text.text for text in svg.iter(SVG + "text")
+                  if text.get("data-axis") == "x-value"]
+
+        self.assertEqual(labels, expected)
+
     def test_titles_each_axis(self):
         series = [("potential", [1.0, 0.25])]
         expected = {"x": "mean element size h (m)", "y": "relative error"}

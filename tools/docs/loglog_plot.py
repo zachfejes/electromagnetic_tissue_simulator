@@ -93,6 +93,13 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
             f'<text data-axis="x" data-decade="{decade}" x="{px}" y="{BOTTOM + 20}" '
             f'text-anchor="middle">10<tspan dy="-6" font-size="10">{decade}</tspan></text>'
         )
+    if x_high - x_low == 1:  # one decade: its end labels alone don't place the data
+        for x in x_values:
+            px = point(x, 10.0**y_low)[0]
+            parts.append(
+                f'<text data-axis="x-value" x="{px}" y="{BOTTOM + 20}" text-anchor="middle" '
+                f'fill="{TEXT_SECONDARY}">{x:g}</text>'
+            )
     for decade in range(y_low, y_high + 1):
         py = point(10.0**x_low, 10.0**decade)[1]
         parts.append(f'<line x1="{LEFT}" y1="{py}" x2="{RIGHT}" y2="{py}" class="grid"/>')
