@@ -7,6 +7,8 @@ DATA.csv has a header line of column names, then rows of numbers; lines starting
 comments (the run and commit the numbers came from).
 """
 
+import math
+
 
 def read_series(text):
     """Returns (columns, rows) from CSV text: a header line, then rows of numbers."""
@@ -20,3 +22,32 @@ def read_series(text):
             raise ValueError(f"line {number}: {len(fields)} fields, expected {len(columns)}")
         rows.append([float(field) for field in fields])
     return columns, rows
+
+
+WIDTH, HEIGHT = 640, 400
+LEFT, RIGHT, TOP, BOTTOM = 80, 480, 30, 340  # the plot area, in SVG units
+
+
+def decades(values):
+    """The whole decades [low, high] of log10 that enclose `values`, at least one apart."""
+    low = math.floor(min(math.log10(value) for value in values))
+    high = math.ceil(max(math.log10(value) for value in values))
+    return low, max(high, low + 1)
+
+
+def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
+    """Returns an SVG document plotting each (name, values) series against x_values."""
+    x_low, x_high = decades(x_values)
+    y_low, y_high = decades([value for _, values in series for value in values])
+
+    def point(x, y):
+        px = LEFT + (math.log10(x) - x_low) / (x_high - x_low) * (RIGHT - LEFT)
+        py = BOTTOM - (math.log10(y) - y_low) / (y_high - y_low) * (BOTTOM - TOP)
+        return round(px, 1), round(py, 1)
+
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}">']
+    for name, values in series:
+        points = " ".join("{},{}".format(*point(x, y)) for x, y in zip(x_values, values))
+        parts.append(f'<polyline data-series="{name}" points="{points}" fill="none"/>')
+    parts.append("</svg>")
+    return "\n".join(parts)

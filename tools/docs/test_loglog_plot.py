@@ -1,8 +1,18 @@
 """Tests for loglog_plot.py. Run with: python3 -m unittest discover -s tools/docs"""
 
 import unittest
+import xml.etree.ElementTree as ET
 
-from loglog_plot import read_series
+from loglog_plot import log_log_svg, read_series
+
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def series_line(svg_text, name):
+    for line in ET.fromstring(svg_text).iter(SVG + "polyline"):
+        if line.get("data-series") == name:
+            return line
+    return None
 
 
 class ReadSeriesAcceptedInputs(unittest.TestCase):
@@ -23,6 +33,20 @@ class ReadSeriesRejectedInputs(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "line 3: 1 fields, expected 2"):
             read_series(text)
+
+
+class LogLogSvgSeries(unittest.TestCase):
+    def test_maps_each_series_onto_decades_left_to_right_and_bottom_to_top(self):
+        # x spans the decade [1, 10] and y the decades [1, 100]: the plot area runs from
+        # (80, 340) at the bottom left to (480, 30) at the top right.
+        x_values = [1.0, 10.0]
+        series = [("potential", [1.0, 100.0])]
+        expected_points = "80.0,340.0 480.0,30.0"
+
+        line = series_line(log_log_svg(x_values, series), "potential")
+
+        self.assertIsNotNone(line)
+        self.assertEqual(line.get("points"), expected_points)
 
 
 if __name__ == "__main__":
