@@ -103,6 +103,12 @@ class LogLogSvgRejectedInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "series gap: every value must be positive"):
             log_log_svg([1.0, 2.0], series)
 
+    def test_rejects_a_fifth_series_rather_than_reuse_a_colour(self):
+        series = [(f"s{index}", [1.0, 0.5]) for index in range(5)]
+
+        with self.assertRaisesRegex(ValueError, "at most 4 series, got 5"):
+            log_log_svg([1.0, 2.0], series)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -59,6 +59,8 @@ def reference_line(x_values, values, order):
 
 def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
     """Returns an SVG document plotting each (name, values) series against x_values."""
+    if len(series) > len(SERIES_COLOURS):
+        raise ValueError(f"at most {len(SERIES_COLOURS)} series, got {len(series)}")
     for name, values in [("x", x_values)] + list(series):
         if any(value <= 0 for value in values):
             raise ValueError(f"series {name}: every value must be positive on a log scale")
