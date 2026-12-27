@@ -95,6 +95,17 @@ class LogLogSvgReferenceSlopes(unittest.TestCase):
             self.assertAlmostEqual(float(lines[0].get(attribute)), value, places=1)
         self.assertIsNotNone(lines[0].get("stroke-dasharray"))
 
+    def test_names_each_reference_line_by_its_order(self):
+        series = [("potential", [1.0, 0.25]), ("field", [1.0, 0.5])]
+        expected = ["order 2", "order 1"]
+
+        svg = ET.fromstring(
+            log_log_svg([2.0, 1.0], series, slopes=[(2.0, "potential"), (1.0, "field")])
+        )
+        names = [text.text for text in svg.iter(SVG + "text") if text.get("data-slope")]
+
+        self.assertEqual(names, expected)
+
 
 class LogLogSvgRejectedInputs(unittest.TestCase):
     def test_rejects_a_series_with_a_value_that_is_not_positive_naming_it(self):

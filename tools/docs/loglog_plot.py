@@ -121,5 +121,9 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
             f'<line data-slope="{order:g}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
             'class="reference" stroke-dasharray="6 4"/>'
         )
+        parts.append(
+            f'<text data-slope="{order:g}" x="{x2 + 6}" y="{y2 + 4}" fill="{TEXT_SECONDARY}" '
+            f'font-size="11">order {order:g}</text>'
+        )
     parts.append("</svg>")
     return "\n".join(parts)
