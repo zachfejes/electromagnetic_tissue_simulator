@@ -155,6 +155,8 @@ def main(argv):
     columns, rows = read_series(Path(arguments.data).read_text())
 
     def column(name):
+        if name not in columns:
+            raise ValueError(f"column {name} is not in the table ({', '.join(columns)})")
         return [row[columns.index(name)] for row in rows]
 
     series = [(name, column(name)) for name in arguments.y.split(",")]

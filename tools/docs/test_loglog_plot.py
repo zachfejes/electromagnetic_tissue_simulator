@@ -150,6 +150,14 @@ class CommandLine(unittest.TestCase):
         drawn = [line.get("data-series") for line in svg.iter(SVG + "polyline")]
         self.assertEqual(drawn, expected_series)
 
+    def test_rejects_a_column_the_table_lacks_naming_the_columns_it_has(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory, "study.csv")
+            data.write_text("h,potential\n2e-4,0.04\n1e-4,0.01\n")
+
+            with self.assertRaisesRegex(ValueError, r"column fieldd is not in the table \(h, potential\)"):
+                main([str(data), str(Path(directory, "out.svg")), "--x", "h", "--y", "fieldd"])
+
 
 if __name__ == "__main__":
     unittest.main()
