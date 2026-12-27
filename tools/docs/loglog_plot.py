@@ -24,6 +24,16 @@ def read_series(text):
     return columns, rows
 
 
+# The dataviz skill's validated categorical slots 1 to 4, in fixed order (light mode), and its
+# text and grid inks. Four slots at most: a fifth series is never a generated colour.
+SERIES_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+TEXT_PRIMARY, TEXT_SECONDARY, GRID, SURFACE = "#191919", "#666666", "#e5e5e5", "#ffffff"
+STYLE = (
+    f"<style>text {{ font-family: sans-serif; font-size: 13px; fill: {TEXT_PRIMARY}; }} "
+    f".grid {{ stroke: {GRID}; stroke-width: 1; }} "
+    f".reference {{ stroke: {TEXT_SECONDARY}; stroke-width: 1.5; }}</style>"
+)
+
 WIDTH, HEIGHT = 640, 400
 LEFT, RIGHT, TOP, BOTTOM = 80, 480, 30, 340  # the plot area, in SVG units
 
@@ -64,7 +74,12 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
         py = BOTTOM - (math.log10(y) - y_low) / (y_high - y_low) * (BOTTOM - TOP)
         return round(px, 1), round(py, 1)
 
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}">']
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
+        f'viewBox="0 0 {WIDTH} {HEIGHT}">',
+        STYLE,
+        f'<rect width="{WIDTH}" height="{HEIGHT}" fill="{SURFACE}"/>',
+    ]
     for decade in range(x_low, x_high + 1):
         px = point(10.0**decade, 10.0**y_low)[0]
         parts.append(f'<line x1="{px}" y1="{TOP}" x2="{px}" y2="{BOTTOM}" class="grid"/>')
@@ -79,14 +94,30 @@ def log_log_svg(x_values, series, slopes=(), x_label="", y_label=""):
             f'<text data-axis="y" data-decade="{decade}" x="{LEFT - 8}" y="{py + 4}" '
             f'text-anchor="end">10<tspan dy="-6" font-size="10">{decade}</tspan></text>'
         )
-    for name, values in series:
-        points = " ".join("{},{}".format(*point(x, y)) for x, y in zip(x_values, values))
-        parts.append(f'<polyline data-series="{name}" points="{points}" fill="none"/>')
+    for index, (name, values) in enumerate(series):
+        colour = SERIES_COLOURS[index]
+        coordinates = [point(x, y) for x, y in zip(x_values, values)]
+        points = " ".join(f"{px},{py}" for px, py in coordinates)
+        parts.append(
+            f'<polyline data-series="{name}" points="{points}" fill="none" stroke="{colour}" '
+            'stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+        )
+        for px, py in coordinates:
+            parts.append(
+                f'<circle cx="{px}" cy="{py}" r="4" fill="{colour}" stroke="{SURFACE}" '
+                'stroke-width="2"/>'
+            )
+        legend_y = TOP + 10 + 22 * index
+        parts.append(
+            f'<line x1="{RIGHT + 24}" y1="{legend_y}" x2="{RIGHT + 48}" y2="{legend_y}" '
+            f'stroke="{colour}" stroke-width="2"/>'
+        )
+        parts.append(f'<text data-legend="1" x="{RIGHT + 56}" y="{legend_y + 4}">{name}</text>')
     for start, end, order in references:
         (x1, y1), (x2, y2) = point(*start), point(*end)
         parts.append(
             f'<line data-slope="{order:g}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
-            'stroke-dasharray="6 4"/>'
+            'class="reference" stroke-dasharray="6 4"/>'
         )
     parts.append("</svg>")
     return "\n".join(parts)

@@ -49,6 +49,21 @@ class LogLogSvgSeries(unittest.TestCase):
         self.assertEqual(line.get("points"), expected_points)
 
 
+class LogLogSvgLegend(unittest.TestCase):
+    def test_names_each_series_in_order_with_its_colour_slot(self):
+        series = [("potential", [1.0, 0.25]), ("field", [1.0, 0.5])]
+        expected_names = ["potential", "field"]
+        expected_strokes = ["#257de0", "#f47230"]  # categorical slots 1 and 2 (dataviz palette)
+
+        svg_text = log_log_svg([2.0, 1.0], series)
+        svg = ET.fromstring(svg_text)
+        names = [text.text for text in svg.iter(SVG + "text") if text.get("data-legend")]
+        strokes = [series_line(svg_text, name).get("stroke") for name in expected_names]
+
+        self.assertEqual(names, expected_names)
+        self.assertEqual(strokes, expected_strokes)
+
+
 class LogLogSvgAxes(unittest.TestCase):
     def test_labels_every_decade_on_both_axes(self):
         x_values = [1.0, 10.0]
