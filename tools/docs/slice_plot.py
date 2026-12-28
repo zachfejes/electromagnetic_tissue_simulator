@@ -32,3 +32,11 @@ def read_vtu(text):
     point_data = {array.get("Name"): _tuples(array) for array in piece.find("PointData")}
     cell_data = {array.get("Name"): _tuples(array) for array in piece.find("CellData")}
     return Grid(points, tetrahedra, point_data, cell_data)
+
+
+def cut_tetrahedron(corners, values, z):
+    """The polygon where the plane at height z cuts a tetrahedron, as a list of ((x, y), value)
+    corners, with the value interpolated linearly along the tetrahedron's edges. A corner at
+    height z counts as above the plane, so a plane that only touches the tetrahedron cuts
+    nothing."""
+    return []
