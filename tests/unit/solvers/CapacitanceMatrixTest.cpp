@@ -59,8 +59,8 @@ constexpr double EXACT_CAPACITANCE_TOLERANCE = 1e-12;
 
 // The tilted parallel-plate capacitor of ElectrostaticSolverTest's charge tests: plate area
 // A = 4 mm × 5 mm, gap L = 3 mm, εᵣ with principal value εₙₙ = 5 along the plate normal, and
-// natural sides, so C = ε₀ εₙₙ A / L exactly (Jackson, Classical Electrodynamics, §1.11 [from
-// memory]).
+// natural sides, so C = ε₀ εₙₙ A / L exactly: the field is uniform, E = V / L along the normal n,
+// the plate's charge is Q = D · n A = ε₀ εₙₙ (V / L) A, and C = Q / V.
 const double PLATE_CAPACITANCE = ets::VACUUM_PERMITTIVITY * 5.0 * (0.004 * 0.005) / 0.003; // F
 
 MaterialAssignment plateMaterials(const TetrahedralMesh &mesh) {
@@ -214,11 +214,16 @@ TEST(CapacitanceMatrix, GivesTheChargesAndEnergyOfASolveAtArbitraryVoltages) {
 
 TEST(CapacitanceMatrix, GivesASymmetricMatrixWithPositiveDiagonalAndNegativeCoupling) {
   // Properties every Maxwell capacitance matrix has (its coefficients are defined in Jackson,
-  // Classical Electrodynamics, 3rd ed., §1.11, eq. 1.61; the properties [from memory]):
-  // it is symmetric; a terminal driven positive carries positive charge (C_ii > 0) and induces
-  // negative charge on every other terminal (C_ij < 0). Here no surface is a grounded reference,
-  // so every flux line ends on a terminal and each column sums to zero. Each column comes from its
-  // own solve, so symmetry is a check on the solves, not a property of the construction.
+  // Classical Electrodynamics, 3rd ed., §1.11, eq. 1.61): it is symmetric; a terminal driven
+  // positive carries positive charge (C_ii > 0) and induces negative charge on every other
+  // terminal (C_ij < 0). Why, with φ_j the potential when terminal j is at 1 V and the rest at
+  // 0 V: C_ij = ∫ ε₀εᵣ ∇φ_i · ∇φ_j dV (Green's identity, the charge being the flux of D), which
+  // is symmetric in i and j because εᵣ is, and positive for i = j; and φ_j lies between 0 and 1
+  // (the maximum principle), so at terminal i, where φ_j is at its minimum 0, D points out of
+  // the dielectric into the terminal and its charge is negative. Here no surface is a grounded
+  // reference, so every flux line ends on a terminal and each column sums to zero. Each column
+  // comes from its own solve, so symmetry is a check on the solves, not a property of the
+  // construction.
   const TetrahedralMesh mesh = threeTerminalMesh();
   const std::vector<std::string> terminals{"topRight", "zmin", "topLeft"};
 

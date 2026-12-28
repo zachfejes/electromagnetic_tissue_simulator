@@ -48,7 +48,7 @@ constexpr double LENGTH = 2.0e-3;
 constexpr double RELATIVE_PERMITTIVITY = 3.0;
 /// Potential of the inner cylinder, in V: not 1, so a lost V shows in φ, E, Q and W.
 constexpr double VOLTAGE = 2.5;
-/// ε₀, in F/m (CODATA 2022 [from memory]), written here rather than taken from the library so the
+/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the
 /// exact solution shares nothing with the code under test.
 constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 

@@ -25,7 +25,8 @@ which gives εr = Re ε̂ and σ = −ωε₀ Im ε̂.
 
 All checks were run with a short Python script that reads the workbook.
 
-- **Model parameters.** The Cole-Cole parameters for all nine tissue models (dry skin, fat, tendon, cortical bone, cancellous bone, dura, CSF, grey matter, white matter) match Gabriel's published values (Gabriel, Lau & Gabriel 1996, Part III) [from memory: compared with remembered values, not with the paper; D-170].
+- **Model parameters.** The Cole-Cole parameters of seven of the nine tissue models (dry skin, fat, tendon, cortical bone, cancellous bone, grey matter, white matter) match Table 1 of Gabriel, Lau & Gabriel (1996, Part III, p. 2291) to the table's rounding; the workbook's fat is Gabriel's "fat (not infiltrated)". Dura and CSF are not in Part III. All nine, dura and CSF included, match Appendix C of Gabriel's final report (*Compilation of the dielectric properties of body tissues at RF and microwave frequencies*, February 1996), in all fourteen parameters to the report's four printed figures. That report also explains the workbook's extra digits (τ₁ = 7.958 ps where Part III prints 7.96) and its dry-skin α₃ = α₄ = 0.2, which Part III leaves blank (both terms have Δε = 0, so neither matters). The workbook's other Gabriel report of 1996, the interim one (AL/OE-TR-1996-0004), has neither dura nor CSF as a four-term model. (Re-checked against the paper and the reports on 2026-12-28; the first check, on 2026-12-15, compared all nine with remembered values, D-170.)
+- **Low-frequency column.** The seven values the workbook takes from McCann et al. (2019) match the paper's weighted means (abstract and Table 3, p. 832): scalp 0.41, outer compact bone 0.005, spongiform bone 0.048, inner compact bone 0.007, CSF 1.71, grey matter 0.47 and white matter 0.22 S/m. (For the spongiform layer the paper's Table 3 gives 0.0497 and its abstract 0.048; the workbook uses the abstract's.) The fat, tendon and dura values (0.04, 0.3 and 0.5 S/m) match Table 1 of Gabriel's final report, *Estimates of the conductivity of body tissues below 100 Hz at body temperature* (report p. 14), which the workbook cites as "Gabriel 1996, Table 1 (<100 Hz)". The report calls them estimates "from this study mitigated by literature values" (p. 13), and warns that its own measurements below 1 kHz may be undercorrected for electrode polarisation by up to a factor of two (p. 6).
 - **RF columns.** εr and σ were recomputed independently from those parameters at 1 MHz, 128 MHz, 900 MHz and 2.45 GHz for every layer. Every value agrees with the Layers sheet to within 2%, a difference consistent with rounding. The largest deviations are 1.8% for skin and 1.5% for cortical bone.
 - **Thermal arithmetic.** The perfusion conversion for the galea and pericranium (4830 W/m³/°C, which gives 63 mL/min/kg) and the metabolic heat for bone and brain (W/kg × ρ) are correct.
 - **Constant.** The calculator uses the CODATA 2018 value ε₀ = 8.8541878128 × 10⁻¹² F/m; the library uses CODATA 2022 (D-119). The relative difference, 7 × 10⁻¹⁰, is negligible.
@@ -81,7 +82,7 @@ The quasi-static approximation needs the model to be much smaller than the wavel
 
 ### 2. The two data sources disagree at low frequency
 
-The low-frequency column mostly comes from a meta-analysis of measurements (McCann et al. 2019 [secondary, via the workbook]). The RF columns come from the Gabriel model. They disagree strongly:
+The low-frequency column mostly comes from a meta-analysis of measurements (McCann et al. 2019, Table 3). The RF columns come from the Gabriel model. They disagree strongly:
 
 | Layer | Low-freq column (S/m) | Cole-Cole at 10 Hz (S/m) | Cole-Cole at 1 MHz (S/m) |
 |---|---|---|---|
@@ -91,7 +92,7 @@ The low-frequency column mostly comes from a meta-analysis of measurements (McCa
 | CSF | 1.71 | 2.0 | 2.0 |
 | Cortical bone (outer table) | 0.005 | 0.020 | 0.024 |
 
-The workbook acknowledges this: Gabriel's model is least reliable below about 1 MHz, so it uses measured values for DC to a few kHz. That choice is reasonable, but:
+The workbook acknowledges this. Gabriel et al. say their model "can be used with confidence for frequencies above 1 MHz" and with caution below (Part III, p. 2292), so the workbook uses measured values for DC to about 1 kHz, the range McCann's meta-analysis covers (0 to 1005 Hz, p. 832). That choice is reasonable, but:
 - **Don't combine the two sources in one frequency table.** Grey matter would fall from 0.47 S/m to 0.163 S/m as frequency rises, while the conductivity of real tissue rises with frequency through each dispersion.
 - **Pick one source for each frequency regime:**
   - measured constants for DC to about 1 kHz;
@@ -100,7 +101,7 @@ The workbook acknowledges this: Gabriel's model is least reliable below about 1 
 
 ### 3. The layered scalp is about 6× too resistive
 
-The low-frequency σ for "skin" (0.41 S/m) is McCann's whole-scalp value: skin, subcutis and galea measured together. The other scalp layers then get their own surrogate values on top. Treating the five scalp layers as resistors in series, which is the path current takes through the scalp, the effective conductivity is
+The low-frequency σ for "skin" (0.41 S/m) is McCann's scalp value, the weighted mean for the whole scalp compartment, which McCann et al. define as skin, fat and muscle (p. 827), measured together. The other scalp layers then get their own surrogate values on top. Treating the five scalp layers as resistors in series, which is the path current takes through the scalp, the effective conductivity is
 
 σ_eff = Σ tᵢ / Σ (tᵢ / σᵢ) = 5.6 mm / 82.1 mm·m/S ≈ 0.068 S/m,
 
@@ -115,7 +116,7 @@ The skull is consistent: the outer table, diploë and inner table in series give
 White matter, skull, galea and dura are flagged as anisotropic, but every value is an isotropic average.
 - **In a flat layered slab**, the skull's anisotropy (conduction along the bone versus through it) has fixed directions. A global-frame tensor can represent it (D-122).
 - **In a real head** the directions vary from element to element: the skull curves, and white-matter fibre tracts come from diffusion MRI. That needs anisotropy oriented per element (open question **Per-element anisotropy**).
-- **The workbook would also need anisotropy ratios.** About 10:1 (along to across) is commonly used in head models for white matter and for skull (tangential to radial). For white matter, Tuch et al. (2001, p. 11697, reviewed in full) report conductivity anisotropy "on the order of ten", citing Nicholson (1965) [secondary, via Tuch]; the skull figure hasn't been checked against a source (D-171).
+- **The workbook would also need anisotropy ratios.** About 10:1 (along to across) is commonly used in head models for white matter and for skull (tangential to radial). For white matter, Tuch et al. (2001, p. 11697, reviewed in full) report conductivity anisotropy "on the order of ten", citing Nicholson (1965) [secondary, via Tuch]; the skull figure hasn't been checked against a source (D-171). McCann et al.'s pooled weighted means for white matter perpendicular and parallel to the fibres are nearly equal (0.12 S/m each, Table 3), but the paper notes they come from different studies and don't measure the anisotropy itself (p. 846).
 
 ### 5. Some layers are too thin to mesh separately
 

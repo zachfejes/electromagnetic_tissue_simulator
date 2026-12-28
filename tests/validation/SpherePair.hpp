@@ -9,7 +9,7 @@
 // coefficients (Maxwell, Treatise, 1891, §173; Smythe, Static and Dynamic Electricity, 1950,
 // §5.08 [both secondary, via Lekner]; as given by J. Lekner, Electrostatics of two charged
 // conducting spheres, Proc. R. Soc. A 468 (2012), doi:10.1098/rspa.2012.0133, eqs 1.4 and 1.5
-// [partly read: the first six PDF pages, which hold them], in Gaussian units, where they have the
+// (p. 2), in Gaussian units (p. 12), where they have the
 // dimension of length; in SI each is multiplied by 4π ε₀)
 //
 //   C_aa = a b sinh U Σ_{n≥0} [a sinh nU + b sinh (n+1)U]⁻¹,
@@ -71,7 +71,7 @@ constexpr double CENTRE_SEPARATION = 4.0e-3;
 /// The potential difference V between the spheres, in V: the octant's sphere is at V/2, its
 /// mirror at −V/2. Not 1, so a lost V shows in C.
 constexpr double VOLTAGE = 2.5;
-/// ε₀, in F/m (CODATA 2022 [from memory]), written here rather than taken from the library so the
+/// ε₀, in F/m (CODATA 2022), written here rather than taken from the library so the
 /// exact solution shares nothing with the code under test.
 constexpr double VACUUM_PERMITTIVITY = 8.8541878188e-12;
 /// The full pair has this many copies of the octant's sphere surface (D-165 (b)).

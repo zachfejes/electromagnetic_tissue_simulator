@@ -475,12 +475,13 @@ TetrahedralMesh withInteriorSurface(const TetrahedralMesh &mesh, const std::stri
 
 TEST(ElectrostaticSolver, GivesEachPlateOfAParallelPlateCapacitorItsCharge) {
   // The patch test with Natural side faces: a parallel-plate capacitor with a uniform field and no
-  // fringe, so its capacitance is exactly C = ε₀ εₙₙ A / L (Jackson, Classical Electrodynamics,
-  // §1.11 [from memory]), with plate area A = 4 mm × 5 mm, thickness L = 3 mm and εₙₙ = 5 the
-  // permittivity's principal value along the plate normal. With 1.5 V on the bottom plate and −0.5
-  // V on the top one, the bottom plate carries Q = C × 2 V and the top one −Q. Natural surfaces
-  // carry no charge and have no entry. Neither plate is at 1 V or 0 V, so a charge read as a
-  // capacitance, or one that assumes a grounded plate, would show.
+  // fringe, so its capacitance is exactly C = ε₀ εₙₙ A / L (the field is uniform, E = V / L along
+  // the normal n, and the plate's charge is Q = D · n A = ε₀ εₙₙ (V / L) A), with plate area A = 4
+  // mm × 5 mm, thickness L = 3 mm and εₙₙ = 5 the permittivity's principal value along the plate
+  // normal. With 1.5 V on the bottom plate and −0.5 V on the top one, the bottom plate carries Q =
+  // C × 2 V and the top one −Q. Natural surfaces carry no charge and have no entry. Neither plate
+  // is at 1 V or 0 V, so a charge read as a capacitance, or one that assumes a grounded plate,
+  // would show.
   const Matrix3 r = rotation(TILT_AXIS, TILT_ANGLE);
   const TetrahedralMesh mesh = tiltedBox();
   const MaterialAssignment materials(mesh,
