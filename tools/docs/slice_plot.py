@@ -206,20 +206,40 @@ def _axes(frame, tick, axis_unit, title):
     return parts
 
 
+def _colour_bar(frame, scale):
+    """The scale's colour bar in the right margin, low at the bottom, with three ticks."""
+    low, high, label = scale
+    left, width, segments = LEFT + PLOT_WIDTH + 24, 16, 48
+    parts = []
+    for index in range(segments):
+        y = TOP + frame.height * (segments - 1 - index) / segments
+        colour = ramp_colour(low + (high - low) * index / (segments - 1), low, high)
+        parts.append(f'<rect class="bar" x="{left}" y="{y:.1f}" width="{width}" '
+                     f'height="{frame.height / segments + 0.5:.1f}" fill="{colour}"/>')
+    for value in (low, (low + high) / 2, high):
+        py = TOP + frame.height * (high - value) / (high - low)
+        parts.append(f'<text class="bar-tick" data-y="{py:.1f}" x="{left + width + 6}" '
+                     f'y="{py + 4:.1f}">{value:g}</text>')
+    middle = TOP + frame.height / 2
+    parts.append(f'<text class="bar-label" x="{WIDTH - 12}" y="{middle:.1f}" text-anchor="middle" '
+                 f'transform="rotate(-90 {WIDTH - 12} {middle:.1f})">{label}</text>')
+    return parts
+
+
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", tick=1e-3,
               axis_unit=(1e3, "mm")):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
     with the colour of its mean value on scale = (low, high, label), and a contour line at each
     of levels, arrows (x, y, ux, uy) from arrow_samples, and discs (x, y, radius, label), such as
     the conductors the slice cuts, all clipped to the plot area; then the axes, with tick labels
-    every tick (m) in axis_unit = (factor, name), and the title. Cells wholly outside the window are left out."""
+    every tick (m) in axis_unit = (factor, name), the title, and the scale's colour bar. Cells wholly outside the window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height:.0f}" '
              f'viewBox="0 0 {WIDTH} {height:.0f}">',
              f'<style>text {{ font-family: sans-serif; font-size: 13px; fill: {TEXT_PRIMARY}; }} '
-             f'.tick-x, .tick-y, .axis-title {{ fill: {TEXT_SECONDARY}; }}</style>',
+             f'.tick-x, .tick-y, .axis-title, .bar-tick {{ fill: {TEXT_SECONDARY}; }}</style>',
              f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>',
              f'<clipPath id="plot"><rect x="{LEFT}" y="{TOP}" width="{PLOT_WIDTH}" '
              f'height="{frame.height:.1f}"/></clipPath>',
@@ -261,5 +281,6 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
                      f'text-anchor="middle">{label}</text>')
     parts.append("</g>")
     parts.extend(_axes(frame, tick, axis_unit, title))
+    parts.extend(_colour_bar(frame, scale))
     parts.append("</svg>")
     return "\n".join(parts)

@@ -366,5 +366,24 @@ class SliceSvgAxes(unittest.TestCase):
         self.assertEqual(titles, expected_titles)
 
 
+
+class SliceSvgColourBar(unittest.TestCase):
+    def test_shows_the_ramp_from_low_at_the_bottom_to_high_at_the_top_with_its_label(self):
+        expected_ticks = [("305.0", "0"), ("172.5", "3.5"), ("40.0", "7")]
+        expected_end_fills = ("#cce3fd", "#257de0")
+
+        svg_text = slice_svg([], WINDOW, SCALE)
+        ticks = [(text.get("data-y"), text.text) for text in elements(svg_text, "text", "bar-tick")]
+        segments = elements(svg_text, "rect", "bar")
+        labels = [text.text for text in elements(svg_text, "text", "bar-label")]
+
+        self.assertEqual(ticks, expected_ticks)
+        self.assertGreater(len(segments), 1)
+        lowest = max(segments, key=lambda segment: float(segment.get("y")))
+        highest = min(segments, key=lambda segment: float(segment.get("y")))
+        self.assertEqual((lowest.get("fill"), highest.get("fill")), expected_end_fills)
+        self.assertEqual(labels, ["potential (V)"])
+
+
 if __name__ == "__main__":
     unittest.main()
