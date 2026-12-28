@@ -49,4 +49,9 @@ def cut_tetrahedron(corners, values, z):
                 point = (x1 + fraction * (x2 - x1), y1 + fraction * (y2 - y1))
                 value = values[first] + fraction * (values[second] - values[first])
                 polygon.append((point, value))
+    if len(polygon) == 4:
+        # Two corners on each side: corner 0 and another corner s on one side, t1 < t2 on the
+        # other. The edges come in the order (0, t1), (0, t2), (s, t1), (s, t2); going round the
+        # quadrilateral, consecutive edges share a corner, so the last two swap.
+        polygon[2], polygon[3] = polygon[3], polygon[2]
     return polygon
