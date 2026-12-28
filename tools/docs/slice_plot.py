@@ -329,6 +329,10 @@ def main(argv=None):
     parser.add_argument("--tick", type=float, default=1e-3)
     arguments = parser.parse_args(argv)
     grid = read_vtu(arguments.vtu.read_text())
+    for kind, fields, name in (("point", grid.point_data, arguments.scalar),
+                               ("cell", grid.cell_data, arguments.vector)):
+        if name not in fields:
+            parser.error(f'{arguments.vtu}: no {kind} field "{name}"; it has: {", ".join(fields)}')
     cells = slice_cells(grid, arguments.scalar, arguments.vector, arguments.z)
     arrows = ([] if arguments.arrow_spacing is None
               else arrow_samples(cells, arguments.window, arguments.arrow_spacing))

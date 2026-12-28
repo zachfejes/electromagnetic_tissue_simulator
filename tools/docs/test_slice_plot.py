@@ -1,5 +1,7 @@
 """Tests for slice_plot.py. Run with: python3 -m unittest discover -s tools/docs"""
 
+import contextlib
+import io
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -410,6 +412,26 @@ class MainAcceptedInputs(unittest.TestCase):
                          expected_title)
         self.assertEqual(len(elements(svg_text, "circle", "disc")), 1)
         self.assertGreater(len(elements(svg_text, "line", "arrow")), 0)
+
+
+
+class MainRejectedInputs(unittest.TestCase):
+    def test_rejects_a_field_the_file_lacks_naming_the_fields_it_has(self):
+        cases = [("point field", ["--scalar", "phi"], 'no point field "phi"; it has: potential'),
+                 ("cell field", ["--vector", "E"],
+                  'no cell field "E"; it has: region, electricField')]
+        for name, field_arguments, expected_message in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                vtu, svg = Path(directory, "in.vtu"), Path(directory, "out.svg")
+                vtu.write_text(TWO_TETRAHEDRA_VTU)
+                errors = io.StringIO()
+                with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as caught:
+                    main([str(vtu), str(svg), "--window=0,1,0,1", "--scale=0,1,V"]
+                         + field_arguments)
+
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn(expected_message, errors.getvalue())
+                self.assertFalse(svg.exists())
 
 
 if __name__ == "__main__":
