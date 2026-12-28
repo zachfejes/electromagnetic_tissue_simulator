@@ -297,5 +297,21 @@ class SliceSvgCells(unittest.TestCase):
                          expected_rectangle)
 
 
+
+class SliceSvgContours(unittest.TestCase):
+    def test_draws_one_path_per_level_through_the_cells_it_crosses(self):
+        # The cell's values rise from 0 on its left side to 1 on its right, so level 0.5 runs up
+        # its middle, x = 0.5 (202.5 px); level 3 crosses no cell and draws nothing.
+        rising = [((0.0, 0.0), 0.0), ((1.0, 0.0), 1.0), ((1.0, 1.0), 1.0), ((0.0, 1.0), 0.0)]
+        cells = [(rising, (0.0, 0.0))]
+        expected_levels = ["0.5"]
+        expected_path = "M202.5,305.0L202.5,40.0"
+
+        drawn = elements(slice_svg(cells, WINDOW, SCALE, levels=(0.5, 3.0)), "path", "contour")
+
+        self.assertEqual([path.get("data-level") for path in drawn], expected_levels)
+        self.assertEqual(drawn[0].get("d"), expected_path)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -173,8 +173,8 @@ def _points(frame, corners):
 
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
-    with the colour of its mean value on scale = (low, high, label), clipped to the plot area.
-    Cells wholly outside the window are left out."""
+    with the colour of its mean value on scale = (low, high, label), and a contour line at each
+    of levels, all clipped to the plot area. Cells wholly outside the window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
@@ -194,6 +194,16 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
         # The stroke, in the fill's colour, closes the hairline seams between neighbours.
         parts.append(f'<polygon class="cell" points="{_points(frame, [c for c, _ in polygon])}" '
                      f'fill="{colour}" stroke="{colour}" stroke-width="0.5"/>')
+    for level in levels:
+        moves = []
+        for polygon, _ in cells:
+            segment = contour_segment(polygon, level)
+            if segment is not None:
+                (x1, y1), (x2, y2) = (frame.point(*end) for end in segment)
+                moves.append(f"M{x1:.1f},{y1:.1f}L{x2:.1f},{y2:.1f}")
+        if moves:
+            parts.append(f'<path class="contour" data-level="{level:g}" d="{"".join(moves)}" '
+                         f'fill="none" stroke="{SURFACE}" stroke-width="1"/>')
     parts.append("</g>")
     parts.append("</svg>")
     return "\n".join(parts)
