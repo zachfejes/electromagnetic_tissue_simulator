@@ -68,3 +68,22 @@ def contour_segment(polygon, level):
             fraction = (level - value1) / (value2 - value1)
             ends.append((x1 + fraction * (x2 - x1), y1 + fraction * (y2 - y1)))
     return (ends[0], ends[1]) if ends else None
+
+
+# The dataviz skill's validated sequential blue, steps 100 to 450 (light mode). The darker steps
+# 500 to 700 are left out so that dark ink (arrows, labels) keeps its contrast on every fill.
+RAMP = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0"]
+
+
+def ramp_colour(value, low, high):
+    """The fill colour of value on a scale from low to high: the ramp's steps at equal intervals,
+    blended linearly between them, and held at its ends outside the scale."""
+    position = min(max((value - low) / (high - low), 0.0), 1.0) * (len(RAMP) - 1)
+    step = min(int(position), len(RAMP) - 2)
+    fraction = position - step
+    start, end = RAMP[step], RAMP[step + 1]
+    channels = []
+    for offset in (1, 3, 5):
+        first, second = int(start[offset:offset + 2], 16), int(end[offset:offset + 2], 16)
+        channels.append(round(first + fraction * (second - first)))
+    return "#" + "".join(f"{channel:02x}" for channel in channels)

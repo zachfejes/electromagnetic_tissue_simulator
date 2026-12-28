@@ -2,7 +2,7 @@
 
 import unittest
 
-from slice_plot import contour_segment, cut_tetrahedron, read_vtu
+from slice_plot import contour_segment, cut_tetrahedron, ramp_colour, read_vtu
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -164,6 +164,22 @@ class ContourSegmentCrossing(unittest.TestCase):
 
         self.assertIsNotNone(segment)
         self.assertCountEqual(segment, expected_ends)
+
+
+
+class RampColour(unittest.TestCase):
+    def test_runs_through_the_sequential_blue_steps_and_holds_at_the_ends(self):
+        # The dataviz skill's sequential blue, steps 100 to 450: seven equal intervals, so on a
+        # scale from 0 to 7 each whole number is a step.
+        # A fifth of the way from step 100 (204, 227, 253) to step 150 (182, 213, 248) is
+        # (199.6, 224.2, 252), which rounds to (200, 224, 252).
+        cases = [("lowest", 0.0, "#cce3fd"), ("between steps", 0.2, "#c8e0fc"),
+                 ("step 150", 1.0, "#b6d5f8"),
+                 ("step 300", 4.0, "#6aabf1"), ("highest", 7.0, "#257de0"),
+                 ("below the scale", -2.0, "#cce3fd"), ("above the scale", 9.0, "#257de0")]
+        for name, value, expected in cases:
+            with self.subTest(name):
+                self.assertEqual(ramp_colour(value, 0.0, 7.0), expected)
 
 
 if __name__ == "__main__":
