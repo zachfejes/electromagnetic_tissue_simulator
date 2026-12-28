@@ -1,0 +1,31 @@
+"""Draws a plane slice of an electrostatic solution as SVG, using only the standard library.
+
+Reads an ASCII .vtu written by ets::writeVtu, cuts every tetrahedron at a plane z = constant,
+and draws the scalar point field (the potential) as filled colour, with equipotential lines and
+arrows along the vector cell field (E) projected onto the plane (D-173).
+"""
+
+import xml.etree.ElementTree as ET
+from collections import namedtuple
+
+Grid = namedtuple("Grid", "points tetrahedra point_data cell_data")
+
+
+def _tuples(array):
+    """The values of a DataArray, grouped into tuples of its NumberOfComponents."""
+    components = int(array.get("NumberOfComponents", "1"))
+    values = [float(value) for value in array.text.split()]
+    return [tuple(values[i:i + components]) for i in range(0, len(values), components)]
+
+
+def read_vtu(text):
+    """Returns the Grid of an ASCII .vtu file's text: points (x, y, z), tetrahedra (four point
+    indices each), and the point and cell fields by name, each a list of tuples."""
+    piece = ET.fromstring(text).find("UnstructuredGrid/Piece")
+    points = _tuples(piece.find("Points/DataArray"))
+    cells = {array.get("Name"): array for array in piece.find("Cells")}
+    connectivity = [int(value) for value in cells["connectivity"].text.split()]
+    tetrahedra = [tuple(connectivity[i:i + 4]) for i in range(0, len(connectivity), 4)]
+    point_data = {array.get("Name"): _tuples(array) for array in piece.find("PointData")}
+    cell_data = {array.get("Name"): _tuples(array) for array in piece.find("CellData")}
+    return Grid(points, tetrahedra, point_data, cell_data)
