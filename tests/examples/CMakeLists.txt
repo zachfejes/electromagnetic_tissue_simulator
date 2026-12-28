@@ -8,9 +8,13 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 # its capacitance matrix and field checked against the exact open-space values.
 ets_add_gmsh_mesh(${PROJECT_SOURCE_DIR}/examples/two-spheres/two-spheres.geo TARGETS ets_example_two_spheres)
 set(two_spheres_output ${CMAKE_CURRENT_BINARY_DIR}/output/two-spheres)
+# The run starts from an empty directory, so a file an earlier run left can't pass for this one's.
+add_test(NAME TwoSpheresExample.Clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${two_spheres_output})
+set_tests_properties(TwoSpheresExample.Clean PROPERTIES FIXTURES_SETUP two_spheres_clean LABELS integration)
 add_test(NAME TwoSpheresExample.Run
          COMMAND ets_example_two_spheres ${PROJECT_BINARY_DIR}/meshes/two-spheres.msh ${two_spheres_output})
-set_tests_properties(TwoSpheresExample.Run PROPERTIES FIXTURES_SETUP two_spheres_output LABELS integration)
+set_tests_properties(TwoSpheresExample.Run PROPERTIES FIXTURES_REQUIRED two_spheres_clean
+                                                     FIXTURES_SETUP two_spheres_output LABELS integration)
 add_test(NAME TwoSpheresExample.Check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_two_spheres.py)
 set_tests_properties(
   TwoSpheresExample.Check
