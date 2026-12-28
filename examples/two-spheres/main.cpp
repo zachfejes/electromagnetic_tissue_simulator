@@ -22,11 +22,13 @@
 #include "ets/solvers/SurfaceCondition.hpp"
 
 #include <array>
+#include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <span>
 #include <string>
 
 namespace {
@@ -51,8 +53,7 @@ void run(const std::filesystem::path &meshFile, const std::filesystem::path &out
   // other sphere at 0 V, and the box grounded throughout.
   const std::array<std::string, 2> spheres{"large-sphere", "small-sphere"};
   const std::map<std::string, SurfaceCondition> box{{"box", FixedPotential{.voltage = 0.0}}};
-  const CapacitanceMatrix capacitance =
-      capacitanceMatrix(mesh, materials, statics, spheres, box);
+  const CapacitanceMatrix capacitance = capacitanceMatrix(mesh, materials, statics, spheres, box);
 
   std::filesystem::create_directories(output);
   std::ofstream csv(output / "capacitance.csv");
@@ -78,8 +79,7 @@ void run(const std::filesystem::path &meshFile, const std::filesystem::path &out
       {"large-sphere", FixedPotential{.voltage = 1.0}},
       {"small-sphere", FixedPotential{.voltage = 0.0}},
       {"box", FixedPotential{.voltage = 0.0}}};
-  const ElectrostaticSolution solution =
-      solveElectrostatics(mesh, materials, statics, conditions);
+  const ElectrostaticSolution solution = solveElectrostatics(mesh, materials, statics, conditions);
   std::cout << "With the large sphere at +1 V and the small one at 0 V:\n"
             << "  charge on the large sphere (C): " << solution.surfaceCharges.at("large-sphere")
             << "\n  charge on the small sphere (C): " << solution.surfaceCharges.at("small-sphere")
@@ -93,12 +93,13 @@ void run(const std::filesystem::path &meshFile, const std::filesystem::path &out
 } // namespace
 
 int main(int argc, char *argv[]) {
-  if (argc != 3) {
+  const std::span<char *> arguments(argv, static_cast<std::size_t>(argc));
+  if (arguments.size() != 3) {
     std::cerr << "usage: ets_example_two_spheres MESH.msh OUTPUT_DIRECTORY\n";
     return 2;
   }
   try {
-    run(argv[1], argv[2]);
+    run(arguments[1], arguments[2]);
   } catch (const std::exception &error) {
     std::cerr << "ets_example_two_spheres: " << error.what() << '\n';
     return 1;
