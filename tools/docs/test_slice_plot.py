@@ -2,7 +2,7 @@
 
 import unittest
 
-from slice_plot import contour_segment, cut_tetrahedron, ramp_colour, read_vtu
+from slice_plot import contour_segment, cut_tetrahedron, ramp_colour, read_vtu, slice_cells
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -180,6 +180,32 @@ class RampColour(unittest.TestCase):
         for name, value, expected in cases:
             with self.subTest(name):
                 self.assertEqual(ramp_colour(value, 0.0, 7.0), expected)
+
+
+
+class SliceCells(unittest.TestCase):
+    def test_pairs_each_crossed_tetrahedrons_cut_with_its_vector_in_the_plane(self):
+        # At z = 0.5 the first tetrahedron (one corner above) gives a triangle, the second (two
+        # corners above) a quadrilateral; each carries the x and y of its cell's field.
+        expected_corner_counts = [3, 4]
+        expected_vectors = [(1.0, 0.0), (0.0, 3e-7)]
+
+        cells = slice_cells(read_vtu(TWO_TETRAHEDRA_VTU), "potential", "electricField", 0.5)
+
+        self.assertEqual([len(polygon) for polygon, _ in cells], expected_corner_counts)
+        self.assertEqual([vector for _, vector in cells], expected_vectors)
+
+    def test_interpolates_the_named_scalar_point_field(self):
+        # The first tetrahedron's corners below the plane have potentials 0, 0.5 and -1.25, the
+        # one above 0.001; the plane is half way up each edge.
+        expected_values = [0.0005, 0.2505, -0.6245]
+
+        cells = slice_cells(read_vtu(TWO_TETRAHEDRA_VTU), "potential", "electricField", 0.5)
+
+        self.assertEqual(len(cells), 2)
+        polygon, _ = cells[0]
+        for value, expected in zip(sorted(value for _, value in polygon), sorted(expected_values)):
+            self.assertAlmostEqual(value, expected, places=12)
 
 
 if __name__ == "__main__":

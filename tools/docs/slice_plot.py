@@ -87,3 +87,18 @@ def ramp_colour(value, low, high):
         first, second = int(start[offset:offset + 2], 16), int(end[offset:offset + 2], 16)
         channels.append(round(first + fraction * (second - first)))
     return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+
+def slice_cells(grid, scalar, vector, z):
+    """The cut of every tetrahedron of grid that the plane at height z crosses, as a list of
+    (polygon, (vx, vy)): the polygon from cut_tetrahedron with the named scalar point field's
+    values, and the x and y of the named vector cell field, constant over the tetrahedron."""
+    values = [value[0] for value in grid.point_data[scalar]]
+    vectors = grid.cell_data[vector]
+    cells = []
+    for index, tetrahedron in enumerate(grid.tetrahedra):
+        corners = [grid.points[point] for point in tetrahedron]
+        polygon = cut_tetrahedron(corners, [values[point] for point in tetrahedron], z)
+        if polygon:
+            cells.append((polygon, vectors[index][:2]))
+    return cells
