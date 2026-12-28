@@ -153,5 +153,18 @@ class ContourSegmentMissing(unittest.TestCase):
                 self.assertIsNone(contour_segment(TRIANGLE, level))
 
 
+
+class ContourSegmentCrossing(unittest.TestCase):
+    def test_joins_the_points_where_the_level_crosses_two_edges(self):
+        # Value 1 is half way along the edge from 0 to 2, and a quarter of the way along the edge
+        # from 0 to 4; the edge from 2 to 4 lies wholly above it.
+        expected_ends = [(1.0, 0.0), (0.0, 0.5)]
+
+        segment = contour_segment(TRIANGLE, 1.0)
+
+        self.assertIsNotNone(segment)
+        self.assertCountEqual(segment, expected_ends)
+
+
 if __name__ == "__main__":
     unittest.main()

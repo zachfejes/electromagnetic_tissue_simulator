@@ -61,4 +61,10 @@ def contour_segment(polygon, level):
     """The segment ((x1, y1), (x2, y2)) of the line value = level across a polygon from
     cut_tetrahedron, or None if the level misses it. The value is linear over the polygon, so the
     line crosses it at most once. As in the cut, a corner at the level counts as above it."""
-    return None
+    ends = []
+    for index, ((x1, y1), value1) in enumerate(polygon):
+        (x2, y2), value2 = polygon[(index + 1) % len(polygon)]
+        if (value1 >= level) != (value2 >= level):
+            fraction = (level - value1) / (value2 - value1)
+            ends.append((x1 + fraction * (x2 - x1), y1 + fraction * (y2 - y1)))
+    return (ends[0], ends[1]) if ends else None
