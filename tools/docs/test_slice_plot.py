@@ -313,5 +313,20 @@ class SliceSvgContours(unittest.TestCase):
         self.assertEqual(drawn[0].get("d"), expected_path)
 
 
+
+class SliceSvgArrows(unittest.TestCase):
+    def test_draws_each_arrow_14_px_long_centred_on_its_point_with_its_head_forward(self):
+        # Both arrows are at (0.5, 0.5), 202.5 px across and 172.5 px down; one points along x,
+        # the other along y, which is up the page.
+        arrows = [(0.5, 0.5, 1.0, 0.0), (0.5, 0.5, 0.0, 1.0)]
+        expected_ends = [("195.5", "172.5", "209.5", "172.5"), ("202.5", "179.5", "202.5", "165.5")]
+
+        drawn = elements(slice_svg([], WINDOW, SCALE, arrows=arrows), "line", "arrow")
+
+        self.assertEqual([(line.get("x1"), line.get("y1"), line.get("x2"), line.get("y2"))
+                          for line in drawn], expected_ends)
+        self.assertTrue(all(line.get("marker-end") == "url(#head)" for line in drawn))
+
+
 if __name__ == "__main__":
     unittest.main()

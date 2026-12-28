@@ -151,6 +151,8 @@ def arrow_samples(cells, window, spacing):
 # the axes (left and bottom) and the colour bar (right); its height follows the window's shape.
 WIDTH, LEFT, RIGHT, TOP, BOTTOM = 720, 70, 120, 40, 50
 PLOT_WIDTH = WIDTH - LEFT - RIGHT
+# Each field arrow's length, in px.
+ARROW = 14.0
 # The dataviz skill's light-mode inks and surface.
 TEXT_PRIMARY, TEXT_SECONDARY, AXIS, SURFACE = "#191919", "#666666", "#c2c2c2", "#ffffff"
 
@@ -174,7 +176,7 @@ def _points(frame, corners):
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
     with the colour of its mean value on scale = (low, high, label), and a contour line at each
-    of levels, all clipped to the plot area. Cells wholly outside the window are left out."""
+    of levels, and arrows (x, y, ux, uy) from arrow_samples, all clipped to the plot area. Cells wholly outside the window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
@@ -183,6 +185,9 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
              f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>',
              f'<clipPath id="plot"><rect x="{LEFT}" y="{TOP}" width="{PLOT_WIDTH}" '
              f'height="{frame.height:.1f}"/></clipPath>',
+             f'<marker id="head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" '
+             f'markerHeight="5" orient="auto"><path d="M0,0L6,3L0,6z" fill="{TEXT_PRIMARY}"/>'
+             f'</marker>',
              '<g clip-path="url(#plot)">']
     for polygon, _ in cells:
         xs = [x for (x, _), _ in polygon]
@@ -204,6 +209,12 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
         if moves:
             parts.append(f'<path class="contour" data-level="{level:g}" d="{"".join(moves)}" '
                          f'fill="none" stroke="{SURFACE}" stroke-width="1"/>')
+    for x, y, ux, uy in arrows:
+        px, py = frame.point(x, y)
+        dx, dy = ux * ARROW / 2, -uy * ARROW / 2
+        parts.append(f'<line class="arrow" x1="{px - dx:.1f}" y1="{py - dy:.1f}" '
+                     f'x2="{px + dx:.1f}" y2="{py + dy:.1f}" stroke="{TEXT_PRIMARY}" '
+                     f'stroke-width="1.2" marker-end="url(#head)"/>')
     parts.append("</g>")
     parts.append("</svg>")
     return "\n".join(parts)
