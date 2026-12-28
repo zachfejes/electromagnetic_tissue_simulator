@@ -259,8 +259,9 @@ SCALE = (0.0, 7.0, "potential (V)")
 
 class SliceSvgCells(unittest.TestCase):
     def test_fills_each_cell_in_place_with_y_up_and_the_colour_of_its_mean_value(self):
-        cells = [(square_valued(0.0, 0.0, 0.0), (0.0, 0.0)),
-                 (square_valued(1.0, 0.0, 1.0), (0.0, 0.0))]
+        # The second cell's corners are 0, 2, 2 and 0: its mean, 1, sets its colour.
+        uneven = [(corner, value) for (corner, _), value in zip(square(1.0, 0.0), (0.0, 2.0, 2.0, 0.0))]
+        cells = [(square_valued(0.0, 0.0, 0.0), (0.0, 0.0)), (uneven, (0.0, 0.0))]
         expected_points = ["70.0,305.0 335.0,305.0 335.0,40.0 70.0,40.0",
                            "335.0,305.0 600.0,305.0 600.0,40.0 335.0,40.0"]
         expected_fills = ["#cce3fd", "#b6d5f8"]  # ramp steps 100 and 150, values 0 and 1 of 0 to 7
