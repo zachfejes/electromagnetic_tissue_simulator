@@ -52,7 +52,8 @@ def exact_capacitance_matrix():
 # pinned mesh plus 10% of it (as D-160 (2) sets for the benchmarks' per-PR checks). The box's
 # grounded walls raise each sphere's self-capacitance by about 1% (the pair has a net charge, so
 # its far field falls as 1/r), and the mesh's first-order elements overestimate the energy; the
-# mutual term happens to land closer. Measured on 2026-12-28: +3.72%, -0.433%, -0.433%, +3.69%.
+# mutual term lands closer, the two effects partly cancelling. Measured on 2026-12-28: C_aa 3.72%
+# high, C_ab and C_ba 0.433% low in size, C_bb 3.69% high.
 TOLERANCES = {("large-sphere", "large-sphere"): 0.0409, ("large-sphere", "small-sphere"): 0.00476,
               ("small-sphere", "large-sphere"): 0.00476, ("small-sphere", "small-sphere"): 0.0405}
 

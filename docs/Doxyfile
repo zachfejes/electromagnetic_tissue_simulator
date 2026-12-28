@@ -4,9 +4,10 @@
 PROJECT_NAME           = "ets"
 PROJECT_BRIEF          = "Electromagnetic simulation library"
 OUTPUT_DIRECTORY       = build/docs
-INPUT                  = include docs/mainpage.md docs/validation.md docs/careful-nesting.md PROJECT.md docs/namespaces.dox docs/reference
+INPUT                  = include docs/mainpage.md docs/example-two-spheres.md docs/validation.md docs/careful-nesting.md PROJECT.md docs/namespaces.dox docs/reference
 HTML_EXTRA_FILES       = docs/reference/scalp-to-brain-layers-em-properties.xlsx
 IMAGE_PATH             = docs/images
+EXAMPLE_PATH           = examples
 USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
 RECURSIVE              = YES
 FILE_PATTERNS          = *.hpp *.md *.dox

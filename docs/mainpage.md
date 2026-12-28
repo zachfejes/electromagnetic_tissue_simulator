@@ -4,6 +4,11 @@ ets is a C++20 library for electromagnetic field simulation with the finite elem
 The [project document](PROJECT.md) gives the scope, the requirements (FR-…, NFR-…) and the
 design decisions (D-…) that the API documentation cites.
 
+## An example
+
+@ref example-two-spheres walks through a complete program: two spheres at different potentials,
+from a Gmsh geometry to their capacitance matrix and a picture of their field.
+
 ## Entry points
 
 `ets::core` (link `ets::core`; headers under `ets/core/`) handles meshes:
