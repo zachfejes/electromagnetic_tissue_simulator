@@ -16,3 +16,9 @@ set_tests_properties(
   TwoSpheresExample.Check
   PROPERTIES FIXTURES_REQUIRED two_spheres_output LABELS integration
              ENVIRONMENT "ETS_EXAMPLE_OUTPUT=${two_spheres_output};ETS_EXAMPLE_PROGRAM=$<TARGET_FILE:ets_example_two_spheres>")
+# The documentation's picture is drawn from this run's .vtu by the same script, so a change to the
+# file the library writes that the plot can't read fails here.
+add_test(NAME TwoSpheresExample.Picture
+         COMMAND sh ${PROJECT_SOURCE_DIR}/tools/docs/draw_two_spheres.sh ${two_spheres_output}/two-spheres.vtu
+                 ${two_spheres_output}/two-spheres-field.svg)
+set_tests_properties(TwoSpheresExample.Picture PROPERTIES FIXTURES_REQUIRED two_spheres_output LABELS integration)
