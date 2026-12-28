@@ -173,16 +173,53 @@ def _points(frame, corners):
     return " ".join("{:.1f},{:.1f}".format(*frame.point(x, y)) for x, y in corners)
 
 
-def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
+def _ticks(low, high, step):
+    """The multiples of step from low to high, ends included (to rounding)."""
+    first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
+    return [index * step for index in range(first, last + 1)]
+
+
+def _axes(frame, tick, axis_unit, title):
+    """The plot area's frame, tick labels every tick (in the axis unit), axis titles and title."""
+    factor, unit = axis_unit
+    bottom = TOP + frame.height
+    parts = [f'<rect x="{LEFT}" y="{TOP}" width="{PLOT_WIDTH}" height="{frame.height:.1f}" '
+             f'fill="none" stroke="{AXIS}" stroke-width="1"/>']
+    for x in _ticks(frame.xmin, frame.xmax, tick):
+        px, _ = frame.point(x, frame.ymin)
+        parts.append(f'<line x1="{px:.1f}" y1="{bottom:.1f}" x2="{px:.1f}" y2="{bottom + 5:.1f}" '
+                     f'stroke="{AXIS}"/>')
+        parts.append(f'<text class="tick-x" x="{px:.1f}" y="{bottom + 19:.1f}" '
+                     f'text-anchor="middle">{x * factor + 0.0:g}</text>')
+    for y in _ticks(frame.ymin, frame.ymax, tick):
+        _, py = frame.point(frame.xmin, y)
+        parts.append(f'<line x1="{LEFT - 5}" y1="{py:.1f}" x2="{LEFT}" y2="{py:.1f}" '
+                     f'stroke="{AXIS}"/>')
+        parts.append(f'<text class="tick-y" data-y="{py:.1f}" x="{LEFT - 9}" y="{py + 4:.1f}" '
+                     f'text-anchor="end">{y * factor + 0.0:g}</text>')
+    parts.append(f'<text class="axis-title" x="{LEFT + PLOT_WIDTH / 2:.1f}" y="{bottom + 40:.1f}" '
+                 f'text-anchor="middle">x ({unit})</text>')
+    parts.append(f'<text class="axis-title" x="18" y="{TOP + frame.height / 2:.1f}" '
+                 f'text-anchor="middle" '
+                 f'transform="rotate(-90 18 {TOP + frame.height / 2:.1f})">y ({unit})</text>')
+    parts.append(f'<text class="title" x="{LEFT}" y="{TOP - 16}" font-size="15">{title}</text>')
+    return parts
+
+
+def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", tick=1e-3,
+              axis_unit=(1e3, "mm")):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
     with the colour of its mean value on scale = (low, high, label), and a contour line at each
     of levels, arrows (x, y, ux, uy) from arrow_samples, and discs (x, y, radius, label), such as
-    the conductors the slice cuts, all clipped to the plot area. Cells wholly outside the window are left out."""
+    the conductors the slice cuts, all clipped to the plot area; then the axes, with tick labels
+    every tick (m) in axis_unit = (factor, name), and the title. Cells wholly outside the window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height:.0f}" '
              f'viewBox="0 0 {WIDTH} {height:.0f}">',
+             f'<style>text {{ font-family: sans-serif; font-size: 13px; fill: {TEXT_PRIMARY}; }} '
+             f'.tick-x, .tick-y, .axis-title {{ fill: {TEXT_SECONDARY}; }}</style>',
              f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>',
              f'<clipPath id="plot"><rect x="{LEFT}" y="{TOP}" width="{PLOT_WIDTH}" '
              f'height="{frame.height:.1f}"/></clipPath>',
@@ -223,5 +260,6 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
         parts.append(f'<text class="disc-label" x="{px:.1f}" y="{py + 4:.1f}" '
                      f'text-anchor="middle">{label}</text>')
     parts.append("</g>")
+    parts.extend(_axes(frame, tick, axis_unit, title))
     parts.append("</svg>")
     return "\n".join(parts)

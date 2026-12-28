@@ -345,5 +345,26 @@ class SliceSvgDiscs(unittest.TestCase):
         self.assertEqual([(label.get("x"), label.text) for label in labels], expected_labels)
 
 
+
+class SliceSvgAxes(unittest.TestCase):
+    def test_labels_ticks_in_the_axis_unit_and_titles_the_axes_and_the_figure(self):
+        # Ticks every 0.5 m, labelled in units of 0.1 m ("dm") to show the conversion.
+        expected_x_ticks = [("70.0", "0"), ("202.5", "5"), ("335.0", "10"), ("467.5", "15"),
+                            ("600.0", "20")]
+        expected_y_ticks = [("305.0", "0"), ("172.5", "5"), ("40.0", "10")]
+        expected_titles = {"axis-title": ["x (dm)", "y (dm)"], "title": ["Two cells"]}
+
+        svg_text = slice_svg([], WINDOW, SCALE, title="Two cells", tick=0.5,
+                             axis_unit=(10.0, "dm"))
+        x_ticks = [(text.get("x"), text.text) for text in elements(svg_text, "text", "tick-x")]
+        y_ticks = [(text.get("data-y"), text.text) for text in elements(svg_text, "text", "tick-y")]
+        titles = {css: [text.text for text in elements(svg_text, "text", css)]
+                  for css in expected_titles}
+
+        self.assertEqual(x_ticks, expected_x_ticks)
+        self.assertEqual(y_ticks, expected_y_ticks)
+        self.assertEqual(titles, expected_titles)
+
+
 if __name__ == "__main__":
     unittest.main()
