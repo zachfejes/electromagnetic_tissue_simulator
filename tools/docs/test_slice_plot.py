@@ -267,5 +267,19 @@ class SliceSvgCells(unittest.TestCase):
         self.assertEqual([polygon.get("fill") for polygon in drawn], expected_fills)
 
 
+    def test_leaves_out_cells_wholly_outside_the_window(self):
+        # One cell straddles the window's right edge; the others lie beyond each of its sides.
+        cells = [(square_valued(1.5, 0.0, 0.0), (0.0, 0.0)),
+                 (square_valued(3.0, 0.0, 0.0), (0.0, 0.0)),
+                 (square_valued(-2.0, 0.0, 0.0), (0.0, 0.0)),
+                 (square_valued(0.0, -2.0, 0.0), (0.0, 0.0)),
+                 (square_valued(0.0, 2.0, 0.0), (0.0, 0.0))]
+        expected_points = ["467.5,305.0 732.5,305.0 732.5,40.0 467.5,40.0"]
+
+        drawn = elements(slice_svg(cells, WINDOW, SCALE), "polygon", "cell")
+
+        self.assertEqual([polygon.get("points") for polygon in drawn], expected_points)
+
+
 if __name__ == "__main__":
     unittest.main()

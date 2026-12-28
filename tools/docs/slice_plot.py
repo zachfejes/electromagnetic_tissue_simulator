@@ -173,7 +173,8 @@ def _points(frame, corners):
 
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
-    with the colour of its mean value on scale = (low, high, label)."""
+    with the colour of its mean value on scale = (low, high, label). Cells wholly outside the
+    window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
@@ -181,6 +182,11 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
              f'viewBox="0 0 {WIDTH} {height:.0f}">',
              f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>']
     for polygon, _ in cells:
+        xs = [x for (x, _), _ in polygon]
+        ys = [y for (_, y), _ in polygon]
+        if max(xs) < frame.xmin or min(xs) > frame.xmax or max(ys) < frame.ymin \
+                or min(ys) > frame.ymax:
+            continue
         colour = ramp_colour(sum(value for _, value in polygon) / len(polygon), low, high)
         # The stroke, in the fill's colour, closes the hairline seams between neighbours.
         parts.append(f'<polygon class="cell" points="{_points(frame, [c for c, _ in polygon])}" '
