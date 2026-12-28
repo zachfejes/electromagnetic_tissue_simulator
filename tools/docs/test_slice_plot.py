@@ -1,9 +1,10 @@
 """Tests for slice_plot.py. Run with: python3 -m unittest discover -s tools/docs"""
 
 import unittest
+import xml.etree.ElementTree as ET
 
 from slice_plot import (arrow_samples, contour_segment, cut_tetrahedron, ramp_colour, read_vtu,
-                        slice_cells)
+                        slice_cells, slice_svg)
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -229,6 +230,41 @@ class ArrowSamples(unittest.TestCase):
         for arrow, expected_arrow in zip(arrows, expected):
             for value, expected_value in zip(arrow, expected_arrow):
                 self.assertAlmostEqual(value, expected_value, places=12)
+
+
+
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def elements(svg_text, tag, css_class):
+    """The SVG elements with this tag and class, in document order."""
+    return [element for element in ET.fromstring(svg_text).iter(SVG + tag)
+            if element.get("class") == css_class]
+
+
+def square_valued(x, y, value):
+    """A unit square cell with its lower left corner at (x, y), its values all value."""
+    return [(corner, value) for corner, _ in square(x, y)]
+
+
+# A window two units wide and one high: the plot area is 530 px wide from x = 70, so a unit is
+# 265 px, and runs from y = 40 at the window's top to y = 305 at its bottom.
+WINDOW = (0.0, 2.0, 0.0, 1.0)
+SCALE = (0.0, 7.0, "potential (V)")
+
+
+class SliceSvgCells(unittest.TestCase):
+    def test_fills_each_cell_in_place_with_y_up_and_the_colour_of_its_mean_value(self):
+        cells = [(square_valued(0.0, 0.0, 0.0), (0.0, 0.0)),
+                 (square_valued(1.0, 0.0, 1.0), (0.0, 0.0))]
+        expected_points = ["70.0,305.0 335.0,305.0 335.0,40.0 70.0,40.0",
+                           "335.0,305.0 600.0,305.0 600.0,40.0 335.0,40.0"]
+        expected_fills = ["#cce3fd", "#b6d5f8"]  # ramp steps 100 and 150, values 0 and 1 of 0 to 7
+
+        drawn = elements(slice_svg(cells, WINDOW, SCALE), "polygon", "cell")
+
+        self.assertEqual([polygon.get("points") for polygon in drawn], expected_points)
+        self.assertEqual([polygon.get("fill") for polygon in drawn], expected_fills)
 
 
 if __name__ == "__main__":

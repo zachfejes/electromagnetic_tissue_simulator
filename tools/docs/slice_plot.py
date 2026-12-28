@@ -145,3 +145,45 @@ def arrow_samples(cells, window, spacing):
                         arrows.append((x, y, vx / length, vy / length))
                     break
     return arrows
+
+
+# The drawing's layout, in px: the plot area is PLOT_WIDTH wide, with margins for the title (top),
+# the axes (left and bottom) and the colour bar (right); its height follows the window's shape.
+WIDTH, LEFT, RIGHT, TOP, BOTTOM = 720, 70, 120, 40, 50
+PLOT_WIDTH = WIDTH - LEFT - RIGHT
+# The dataviz skill's light-mode inks and surface.
+TEXT_PRIMARY, TEXT_SECONDARY, AXIS, SURFACE = "#191919", "#666666", "#c2c2c2", "#ffffff"
+
+
+class _Frame:
+    """Maps window coordinates (m) to the drawing's px, with y up."""
+
+    def __init__(self, window):
+        self.xmin, self.xmax, self.ymin, self.ymax = window
+        self.scale = PLOT_WIDTH / (self.xmax - self.xmin)
+        self.height = self.scale * (self.ymax - self.ymin)
+
+    def point(self, x, y):
+        return LEFT + (x - self.xmin) * self.scale, TOP + (self.ymax - y) * self.scale
+
+
+def _points(frame, corners):
+    return " ".join("{:.1f},{:.1f}".format(*frame.point(x, y)) for x, y in corners)
+
+
+def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
+    """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
+    with the colour of its mean value on scale = (low, high, label)."""
+    frame = _Frame(window)
+    low, high, _ = scale
+    height = TOP + frame.height + BOTTOM
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height:.0f}" '
+             f'viewBox="0 0 {WIDTH} {height:.0f}">',
+             f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>']
+    for polygon, _ in cells:
+        colour = ramp_colour(sum(value for _, value in polygon) / len(polygon), low, high)
+        # The stroke, in the fill's colour, closes the hairline seams between neighbours.
+        parts.append(f'<polygon class="cell" points="{_points(frame, [c for c, _ in polygon])}" '
+                     f'fill="{colour}" stroke="{colour}" stroke-width="0.5"/>')
+    parts.append("</svg>")
+    return "\n".join(parts)
