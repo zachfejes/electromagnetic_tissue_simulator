@@ -39,4 +39,14 @@ def cut_tetrahedron(corners, values, z):
     corners, with the value interpolated linearly along the tetrahedron's edges. A corner at
     height z counts as above the plane, so a plane that only touches the tetrahedron cuts
     nothing."""
-    return []
+    above = [corner[2] >= z for corner in corners]
+    polygon = []
+    for first in range(4):
+        for second in range(first + 1, 4):
+            if above[first] != above[second]:
+                (x1, y1, z1), (x2, y2, z2) = corners[first], corners[second]
+                fraction = (z - z1) / (z2 - z1)
+                point = (x1 + fraction * (x2 - x1), y1 + fraction * (y2 - y1))
+                value = values[first] + fraction * (values[second] - values[first])
+                polygon.append((point, value))
+    return polygon
