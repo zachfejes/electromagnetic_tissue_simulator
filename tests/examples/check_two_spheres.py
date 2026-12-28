@@ -111,6 +111,19 @@ class TwoSpheresUsage(unittest.TestCase):
         self.assertIn(expected_usage, result.stderr)
 
 
+    def test_reports_a_library_error_and_fails(self):
+        # The library throws for a mesh file that doesn't exist; the program reports it and
+        # exits with status 1 rather than aborting.
+        missing = OUTPUT / "no-such-mesh.msh"
+
+        result = subprocess.run([PROGRAM, str(missing), str(OUTPUT / "unused")],
+                                capture_output=True, text=True, check=False)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ets_example_two_spheres: ", result.stderr)
+        self.assertIn("no-such-mesh.msh", result.stderr)
+
+
 def on_sphere(point, centre, radius):
     return abs(math.dist(point, centre) - radius) < 1e-9
 
