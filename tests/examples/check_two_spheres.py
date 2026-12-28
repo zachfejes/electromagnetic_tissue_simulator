@@ -8,13 +8,19 @@ sharing nothing with the library.
 import csv
 import math
 import os
+import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "docs"))
+from slice_plot import read_vtu  # noqa: E402 (after the path it is found on)
+
 OUTPUT = Path(os.environ.get("ETS_EXAMPLE_OUTPUT", "."))
 
-# The geometry of examples/two-spheres/two-spheres.geo, in m.
-LARGE_RADIUS, SMALL_RADIUS, CENTRE_SEPARATION = 1.0e-3, 0.5e-3, 4.0e-3
+# The geometry of examples/two-spheres/two-spheres.geo, in m: the spheres' centres are on the x
+# axis, either side of the origin, and the box's faces are BOX_SIDE / 2 from it.
+LARGE_RADIUS, SMALL_RADIUS, CENTRE_SEPARATION, BOX_SIDE = 1.0e-3, 0.5e-3, 4.0e-3, 0.16
+LARGE_CENTRE, SMALL_CENTRE = (-CENTRE_SEPARATION / 2, 0.0, 0.0), (CENTRE_SEPARATION / 2, 0.0, 0.0)
 # ε₀, in F/m (CODATA 2022).
 VACUUM_PERMITTIVITY = 8.8541878188e-12
 
@@ -68,6 +74,32 @@ class TwoSpheresCapacitance(unittest.TestCase):
             with self.subTest(entry):
                 error = abs(value - exact[entry]) / abs(exact[entry])
                 self.assertLessEqual(error, TOLERANCES[entry], f"{value:.6e} against {exact[entry]:.6e}")
+
+
+
+class TwoSpheresField(unittest.TestCase):
+    def test_holds_each_conductor_at_its_voltage_with_a_field_in_every_tetrahedron(self):
+        # The large sphere at +1 V; the small sphere and the box at 0 V. Gmsh puts a surface's
+        # nodes on it to rounding, so 1e-9 m (1e-6 of the small radius) picks them out.
+        surfaces = {"large sphere": (lambda point: on_sphere(point, LARGE_CENTRE, LARGE_RADIUS), 1.0),
+                    "small sphere": (lambda point: on_sphere(point, SMALL_CENTRE, SMALL_RADIUS), 0.0),
+                    "box": (lambda point: max(map(abs, point)) > BOX_SIDE / 2 - 1e-9, 0.0)}
+
+        vtu = OUTPUT / "two-spheres.vtu"
+        self.assertTrue(vtu.exists(), f"{vtu} was not written")
+        grid = read_vtu(vtu.read_text())
+
+        self.assertEqual(len(grid.cell_data["electricField"]), len(grid.tetrahedra))
+        for name, (on_surface, voltage) in surfaces.items():
+            with self.subTest(name):
+                values = [value for point, (value,) in zip(grid.points, grid.point_data["potential"])
+                          if on_surface(point)]
+                self.assertGreater(len(values), 0)
+                self.assertLess(max(abs(value - voltage) for value in values), 1e-12)
+
+
+def on_sphere(point, centre, radius):
+    return abs(math.dist(point, centre) - radius) < 1e-9
 
 
 if __name__ == "__main__":

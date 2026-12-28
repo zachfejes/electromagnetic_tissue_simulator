@@ -4,14 +4,20 @@
 //   ets_example_two_spheres MESH.msh OUTPUT_DIRECTORY
 //
 // MESH.msh is a mesh of two-spheres.geo (lengths in mm). The program computes the spheres'
-// capacitance matrix and writes it to OUTPUT_DIRECTORY/capacitance.csv.
+// capacitance matrix and writes it to OUTPUT_DIRECTORY/capacitance.csv, then solves for the field
+// with the large sphere at +1 V and the small one at 0 V, and writes the potential, E and D to
+// OUTPUT_DIRECTORY/two-spheres.vtu.
 
 #include "ets/core/MshReader.hpp"
 #include "ets/core/TetrahedralMesh.hpp"
+#include "ets/core/VtuWriter.hpp"
 #include "ets/physics/Material.hpp"
 #include "ets/physics/MaterialAssignment.hpp"
 #include "ets/physics/OperatingPoint.hpp"
 #include "ets/solvers/CapacitanceMatrix.hpp"
+#include "ets/solvers/ElectrostaticSolution.hpp"
+#include "ets/solvers/ElectrostaticSolver.hpp"
+#include "ets/solvers/ElectrostaticVtuFields.hpp"
 #include "ets/solvers/FixedPotential.hpp"
 #include "ets/solvers/SurfaceCondition.hpp"
 
@@ -64,6 +70,24 @@ void run(const std::filesystem::path &meshFile, const std::filesystem::path &out
     csv << '\n';
     std::cout << '\n';
   }
+
+  // The field with the large sphere at +1 V and the small one, like the box, at 0 V. Each
+  // sphere's charge is its column of C times 1 V: the charge on a conductor is set by every
+  // conductor's voltage, not only its own.
+  const std::map<std::string, SurfaceCondition> conditions{
+      {"large-sphere", FixedPotential{.voltage = 1.0}},
+      {"small-sphere", FixedPotential{.voltage = 0.0}},
+      {"box", FixedPotential{.voltage = 0.0}}};
+  const ElectrostaticSolution solution =
+      solveElectrostatics(mesh, materials, statics, conditions);
+  std::cout << "With the large sphere at +1 V and the small one at 0 V:\n"
+            << "  charge on the large sphere (C): " << solution.surfaceCharges.at("large-sphere")
+            << "\n  charge on the small sphere (C): " << solution.surfaceCharges.at("small-sphere")
+            << "\n  stored energy (J): " << solution.energy << '\n';
+
+  // The potential at each node, and E and D in each tetrahedron, for ParaView or the slice
+  // plot (tools/docs/slice_plot.py).
+  writeVtu(output / "two-spheres.vtu", mesh, vtuFields(solution));
 }
 
 } // namespace
