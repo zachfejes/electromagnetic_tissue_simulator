@@ -2,7 +2,8 @@
 
 import unittest
 
-from slice_plot import contour_segment, cut_tetrahedron, ramp_colour, read_vtu, slice_cells
+from slice_plot import (arrow_samples, contour_segment, cut_tetrahedron, ramp_colour, read_vtu,
+                        slice_cells)
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -206,6 +207,28 @@ class SliceCells(unittest.TestCase):
         polygon, _ = cells[0]
         for value, expected in zip(sorted(value for _, value in polygon), sorted(expected_values)):
             self.assertAlmostEqual(value, expected, places=12)
+
+
+
+def square(x, y):
+    """A unit square cell with its lower left corner at (x, y), its values all 0."""
+    return [((x, y), 0.0), ((x + 1.0, y), 0.0), ((x + 1.0, y + 1.0), 0.0), ((x, y + 1.0), 0.0)]
+
+
+class ArrowSamples(unittest.TestCase):
+    def test_points_a_unit_arrow_along_the_vector_of_the_cell_under_each_grid_point(self):
+        # Grid points at the centres of three unit squares across the window: the first lies in
+        # a cell with vector (3, 4), the second in one with no field, the third in no cell.
+        cells = [(square(0.0, 0.0), (3.0, 4.0)), (square(1.0, 0.0), (0.0, 0.0))]
+        window = (0.0, 3.0, 0.0, 1.0)
+        expected = [(0.5, 0.5, 0.6, 0.8)]
+
+        arrows = arrow_samples(cells, window, 1.0)
+
+        self.assertEqual(len(arrows), len(expected))
+        for arrow, expected_arrow in zip(arrows, expected):
+            for value, expected_value in zip(arrow, expected_arrow):
+                self.assertAlmostEqual(value, expected_value, places=12)
 
 
 if __name__ == "__main__":

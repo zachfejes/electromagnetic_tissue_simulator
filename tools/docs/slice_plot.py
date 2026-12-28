@@ -5,8 +5,9 @@ and draws the scalar point field (the potential) as filled colour, with equipote
 arrows along the vector cell field (E) projected onto the plane (D-173).
 """
 
+import math
 import xml.etree.ElementTree as ET
-from collections import namedtuple
+from collections import defaultdict, namedtuple
 
 Grid = namedtuple("Grid", "points tetrahedra point_data cell_data")
 
@@ -102,3 +103,45 @@ def slice_cells(grid, scalar, vector, z):
         if polygon:
             cells.append((polygon, vectors[index][:2]))
     return cells
+
+
+def _contains(polygon, x, y):
+    """Whether the convex polygon (a list of ((x, y), value)) contains the point, boundary
+    included, whichever way round its corners go."""
+    sides = set()
+    for index, ((x1, y1), _) in enumerate(polygon):
+        (x2, y2), _ = polygon[(index + 1) % len(polygon)]
+        cross = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)
+        if cross != 0.0:
+            sides.add(cross > 0.0)
+    return len(sides) < 2
+
+
+def arrow_samples(cells, window, spacing):
+    """Unit arrows (x, y, ux, uy) along the cells' vectors, at the centres of a grid of squares
+    of side spacing over window = (xmin, xmax, ymin, ymax). A point in no cell, or in a cell whose
+    vector is zero, gets no arrow."""
+    xmin, xmax, ymin, ymax = window
+    columns, rows = round((xmax - xmin) / spacing), round((ymax - ymin) / spacing)
+    # Each cell is filed under every grid square its bounding box overlaps, so each point is
+    # tested only against the cells near it.
+    buckets = defaultdict(list)
+    for cell in cells:
+        xs = [x for (x, _), _ in cell[0]]
+        ys = [y for (_, y), _ in cell[0]]
+        for column in range(max(math.floor((min(xs) - xmin) / spacing), 0),
+                            min(math.floor((max(xs) - xmin) / spacing), columns - 1) + 1):
+            for row in range(max(math.floor((min(ys) - ymin) / spacing), 0),
+                             min(math.floor((max(ys) - ymin) / spacing), rows - 1) + 1):
+                buckets[(column, row)].append(cell)
+    arrows = []
+    for column in range(columns):
+        for row in range(rows):
+            x, y = xmin + (column + 0.5) * spacing, ymin + (row + 0.5) * spacing
+            for polygon, (vx, vy) in buckets[(column, row)]:
+                if _contains(polygon, x, y):
+                    length = math.hypot(vx, vy)
+                    if length > 0.0:
+                        arrows.append((x, y, vx / length, vy / length))
+                    break
+    return arrows
