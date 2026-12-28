@@ -275,7 +275,7 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
                 moves.append(f"M{x1:.1f},{y1:.1f}L{x2:.1f},{y2:.1f}")
         if moves:
             parts.append(f'<path class="contour" data-level="{level:g}" d="{"".join(moves)}" '
-                         f'fill="none" stroke="{SURFACE}" stroke-width="1"/>')
+                         f'fill="none" stroke="{TEXT_SECONDARY}" stroke-width="0.8"/>')
     for x, y, ux, uy in arrows:
         px, py = frame.point(x, y)
         dx, dy = ux * ARROW / 2, -uy * ARROW / 2
