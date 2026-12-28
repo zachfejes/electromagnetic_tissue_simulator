@@ -1,10 +1,12 @@
 """Tests for slice_plot.py. Run with: python3 -m unittest discover -s tools/docs"""
 
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from slice_plot import (arrow_samples, contour_segment, cut_tetrahedron, ramp_colour, read_vtu,
-                        slice_cells, slice_svg)
+                        main, slice_cells, slice_svg)
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -383,6 +385,31 @@ class SliceSvgColourBar(unittest.TestCase):
         highest = min(segments, key=lambda segment: float(segment.get("y")))
         self.assertEqual((lowest.get("fill"), highest.get("fill")), expected_end_fills)
         self.assertEqual(labels, ["potential (V)"])
+
+
+
+class MainAcceptedInputs(unittest.TestCase):
+    def test_slices_a_vtu_file_into_an_svg_file(self):
+        # The plane z = 0.5 cuts both tetrahedra; the first's field (1, 0) points along x.
+        arguments = ["--scalar", "potential", "--vector", "electricField", "--z", "0.5",
+                     "--window=0,1,0,1", "--scale=-1,1,potential (V)", "--levels=0,0.25",
+                     "--arrow-spacing", "0.25", "--disc=0.9,0.9,0.05,+1 V", "--title", "Test",
+                     "--tick", "0.5"]
+        expected_cells = 2
+        expected_title = ["Test"]
+
+        with tempfile.TemporaryDirectory() as directory:
+            vtu, svg = Path(directory, "in.vtu"), Path(directory, "out.svg")
+            vtu.write_text(TWO_TETRAHEDRA_VTU)
+            status = main([str(vtu), str(svg)] + arguments)
+            svg_text = svg.read_text() if svg.exists() else "<svg xmlns='http://www.w3.org/2000/svg'/>"
+
+        self.assertEqual(status, 0)
+        self.assertEqual(len(elements(svg_text, "polygon", "cell")), expected_cells)
+        self.assertEqual([text.text for text in elements(svg_text, "text", "title")],
+                         expected_title)
+        self.assertEqual(len(elements(svg_text, "circle", "disc")), 1)
+        self.assertGreater(len(elements(svg_text, "line", "arrow")), 0)
 
 
 if __name__ == "__main__":

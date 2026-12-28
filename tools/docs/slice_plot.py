@@ -3,11 +3,20 @@
 Reads an ASCII .vtu written by ets::writeVtu, cuts every tetrahedron at a plane z = constant,
 and draws the scalar point field (the potential) as filled colour, with equipotential lines and
 arrows along the vector cell field (E) projected onto the plane (D-173).
+
+Usage: python3 tools/docs/slice_plot.py IN.vtu OUT.svg --window=XMIN,XMAX,YMIN,YMAX
+       --scale=LOW,HIGH,LABEL [--scalar NAME] [--vector NAME] [--z Z] [--levels=V,V,...]
+       [--arrow-spacing D] [--disc=X,Y,R,LABEL ...] [--title TEXT] [--tick D]
+
+Lengths are in m, as in the file; the axes are labelled in mm.
 """
 
+import argparse
 import math
 import xml.etree.ElementTree as ET
+import sys
 from collections import defaultdict, namedtuple
+from pathlib import Path
 
 Grid = namedtuple("Grid", "points tetrahedra point_data cell_data")
 
@@ -284,3 +293,51 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
     parts.extend(_colour_bar(frame, scale))
     parts.append("</svg>")
     return "\n".join(parts)
+
+
+def _numbers(text, count=None):
+    values = [float(value) for value in text.split(",")]
+    if count is not None and len(values) != count:
+        raise argparse.ArgumentTypeError(f"expected {count} comma-separated numbers: {text}")
+    return tuple(values)
+
+
+def _scale(text):
+    low, high, label = text.split(",", 2)
+    return float(low), float(high), label
+
+
+def _disc(text):
+    x, y, radius, label = text.split(",", 3)
+    return float(x), float(y), float(radius), label
+
+
+def main(argv=None):
+    """Runs the command line; returns the exit status."""
+    parser = argparse.ArgumentParser(description="Draw a plane slice of a .vtu solution as SVG.")
+    parser.add_argument("vtu", type=Path)
+    parser.add_argument("svg", type=Path)
+    parser.add_argument("--window", type=lambda text: _numbers(text, 4), required=True)
+    parser.add_argument("--scale", type=_scale, required=True)
+    parser.add_argument("--scalar", default="potential")
+    parser.add_argument("--vector", default="electricField")
+    parser.add_argument("--z", type=float, default=0.0)
+    parser.add_argument("--levels", type=_numbers, default=())
+    parser.add_argument("--arrow-spacing", type=float)
+    parser.add_argument("--disc", type=_disc, action="append", default=[])
+    parser.add_argument("--title", default="")
+    parser.add_argument("--tick", type=float, default=1e-3)
+    arguments = parser.parse_args(argv)
+    grid = read_vtu(arguments.vtu.read_text())
+    cells = slice_cells(grid, arguments.scalar, arguments.vector, arguments.z)
+    arrows = ([] if arguments.arrow_spacing is None
+              else arrow_samples(cells, arguments.window, arguments.arrow_spacing))
+    arguments.svg.write_text(slice_svg(cells, arguments.window, arguments.scale,
+                                       levels=arguments.levels, arrows=arrows,
+                                       discs=arguments.disc, title=arguments.title,
+                                       tick=arguments.tick) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
