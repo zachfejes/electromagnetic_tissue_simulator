@@ -281,5 +281,21 @@ class SliceSvgCells(unittest.TestCase):
         self.assertEqual([polygon.get("points") for polygon in drawn], expected_points)
 
 
+    def test_clips_the_cells_to_the_plot_area(self):
+        cells = [(square_valued(1.5, 0.0, 0.0), (0.0, 0.0))]
+        expected_rectangle = {"x": "70", "y": "40", "width": "530", "height": "265.0"}
+
+        root = ET.fromstring(slice_svg(cells, WINDOW, SCALE))
+        clips = {clip.get("id"): clip.find(SVG + "rect") for clip in root.iter(SVG + "clipPath")}
+        groups = [group for group in root.iter(SVG + "g")
+                  if group.find(SVG + "polygon") is not None]
+
+        self.assertEqual(len(groups), 1)
+        clip_id = groups[0].get("clip-path", "")[len("url(#"):-1]
+        self.assertIn(clip_id, clips)
+        self.assertEqual({key: clips[clip_id].get(key) for key in expected_rectangle},
+                         expected_rectangle)
+
+
 if __name__ == "__main__":
     unittest.main()

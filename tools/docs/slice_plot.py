@@ -173,14 +173,17 @@ def _points(frame, corners):
 
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
-    with the colour of its mean value on scale = (low, high, label). Cells wholly outside the
-    window are left out."""
+    with the colour of its mean value on scale = (low, high, label), clipped to the plot area.
+    Cells wholly outside the window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height:.0f}" '
              f'viewBox="0 0 {WIDTH} {height:.0f}">',
-             f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>']
+             f'<rect width="{WIDTH}" height="{height:.0f}" fill="{SURFACE}"/>',
+             f'<clipPath id="plot"><rect x="{LEFT}" y="{TOP}" width="{PLOT_WIDTH}" '
+             f'height="{frame.height:.1f}"/></clipPath>',
+             '<g clip-path="url(#plot)">']
     for polygon, _ in cells:
         xs = [x for (x, _), _ in polygon]
         ys = [y for (_, y), _ in polygon]
@@ -191,5 +194,6 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
         # The stroke, in the fill's colour, closes the hairline seams between neighbours.
         parts.append(f'<polygon class="cell" points="{_points(frame, [c for c, _ in polygon])}" '
                      f'fill="{colour}" stroke="{colour}" stroke-width="0.5"/>')
+    parts.append("</g>")
     parts.append("</svg>")
     return "\n".join(parts)
