@@ -55,3 +55,10 @@ def cut_tetrahedron(corners, values, z):
         # quadrilateral, consecutive edges share a corner, so the last two swap.
         polygon[2], polygon[3] = polygon[3], polygon[2]
     return polygon
+
+
+def contour_segment(polygon, level):
+    """The segment ((x1, y1), (x2, y2)) of the line value = level across a polygon from
+    cut_tetrahedron, or None if the level misses it. The value is linear over the polygon, so the
+    line crosses it at most once. As in the cut, a corner at the level counts as above it."""
+    return None

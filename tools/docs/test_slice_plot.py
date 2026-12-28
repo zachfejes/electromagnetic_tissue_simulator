@@ -2,7 +2,7 @@
 
 import unittest
 
-from slice_plot import cut_tetrahedron, read_vtu
+from slice_plot import contour_segment, cut_tetrahedron, read_vtu
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -136,6 +136,21 @@ class CutTetrahedronQuadrilateral(unittest.TestCase):
         polygon = cut_tetrahedron(CORNERS, VALUES, 1.5)
 
         self.assertTrue(is_same_cycle(polygon, expected_cycle), polygon)
+
+
+
+# A triangle from a cut, with values 0, 2 and 4 at its corners.
+TRIANGLE = [((0.0, 0.0), 0.0), ((2.0, 0.0), 2.0), ((0.0, 2.0), 4.0)]
+
+
+class ContourSegmentMissing(unittest.TestCase):
+    def test_gives_nothing_for_a_level_outside_the_polygons_values(self):
+        # As in the cut, a corner at the level counts as above it, so a level at the lowest
+        # value only touches the polygon.
+        for name, level in [("below every value", -1.0), ("above every value", 5.0),
+                            ("at the lowest value", 0.0)]:
+            with self.subTest(name):
+                self.assertIsNone(contour_segment(TRIANGLE, level))
 
 
 if __name__ == "__main__":
