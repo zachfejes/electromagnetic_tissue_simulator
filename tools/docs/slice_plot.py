@@ -13,6 +13,9 @@ Grid = namedtuple("Grid", "points tetrahedra point_data cell_data")
 
 def _tuples(array):
     """The values of a DataArray, grouped into tuples of its NumberOfComponents."""
+    if array.get("format") != "ascii":
+        name = array.get("Name", "Points")
+        raise ValueError(f'{name}: format "{array.get("format")}", expected "ascii"')
     components = int(array.get("NumberOfComponents", "1"))
     values = [float(value) for value in array.text.split()]
     return [tuple(values[i:i + components]) for i in range(0, len(values), components)]
@@ -24,7 +27,7 @@ def read_vtu(text):
     piece = ET.fromstring(text).find("UnstructuredGrid/Piece")
     points = _tuples(piece.find("Points/DataArray"))
     cells = {array.get("Name"): array for array in piece.find("Cells")}
-    connectivity = [int(value) for value in cells["connectivity"].text.split()]
+    connectivity = [int(value[0]) for value in _tuples(cells["connectivity"])]
     tetrahedra = [tuple(connectivity[i:i + 4]) for i in range(0, len(connectivity), 4)]
     point_data = {array.get("Name"): _tuples(array) for array in piece.find("PointData")}
     cell_data = {array.get("Name"): _tuples(array) for array in piece.find("CellData")}

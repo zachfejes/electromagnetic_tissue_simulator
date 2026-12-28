@@ -73,5 +73,15 @@ class ReadVtuAcceptedInputs(unittest.TestCase):
         self.assertEqual(grid.cell_data["electricField"], expected_field)
 
 
+class ReadVtuRejectedInputs(unittest.TestCase):
+    def test_rejects_a_binary_file_naming_the_array_and_its_format(self):
+        binary = TWO_TETRAHEDRA_VTU.replace(
+            'Name="potential" NumberOfComponents="1" format="ascii"',
+            'Name="potential" NumberOfComponents="1" format="appended" offset="0"')
+
+        with self.assertRaisesRegex(ValueError, 'potential: format "appended", expected "ascii"'):
+            read_vtu(binary)
+
+
 if __name__ == "__main__":
     unittest.main()
