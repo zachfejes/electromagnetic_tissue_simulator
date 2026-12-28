@@ -27,4 +27,9 @@ add_subdirectory(render)
 
 if(ETS_BUILD_VALIDATION_TESTS)
   add_subdirectory(validation)
+  # The examples' checks run each example on a mesh Gmsh makes from its .geo script, so they need
+  # Gmsh, as the validation tests do (D-159, D-173).
+  if(ETS_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+  endif()
 endif()

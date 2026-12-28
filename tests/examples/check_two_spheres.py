@@ -1,0 +1,74 @@
+"""Checks the two-sphere example's output (D-173).
+
+Run by CTest after the example, with ETS_EXAMPLE_OUTPUT naming its output directory and
+ETS_EXAMPLE_PROGRAM the example program. The exact values are written here from the formulas,
+sharing nothing with the library.
+"""
+
+import csv
+import math
+import os
+import unittest
+from pathlib import Path
+
+OUTPUT = Path(os.environ.get("ETS_EXAMPLE_OUTPUT", "."))
+
+# The geometry of examples/two-spheres/two-spheres.geo, in m.
+LARGE_RADIUS, SMALL_RADIUS, CENTRE_SEPARATION = 1.0e-3, 0.5e-3, 4.0e-3
+# ε₀, in F/m (CODATA 2022).
+VACUUM_PERMITTIVITY = 8.8541878188e-12
+
+
+def exact_capacitance_matrix():
+    """The capacitance coefficients of two spheres in open space, in F (Lekner, Proc. R. Soc. A
+    468 (2012), eqs 1.4 and 1.5, p. 2, in Gaussian units, times 4π ε₀ for SI):
+
+        C_aa = a b sinh U Σ_{n≥0} [a sinh nU + b sinh (n+1)U]⁻¹,
+        C_ab = −(a b / c) sinh U Σ_{n≥1} [sinh nU]⁻¹,     cosh U = (c² − a² − b²) / (2 a b),
+
+    and C_bb is C_aa with a and b exchanged. The terms fall as e^(−nU), with U = acosh 15.75
+    ≈ 3.4 here, so 60 terms are far below rounding."""
+    a, b, c = LARGE_RADIUS, SMALL_RADIUS, CENTRE_SEPARATION
+    u = math.acosh((c * c - a * a - b * b) / (2 * a * b))
+    gaussian = 4 * math.pi * VACUUM_PERMITTIVITY
+    large = sum(1 / (a * math.sinh(n * u) + b * math.sinh((n + 1) * u)) for n in range(60))
+    small = sum(1 / (b * math.sinh(n * u) + a * math.sinh((n + 1) * u)) for n in range(60))
+    mutual = sum(1 / math.sinh(n * u) for n in range(1, 60))
+    return {("large-sphere", "large-sphere"): gaussian * a * b * math.sinh(u) * large,
+            ("small-sphere", "small-sphere"): gaussian * a * b * math.sinh(u) * small,
+            ("large-sphere", "small-sphere"): -gaussian * (a * b / c) * math.sinh(u) * mutual,
+            ("small-sphere", "large-sphere"): -gaussian * (a * b / c) * math.sinh(u) * mutual}
+
+
+# Each entry's largest relative error from the exact open-space value: the error measured on the
+# pinned mesh plus 10% of it (as D-160 (2) sets for the benchmarks' per-PR checks). The box's
+# grounded walls raise each sphere's self-capacitance by about 1% (the pair has a net charge, so
+# its far field falls as 1/r), and the mesh's first-order elements overestimate the energy; the
+# mutual term happens to land closer. Measured on 2026-12-28: +3.72%, -0.433%, -0.433%, +3.69%.
+TOLERANCES = {("large-sphere", "large-sphere"): 0.0409, ("large-sphere", "small-sphere"): 0.00476,
+              ("small-sphere", "large-sphere"): 0.00476, ("small-sphere", "small-sphere"): 0.0405}
+
+
+def read_matrix(path):
+    """The capacitance matrix in the example's CSV file, by (row, column) terminal names."""
+    rows = [row for row in csv.reader(path.read_text().splitlines()) if row and row[0][0] != "#"]
+    columns = rows[0][1:]
+    return {(row[0], column): float(value) for row in rows[1:]
+            for column, value in zip(columns, row[1:])}
+
+
+class TwoSpheresCapacitance(unittest.TestCase):
+    def test_each_entry_is_within_its_tolerance_of_the_exact_open_space_value(self):
+        exact = exact_capacitance_matrix()
+
+        matrix = read_matrix(OUTPUT / "capacitance.csv")
+
+        self.assertEqual(sorted(matrix), sorted(exact))
+        for entry, value in matrix.items():
+            with self.subTest(entry):
+                error = abs(value - exact[entry]) / abs(exact[entry])
+                self.assertLessEqual(error, TOLERANCES[entry], f"{value:.6e} against {exact[entry]:.6e}")
+
+
+if __name__ == "__main__":
+    unittest.main()
