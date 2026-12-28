@@ -94,6 +94,7 @@ void run(const std::filesystem::path &meshFile, const std::filesystem::path &out
 
 int main(int argc, char *argv[]) {
   if (argc != 3) {
+    std::cerr << "usage: ets_example_two_spheres MESH.msh OUTPUT_DIRECTORY\n";
     return 2;
   }
   try {

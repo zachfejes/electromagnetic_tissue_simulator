@@ -8,6 +8,7 @@ sharing nothing with the library.
 import csv
 import math
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "docs"))
 from slice_plot import read_vtu  # noqa: E402 (after the path it is found on)
 
 OUTPUT = Path(os.environ.get("ETS_EXAMPLE_OUTPUT", "."))
+PROGRAM = os.environ.get("ETS_EXAMPLE_PROGRAM", "ets_example_two_spheres")
 
 # The geometry of examples/two-spheres/two-spheres.geo, in m: the spheres' centres are on the x
 # axis, either side of the origin, and the box's faces are BOX_SIDE / 2 from it.
@@ -96,6 +98,17 @@ class TwoSpheresField(unittest.TestCase):
                           if on_surface(point)]
                 self.assertGreater(len(values), 0)
                 self.assertLess(max(abs(value - voltage) for value in values), 1e-12)
+
+
+
+class TwoSpheresUsage(unittest.TestCase):
+    def test_prints_its_usage_and_fails_without_its_two_arguments(self):
+        expected_usage = "usage: ets_example_two_spheres MESH.msh OUTPUT_DIRECTORY"
+
+        result = subprocess.run([PROGRAM], capture_output=True, text=True, check=False)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(expected_usage, result.stderr)
 
 
 def on_sphere(point, centre, radius):
