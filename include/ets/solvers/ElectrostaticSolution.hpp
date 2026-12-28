@@ -53,10 +53,12 @@ struct ElectrostaticSolution {
   /// entropy density is @f$ s = -\partial f / \partial T =
   /// D^2 (\partial\varepsilon_r / \partial T) / (2 \varepsilon_0 \varepsilon_r^2) @f$, and
   /// @f$ u = f + T s @f$ with @f$ D = \varepsilon_0 \varepsilon_r E @f$ gives the expression above.
-  /// For water near 298 K,
-  /// @f$ T\, \partial\varepsilon_r / \partial T \approx -107 @f$ against
-  /// @f$ \varepsilon_r \approx 78 @f$ [from memory], so the difference is not small: do not use
-  /// this value for heat or energy-content bookkeeping (D-153).
+  /// For pure water at 298.15 K,
+  /// @f$ \varepsilon_r = 78.38 @f$ and
+  /// @f$ T\, \partial\varepsilon_r / \partial T = -107.0 @f$ (from the static permittivity
+  /// fit of Ellison, J. Phys. Chem. Ref. Data 36 (2007) 1, eq. 6), so the heat term outweighs
+  /// @f$ \tfrac12 \varepsilon_0 \varepsilon_r E^2 @f$ itself: do not use this value for heat or
+  /// energy-content bookkeeping (D-153).
   double energy;
 
   /// @brief The charge on each `FixedPotential` surface, in C, by surface name; `Natural`
