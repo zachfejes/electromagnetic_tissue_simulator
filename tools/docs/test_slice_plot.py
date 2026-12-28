@@ -328,5 +328,22 @@ class SliceSvgArrows(unittest.TestCase):
         self.assertTrue(all(line.get("marker-end") == "url(#head)" for line in drawn))
 
 
+
+class SliceSvgDiscs(unittest.TestCase):
+    def test_draws_each_disc_at_its_centre_and_radius_with_its_label(self):
+        # Centre (0.5, 0.5) is at (202.5, 172.5) px; radius 0.25 is 66.25 px.
+        discs = [(0.5, 0.5, 0.25, "+1 V"), (1.5, 0.5, 0.125, "0 V")]
+        expected_circles = [("202.5", "172.5", "66.2"), ("467.5", "172.5", "33.1")]
+        expected_labels = [("202.5", "+1 V"), ("467.5", "0 V")]
+
+        svg_text = slice_svg([], WINDOW, SCALE, discs=discs)
+        circles = elements(svg_text, "circle", "disc")
+        labels = elements(svg_text, "text", "disc-label")
+
+        self.assertEqual([(circle.get("cx"), circle.get("cy"), circle.get("r"))
+                          for circle in circles], expected_circles)
+        self.assertEqual([(label.get("x"), label.text) for label in labels], expected_labels)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -176,7 +176,8 @@ def _points(frame, corners):
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
     with the colour of its mean value on scale = (low, high, label), and a contour line at each
-    of levels, and arrows (x, y, ux, uy) from arrow_samples, all clipped to the plot area. Cells wholly outside the window are left out."""
+    of levels, arrows (x, y, ux, uy) from arrow_samples, and discs (x, y, radius, label), such as
+    the conductors the slice cuts, all clipped to the plot area. Cells wholly outside the window are left out."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
@@ -215,6 +216,12 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title=""):
         parts.append(f'<line class="arrow" x1="{px - dx:.1f}" y1="{py - dy:.1f}" '
                      f'x2="{px + dx:.1f}" y2="{py + dy:.1f}" stroke="{TEXT_PRIMARY}" '
                      f'stroke-width="1.2" marker-end="url(#head)"/>')
+    for x, y, radius, label in discs:
+        px, py = frame.point(x, y)
+        parts.append(f'<circle class="disc" cx="{px:.1f}" cy="{py:.1f}" r="{radius * frame.scale:.1f}" '
+                     f'fill="{AXIS}" stroke="{TEXT_SECONDARY}" stroke-width="1"/>')
+        parts.append(f'<text class="disc-label" x="{px:.1f}" y="{py + 4:.1f}" '
+                     f'text-anchor="middle">{label}</text>')
     parts.append("</g>")
     parts.append("</svg>")
     return "\n".join(parts)
