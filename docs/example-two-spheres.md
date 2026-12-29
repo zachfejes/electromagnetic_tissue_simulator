@@ -132,10 +132,10 @@ is zero. The stored energy is @f$ W = \tfrac12 \sum_i Q_i V_i = \tfrac12 \times 
 
 The picture is a cut of the mesh at the plane @f$ z = 0 @f$, through both centres, drawn by
 `tools/docs/slice_plot.py` from the `.vtu` file (`tools/docs/draw_two_spheres.sh`). The potential
-is linear in each tetrahedron, so the cut is exact: each cell is filled with the colour of its
-mean potential, and each equipotential line is straight across a cell. The arrows show the
-direction of @f$ \mathbf E @f$ in the plane, constant over each tetrahedron; they are all the same
-length, so they show direction only.
+is linear in each tetrahedron, so the cut is exact: the colour is the potential interpolated at
+each pixel, three pixels for every point of the drawing, and each equipotential line is straight
+across a cell. The arrows, every 0.2 mm, show the direction of @f$ \mathbf E @f$ in the plane,
+constant over each tetrahedron; they are all the same length, so they show direction only.
 
 - The equipotentials crowd around the large sphere, where the field is strongest, and spread out
   away from it: the potential falls roughly as @f$ 1/r @f$.
