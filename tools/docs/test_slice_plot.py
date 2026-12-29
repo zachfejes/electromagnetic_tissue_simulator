@@ -397,6 +397,18 @@ class SliceSvgColourBar(unittest.TestCase):
         self.assertEqual((lowest.get("fill"), highest.get("fill")), expected_end_fills)
         self.assertEqual(labels, ["potential (V)"])
 
+    def test_marks_each_contour_level_across_the_bar(self):
+        # On the bar from 305 px (0) up to 40 px (7), level 1 is at 305 - 265 / 7 = 267.1 px and
+        # level 3.5 at 172.5 px.
+        expected_marks = [("1", "267.1"), ("3.5", "172.5")]
+
+        svg_text = slice_svg([], WINDOW, SCALE, levels=(1.0, 3.5), raster=(4, 2))
+        marks = elements(svg_text, "line", "bar-level")
+
+        self.assertEqual([(mark.get("data-level"), mark.get("y1")) for mark in marks],
+                         expected_marks)
+        self.assertTrue(all(mark.get("y1") == mark.get("y2") for mark in marks))
+
 
 
 class MainAcceptedInputs(unittest.TestCase):

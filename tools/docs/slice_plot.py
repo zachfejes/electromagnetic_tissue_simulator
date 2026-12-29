@@ -293,8 +293,9 @@ def _axes(frame, tick, axis_unit, title):
     return parts
 
 
-def _colour_bar(frame, scale):
-    """The scale's colour bar in the right margin, low at the bottom, with three ticks."""
+def _colour_bar(frame, scale, levels):
+    """The scale's colour bar in the right margin, low at the bottom, with three ticks, and a
+    line across it at each contour level, in the contours' ink, so the lines read against it."""
     low, high, label = scale
     left, width, segments = LEFT + PLOT_WIDTH + 24, 16, 48
     parts = []
@@ -307,6 +308,11 @@ def _colour_bar(frame, scale):
         py = TOP + frame.height * (high - value) / (high - low)
         parts.append(f'<text class="bar-tick" data-y="{py:.1f}" x="{left + width + 6}" '
                      f'y="{py + 4:.1f}">{value:g}</text>')
+    for level in levels:
+        py = TOP + frame.height * (high - level) / (high - low)
+        parts.append(f'<line class="bar-level" data-level="{level:g}" x1="{left}" y1="{py:.1f}" '
+                     f'x2="{left + width}" y2="{py:.1f}" stroke="{TEXT_SECONDARY}" '
+                     f'stroke-width="0.8"/>')
     middle = TOP + frame.height / 2
     parts.append(f'<text class="bar-label" x="{WIDTH - 12}" y="{middle:.1f}" text-anchor="middle" '
                  f'transform="rotate(-90 {WIDTH - 12} {middle:.1f})">{label}</text>')
@@ -361,7 +367,7 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
                      f'text-anchor="middle">{label}</text>')
     parts.append("</g>")
     parts.extend(_axes(frame, tick, axis_unit, title))
-    parts.extend(_colour_bar(frame, scale))
+    parts.extend(_colour_bar(frame, scale, levels))
     parts.append("</svg>")
     return "\n".join(parts)
 
