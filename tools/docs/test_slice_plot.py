@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from slice_plot import (arrow_samples, contour_segment, cut_tetrahedron, ramp_colour, read_vtu,
-                        main, slice_cells, slice_svg)
+                        main, raster_values, slice_cells, slice_svg)
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -433,6 +433,24 @@ class MainRejectedInputs(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 2)
                 self.assertIn(expected_message, errors.getvalue())
                 self.assertFalse(svg.exists())
+
+
+
+class RasterValues(unittest.TestCase):
+    def test_interpolates_the_value_at_each_pixel_centre_and_leaves_pixels_in_no_cell_empty(self):
+        # A unit square cell whose value is x + 2y, in a window two units wide: a 4 x 2 grid of
+        # pixels half a unit square, listed top row first. The right half lies in no cell.
+        linear = [((0.0, 0.0), 0.0), ((1.0, 0.0), 1.0), ((1.0, 1.0), 3.0), ((0.0, 1.0), 2.0)]
+        expected = [[1.75, 2.25, None, None], [0.75, 1.25, None, None]]
+
+        values = raster_values([(linear, (0.0, 0.0))], WINDOW, 4, 2)
+
+        self.assertEqual([[value is None for value in row] for row in values],
+                         [[value is None for value in row] for row in expected])
+        for row, expected_row in zip(values, expected):
+            for value, expected_value in zip(row, expected_row):
+                if expected_value is not None:
+                    self.assertAlmostEqual(value, expected_value, places=12)
 
 
 if __name__ == "__main__":

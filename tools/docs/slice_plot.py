@@ -156,6 +156,38 @@ def arrow_samples(cells, window, spacing):
     return arrows
 
 
+
+def raster_values(cells, window, columns, rows):
+    """The cells' value at the centre of each pixel of a columns x rows grid over window =
+    (xmin, xmax, ymin, ymax), as a list of rows, top row first; None where no cell is. The value is
+    linear over each cell, so splitting it into triangles from its first corner and interpolating
+    in each gives it exactly."""
+    xmin, xmax, ymin, ymax = window
+    width, height = (xmax - xmin) / columns, (ymax - ymin) / rows
+    values = [[None] * columns for _ in range(rows)]
+    for polygon, _ in cells:
+        for corner in range(1, len(polygon) - 1):
+            (x0, y0), v0 = polygon[0]
+            (x1, y1), v1 = polygon[corner]
+            (x2, y2), v2 = polygon[corner + 1]
+            area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+            if area == 0.0:
+                continue
+            # The pixels whose centres the triangle's bounding box could hold.
+            first_column = max(math.ceil((min(x0, x1, x2) - xmin) / width - 0.5), 0)
+            last_column = min(math.floor((max(x0, x1, x2) - xmin) / width - 0.5), columns - 1)
+            first_row = max(math.ceil((ymax - max(y0, y1, y2)) / height - 0.5), 0)
+            last_row = min(math.floor((ymax - min(y0, y1, y2)) / height - 0.5), rows - 1)
+            for row in range(first_row, last_row + 1):
+                y = ymax - (row + 0.5) * height
+                for column in range(first_column, last_column + 1):
+                    x = xmin + (column + 0.5) * width
+                    weight1 = ((x - x0) * (y2 - y0) - (x2 - x0) * (y - y0)) / area
+                    weight2 = ((x1 - x0) * (y - y0) - (x - x0) * (y1 - y0)) / area
+                    if weight1 >= 0.0 and weight2 >= 0.0 and weight1 + weight2 <= 1.0:
+                        values[row][column] = v0 + weight1 * (v1 - v0) + weight2 * (v2 - v0)
+    return values
+
 # The drawing's layout, in px: the plot area is PLOT_WIDTH wide, with margins for the title (top),
 # the axes (left and bottom) and the colour bar (right); its height follows the window's shape.
 WIDTH, LEFT, RIGHT, TOP, BOTTOM = 720, 70, 120, 40, 50
