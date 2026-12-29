@@ -311,11 +311,11 @@ def _colour_bar(frame, scale):
 
 
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", tick=1e-3,
-              axis_unit=(1e3, "mm"), raster=None):
+              axis_unit=(1e3, "mm"), raster=None, arrow_length=ARROW):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): their values as an
     image on scale = (low, high, label), sampled on raster = (columns, rows) pixels (see
     _potential_image); over it, clipped to the plot area, a contour line at each of levels,
-    arrows (x, y, ux, uy) from arrow_samples, and discs (x, y, radius, label), such as the
+    arrows (x, y, ux, uy) from arrow_samples, arrow_length px long, and discs (x, y, radius, label), such as the
     conductors the slice cuts; then the axes, with tick labels every tick (m) in
     axis_unit = (factor, name), the title, and the scale's colour bar."""
     frame = _Frame(window)
@@ -345,10 +345,11 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
                          f'fill="none" stroke="{TEXT_SECONDARY}" stroke-width="0.8"/>')
     for x, y, ux, uy in arrows:
         px, py = frame.point(x, y)
-        dx, dy = ux * ARROW / 2, -uy * ARROW / 2
+        dx, dy = ux * arrow_length / 2, -uy * arrow_length / 2
+        # The stroke, and the head drawn in stroke widths, scale with the arrow.
         parts.append(f'<line class="arrow" x1="{px - dx:.1f}" y1="{py - dy:.1f}" '
                      f'x2="{px + dx:.1f}" y2="{py + dy:.1f}" stroke="{TEXT_PRIMARY}" '
-                     f'stroke-width="1.2" marker-end="url(#head)"/>')
+                     f'stroke-width="{1.2 * arrow_length / ARROW:.2f}" marker-end="url(#head)"/>')
     for x, y, radius, label in discs:
         px, py = frame.point(x, y)
         parts.append(f'<circle class="disc" cx="{px:.1f}" cy="{py:.1f}" r="{radius * frame.scale:.1f}" '

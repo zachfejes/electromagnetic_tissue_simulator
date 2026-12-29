@@ -328,6 +328,16 @@ class SliceSvgArrows(unittest.TestCase):
                           for line in drawn], expected_ends)
         self.assertTrue(all(line.get("marker-end") == "url(#head)" for line in drawn))
 
+    def test_draws_arrows_of_the_length_asked(self):
+        # A 10 px arrow along x at (0.5, 0.5): 5 px either side of 202.5 px.
+        expected_ends = [("197.5", "172.5", "207.5", "172.5")]
+
+        drawn = elements(slice_svg([], WINDOW, SCALE, arrows=[(0.5, 0.5, 1.0, 0.0)],
+                                   arrow_length=10.0, raster=(4, 2)), "line", "arrow")
+
+        self.assertEqual([(line.get("x1"), line.get("y1"), line.get("x2"), line.get("y2"))
+                          for line in drawn], expected_ends)
+
 
 
 class SliceSvgDiscs(unittest.TestCase):
