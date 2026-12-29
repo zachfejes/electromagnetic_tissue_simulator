@@ -7,7 +7,7 @@ arrows along the vector cell field (E) projected onto the plane (D-173).
 Usage: python3 tools/docs/slice_plot.py IN.vtu OUT.svg --window=XMIN,XMAX,YMIN,YMAX
        --scale=LOW,HIGH,LABEL [--scalar NAME] [--vector NAME] [--z Z] [--levels=V,V,...]
        [--arrow-spacing D] [--disc=X,Y,R,LABEL ...] [--title TEXT] [--tick D]
-       [--raster-scale PIXELS_PER_PX]
+       [--raster-scale PIXELS_PER_PX] [--key=contour|arrow,TEXT ...]
 
 Lengths are in m, as in the file; the axes are labelled in mm. Arrows are three quarters of their
 spacing long. The potential is drawn as an image of --raster-scale pixels for each px of the
@@ -429,6 +429,8 @@ def main(argv=None):
     parser.add_argument("--title", default="")
     parser.add_argument("--tick", type=float, default=1e-3)
     parser.add_argument("--raster-scale", type=float, default=RASTER_SCALE)
+    parser.add_argument("--key", type=lambda text: tuple(text.split(",", 1)), action="append",
+                        default=[])
     arguments = parser.parse_args(argv)
     grid = read_vtu(arguments.vtu.read_text())
     for kind, fields, name in (("point", grid.point_data, arguments.scalar),
@@ -449,7 +451,7 @@ def main(argv=None):
                                        levels=arguments.levels, arrows=arrows,
                                        discs=arguments.disc, title=arguments.title,
                                        tick=arguments.tick, raster=raster,
-                                       arrow_length=arrow_length) + "\n")
+                                       arrow_length=arrow_length, key=arguments.key) + "\n")
     return 0
 
 

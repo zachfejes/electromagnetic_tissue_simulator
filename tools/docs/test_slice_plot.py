@@ -443,7 +443,9 @@ class MainAcceptedInputs(unittest.TestCase):
         arguments = ["--scalar", "potential", "--vector", "electricField", "--z", "0.5",
                      "--window=0,1,0,1", "--scale=-1,1,potential (V)", "--levels=0,0.25",
                      "--arrow-spacing", "0.25", "--disc=0.9,0.9,0.05,+1 V", "--title", "Test",
-                     "--tick", "0.5", "--raster-scale", "0.02"]
+                     "--tick", "0.5", "--raster-scale", "0.02",
+                     "--key=contour,Equipotentials, every 0.25 V", "--key=arrow,Direction of E"]
+        expected_key = ["Equipotentials, every 0.25 V", "Direction of E"]
         # The 1 m square window is 530 px wide and high: 0.02 pixels a px gives an 11 x 11 image.
         # Arrows are three quarters of their spacing long: 0.75 x 0.25 m x 530 px/m = 99.375 px.
         expected_image_size = (11, 11)
@@ -468,6 +470,8 @@ class MainAcceptedInputs(unittest.TestCase):
         self.assertEqual([text.text for text in elements(svg_text, "text", "title")],
                          expected_title)
         self.assertEqual(len(elements(svg_text, "circle", "disc")), 1)
+        self.assertEqual([text.text for text in elements(svg_text, "text", "key-text")],
+                         expected_key)
 
 
 
