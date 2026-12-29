@@ -21,7 +21,8 @@ The files are in `examples/two-spheres/`: the geometry `two-spheres.geo` and the
 The box stands in for open space: a finite mesh needs an outer boundary, and grounded walls far
 from the spheres disturb the field near them only a little. The mesh is graded, with elements
 0.05 mm across at the spheres growing by 0.2 mm for every mm away from them, so the large box
-costs few elements: 173 407 tetrahedra and 31 282 nodes. The spheres' insides aren't meshed: a
+costs few elements, and at most 0.2 mm across anywhere in the 9 mm × 5 mm × 5 mm box around the
+spheres that the picture below is cut from: 260 917 tetrahedra and 45 382 nodes. The spheres' insides aren't meshed: a
 conductor's potential is the same throughout, so only its surface enters the problem.
 
 ## Running it
@@ -46,17 +47,17 @@ The program prints
 
 ```
 Capacitance matrix (F):
-  large-sphere: 1.17097e-13 -1.44117e-14
-  small-sphere: -1.44117e-14 5.87239e-14
+  large-sphere: 1.168e-13 -1.43181e-14
+  small-sphere: -1.43181e-14 5.85149e-14
 With the large sphere at +1 V and the small one at 0 V:
-  charge on the large sphere (C): 1.17097e-13
-  charge on the small sphere (C): -1.44117e-14
-  stored energy (J): 5.85487e-14
+  charge on the large sphere (C): 1.168e-13
+  charge on the small sphere (C): -1.43181e-14
+  stored energy (J): 5.83998e-14
 ```
 
 and writes `output/capacitance.csv` and `output/two-spheres.vtu`, which holds the potential at
 every node and the electric field @f$ \mathbf E @f$ and displacement @f$ \mathbf D @f$ in every
-tetrahedron. It takes about a minute in the Debug build.
+tetrahedron. It takes about three minutes in the Debug build.
 
 ## The program
 
@@ -95,9 +96,9 @@ distance between the centres, and @f$ C_{bb} @f$ the same as @f$ C_{aa} @f$ with
 
 | Entry | Example | Exact, open space | Difference |
 |---|---|---|---|
-| @f$ C_{aa} @f$ (large sphere) | 117.097 | 114.921 | +1.9% |
-| @f$ C_{ab} = C_{ba} @f$ | −14.412 | −14.396 | 0.11% larger in size |
-| @f$ C_{bb} @f$ (small sphere) | 58.724 | 57.552 | +2.0% |
+| @f$ C_{aa} @f$ (large sphere) | 116.800 | 114.921 | +1.6% |
+| @f$ C_{ab} = C_{ba} @f$ | −14.318 | −14.396 | 0.54% smaller in size |
+| @f$ C_{bb} @f$ (small sphere) | 58.515 | 57.552 | +1.7% |
 
 The example's values differ from the open-space ones for two reasons:
 
@@ -112,19 +113,18 @@ The example's values differ from the open-space ones for two reasons:
   side doubles, and is about 0.5% at this example's 320 mm.
 - **The mesh.** First-order elements overestimate the energy of the field, and with it the
   capacitance. How fast the elements grow away from the spheres sets most of this error: growing
-  by 0.3 mm per mm, it roughly doubles, and refining at the spheres alone barely changes it. This
-  mesh is the finest of those tried that still runs in about a minute on every pull request. The
-  mutual term lands closer than the diagonal. The validation benchmarks show how the error falls as the mesh is
+  by 0.3 mm per mm, it roughly doubles, and refining at the spheres alone barely changes it.
+  Capping the elements at 0.2 mm around the spheres, for the picture, lowers it a little further. The validation benchmarks show how the error falls as the mesh is
   refined (@ref validation).
 
 The diagonal is positive and the off-diagonal negative, as for any capacitance matrix, and the
 matrix is symmetric to the digits printed.
 
-With the large sphere at +1 V, its charge is @f$ C_{aa} \times 1 @f$ V = 117.10 fC. The small
-sphere, at 0 V, carries @f$ C_{ba} \times 1 @f$ V = −14.41 fC: it is held at 0 V, but the large
-sphere's field draws negative charge onto it. The box carries the rest, −102.69 fC, so the total
-is zero. The stored energy is @f$ W = \tfrac12 \sum_i Q_i V_i = \tfrac12 \times 117.10 @f$ fC
-@f$ \times @f$ 1 V = 58.55 fJ.
+With the large sphere at +1 V, its charge is @f$ C_{aa} \times 1 @f$ V = 116.80 fC. The small
+sphere, at 0 V, carries @f$ C_{ba} \times 1 @f$ V = −14.32 fC: it is held at 0 V, but the large
+sphere's field draws negative charge onto it. The box carries the rest, −102.48 fC, so the total
+is zero. The stored energy is @f$ W = \tfrac12 \sum_i Q_i V_i = \tfrac12 \times 116.80 @f$ fC
+@f$ \times @f$ 1 V = 58.40 fJ.
 
 ## The field
 
@@ -133,9 +133,13 @@ is zero. The stored energy is @f$ W = \tfrac12 \sum_i Q_i V_i = \tfrac12 \times 
 The picture is a cut of the mesh at the plane @f$ z = 0 @f$, through both centres, drawn by
 `tools/docs/slice_plot.py` from the `.vtu` file (`tools/docs/draw_two_spheres.sh`). The potential
 is linear in each tetrahedron, so the cut is exact: the colour is the potential interpolated at
-each pixel, three pixels for every point of the drawing, and each equipotential line is straight
-across a cell. The arrows, every 0.2 mm, show the direction of @f$ \mathbf E @f$ in the plane,
-constant over each tetrahedron; they are all the same length, so they show direction only.
+each pixel, three pixels for every point of the drawing. The grey lines are equipotentials, every
+0.1 V, also marked across the colour bar. Each is straight across a cell and bends where it
+crosses into the next, since the field is constant in each tetrahedron and changes direction
+between them: the small wobble that remains, at most about 0.2 mm across, is the mesh's, not
+smoothed away, so the lines show the library's solution as computed. The arrows, every 0.2 mm,
+show the direction of @f$ \mathbf E @f$ in the plane, constant over each tetrahedron; they are all
+the same length, so they show direction only.
 
 - The equipotentials crowd around the large sphere, where the field is strongest, and spread out
   away from it: the potential falls roughly as @f$ 1/r @f$.
