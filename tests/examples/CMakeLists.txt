@@ -13,8 +13,11 @@ add_test(NAME TwoSpheresExample.Clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${two_s
 set_tests_properties(TwoSpheresExample.Clean PROPERTIES FIXTURES_SETUP two_spheres_clean LABELS integration)
 add_test(NAME TwoSpheresExample.Run
          COMMAND ets_example_two_spheres ${PROJECT_BINARY_DIR}/meshes/two-spheres.msh ${two_spheres_output})
+# The run takes about three minutes in the Debug build and four times that under the sanitizers;
+# the timeout, as the refinement studies', leaves room for a slow runner.
 set_tests_properties(TwoSpheresExample.Run PROPERTIES FIXTURES_REQUIRED two_spheres_clean
-                                                     FIXTURES_SETUP two_spheres_output LABELS integration)
+                                                     FIXTURES_SETUP two_spheres_output LABELS integration
+                                                     TIMEOUT 2700)
 add_test(NAME TwoSpheresExample.Check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_two_spheres.py)
 set_tests_properties(
   TwoSpheresExample.Check
