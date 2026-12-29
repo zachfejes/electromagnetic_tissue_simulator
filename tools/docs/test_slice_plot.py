@@ -469,6 +469,17 @@ class RasterValues(unittest.TestCase):
                 if expected_value is not None:
                     self.assertAlmostEqual(value, expected_value, places=12)
 
+    def test_leaves_empty_the_pixels_a_triangular_cell_does_not_hold_inside_its_bounding_box(self):
+        # The triangle (0, 0), (1, 0), (0, 0.9), valued 4x, holds only the pixel centre
+        # (0.25, 0.25); the centres (0.75, 0.25), (0.25, 0.75) and (0.75, 0.75) lie in its bounding
+        # box but beyond its long side.
+        triangle = [((0.0, 0.0), 0.0), ((1.0, 0.0), 4.0), ((0.0, 0.9), 0.0)]
+        expected_filled = [[False, False, False, False], [True, False, False, False]]
+
+        values = raster_values([(triangle, (0.0, 0.0))], WINDOW, 4, 2)
+
+        self.assertEqual([[value is not None for value in row] for row in values], expected_filled)
+        self.assertAlmostEqual(values[1][0], 1.0, places=12)
 
 
 def decode_png(data):
@@ -501,7 +512,6 @@ def decode_png(data):
         previous = bytes(line)
         rows.append([tuple(line[i:i + 4]) for i in range(0, stride, 4)])
     return width, height, rows
-
 
 class PngBytes(unittest.TestCase):
     def test_encodes_every_pixel_as_8_bit_rgba(self):
