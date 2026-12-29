@@ -3,14 +3,14 @@
 //   "air"           the volume between the spheres and the box;
 //   "large-sphere"  radius 1 mm, centred at (-2, 0, 0);
 //   "small-sphere"  radius 0.5 mm, centred at (2, 0, 0);
-//   "box"           the box's six faces, side 160 mm (40 times the spheres' spacing), centred
+//   "box"           the box's six faces, side 320 mm (80 times the spheres' spacing), centred
 //                   at the origin.
 // The spheres' insides are not meshed: a conductor's potential is the same throughout, so only
 // its surface enters the problem.
 // Mesh it with: gmsh -3 -nt 1 -format msh41 two-spheres.geo -o two-spheres.msh
 SetFactory("OpenCASCADE");
 
-boxSide = 160;
+boxSide = 320;
 largeRadius = 1.0;
 smallRadius = 0.5;
 largeCentre = -2.0;
@@ -39,13 +39,15 @@ Physical Surface("large-sphere") = {large()};
 Physical Surface("small-sphere") = {small()};
 Physical Surface("box") = {box()};
 
-// A graded mesh: elements 0.05 mm across at the spheres, growing by 0.3 mm per mm of distance
-// from them, so the far field, which varies slowly, costs few elements.
+// A graded mesh: elements 0.05 mm across at the spheres, growing by 0.2 mm per mm of distance
+// from them, so the far field, which varies slowly, costs few elements. The growth rate sets most
+// of the capacitance's error: at 0.3 mm per mm it is twice as large, and refining at the spheres
+// alone barely changes it.
 Field[1] = Distance;
 Field[1].SurfacesList = {large(), small()};
 Field[1].Sampling = 80;
 Field[2] = MathEval;
-Field[2].F = "0.05 + 0.3 * F1";
+Field[2].F = "0.05 + 0.2 * F1";
 Background Field = 2;
 Mesh.MeshSizeExtendFromBoundary = 0;
 Mesh.MeshSizeFromPoints = 0;

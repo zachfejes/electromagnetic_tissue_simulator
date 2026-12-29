@@ -21,7 +21,7 @@ PROGRAM = os.environ.get("ETS_EXAMPLE_PROGRAM", "ets_example_two_spheres")
 
 # The geometry of examples/two-spheres/two-spheres.geo, in m: the spheres' centres are on the x
 # axis, either side of the origin, and the box's faces are BOX_SIDE / 2 from it.
-LARGE_RADIUS, SMALL_RADIUS, CENTRE_SEPARATION, BOX_SIDE = 1.0e-3, 0.5e-3, 4.0e-3, 0.16
+LARGE_RADIUS, SMALL_RADIUS, CENTRE_SEPARATION, BOX_SIDE = 1.0e-3, 0.5e-3, 4.0e-3, 0.32
 LARGE_CENTRE, SMALL_CENTRE = (-CENTRE_SEPARATION / 2, 0.0, 0.0), (CENTRE_SEPARATION / 2, 0.0, 0.0)
 # ε₀, in F/m (CODATA 2022).
 VACUUM_PERMITTIVITY = 8.8541878188e-12
@@ -50,12 +50,12 @@ def exact_capacitance_matrix():
 
 # Each entry's largest relative error from the exact open-space value: the error measured on the
 # pinned mesh plus 10% of it (as D-160 (2) sets for the benchmarks' per-PR checks). The box's
-# grounded walls raise each sphere's self-capacitance by about 1% (the pair has a net charge, so
+# grounded walls raise each sphere's self-capacitance by about 0.5% (the pair has a net charge, so
 # its far field falls as 1/r), and the mesh's first-order elements overestimate the energy; the
-# mutual term lands closer, the two effects partly cancelling. Measured on 2026-12-28: C_aa 3.72%
-# high, C_ab and C_ba 0.433% low in size, C_bb 3.69% high.
-TOLERANCES = {("large-sphere", "large-sphere"): 0.0409, ("large-sphere", "small-sphere"): 0.00476,
-              ("small-sphere", "large-sphere"): 0.00476, ("small-sphere", "small-sphere"): 0.0405}
+# mutual term lands closer, the effects partly cancelling. Measured on 2026-12-29: C_aa 1.894%
+# high, C_ab and C_ba 0.108% high in size, C_bb 2.036% high.
+TOLERANCES = {("large-sphere", "large-sphere"): 0.0209, ("large-sphere", "small-sphere"): 0.00119,
+              ("small-sphere", "large-sphere"): 0.00119, ("small-sphere", "small-sphere"): 0.0224}
 
 
 def read_matrix(path):
