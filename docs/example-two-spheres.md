@@ -16,12 +16,12 @@ The files are in `examples/two-spheres/`: the geometry `two-spheres.geo` and the
 | Large sphere | radius 1 mm, centred at (−2, 0, 0) mm, held at +1 V |
 | Small sphere | radius 0.5 mm, centred at (2, 0, 0) mm, held at 0 V |
 | Medium | air, taken as vacuum (@f$ \varepsilon_r = 1 @f$) |
-| Box | a cube of side 160 mm centred between the spheres, its walls grounded (0 V) |
+| Box | a cube of side 320 mm centred between the spheres, its walls grounded (0 V) |
 
 The box stands in for open space: a finite mesh needs an outer boundary, and grounded walls far
 from the spheres disturb the field near them only a little. The mesh is graded, with elements
-0.05 mm across at the spheres growing by 0.3 mm for every mm away from them, so the large box
-costs few elements: 93 940 tetrahedra and 18 294 nodes. The spheres' insides aren't meshed: a
+0.05 mm across at the spheres growing by 0.2 mm for every mm away from them, so the large box
+costs few elements: 173 407 tetrahedra and 31 282 nodes. The spheres' insides aren't meshed: a
 conductor's potential is the same throughout, so only its surface enters the problem.
 
 ## Running it
@@ -46,17 +46,17 @@ The program prints
 
 ```
 Capacitance matrix (F):
-  large-sphere: 1.19194e-13 -1.43339e-14
-  small-sphere: -1.43339e-14 5.96727e-14
+  large-sphere: 1.17097e-13 -1.44117e-14
+  small-sphere: -1.44117e-14 5.87239e-14
 With the large sphere at +1 V and the small one at 0 V:
-  charge on the large sphere (C): 1.19194e-13
-  charge on the small sphere (C): -1.43339e-14
-  stored energy (J): 5.9597e-14
+  charge on the large sphere (C): 1.17097e-13
+  charge on the small sphere (C): -1.44117e-14
+  stored energy (J): 5.85487e-14
 ```
 
 and writes `output/capacitance.csv` and `output/two-spheres.vtu`, which holds the potential at
 every node and the electric field @f$ \mathbf E @f$ and displacement @f$ \mathbf D @f$ in every
-tetrahedron. It takes about 9 s in the Debug build.
+tetrahedron. It takes about a minute in the Debug build.
 
 ## The program
 
@@ -95,9 +95,9 @@ distance between the centres, and @f$ C_{bb} @f$ the same as @f$ C_{aa} @f$ with
 
 | Entry | Example | Exact, open space | Difference |
 |---|---|---|---|
-| @f$ C_{aa} @f$ (large sphere) | 119.194 | 114.921 | +3.7% |
-| @f$ C_{ab} = C_{ba} @f$ | −14.334 | −14.396 | 0.43% smaller in size |
-| @f$ C_{bb} @f$ (small sphere) | 59.673 | 57.552 | +3.7% |
+| @f$ C_{aa} @f$ (large sphere) | 117.097 | 114.921 | +1.9% |
+| @f$ C_{ab} = C_{ba} @f$ | −14.412 | −14.396 | 0.11% larger in size |
+| @f$ C_{bb} @f$ (small sphere) | 58.724 | 57.552 | +2.0% |
 
 The example's values differ from the open-space ones for two reasons:
 
@@ -108,21 +108,23 @@ The example's values differ from the open-space ones for two reasons:
   @f$ \varphi = V\,(1/r - 1/R)/(1/a - 1/R) @f$ gives @f$ C = 4\pi\varepsilon_0\, aR/(R-a) @f$, a
   fraction about @f$ a/R @f$ above the isolated sphere's. Solved again in boxes of side 80, 160
   and 320 mm, with the same grading but 0.1 mm elements at the spheres, the large sphere's
-  @f$ C_{aa} @f$ fell by 0.9% and then by 0.5% of the exact value: the box's share at 160 mm is
-  about 0.9%, halving as the side doubles.
+  @f$ C_{aa} @f$ fell by 0.9% and then by 0.5% of the exact value: the box's share halves as the
+  side doubles, and is about 0.5% at this example's 320 mm.
 - **The mesh.** First-order elements overestimate the energy of the field, and with it the
-  capacitance; this mesh is kept coarse enough to run on every pull request. In the mutual term
-  the two effects partly cancel. The validation benchmarks show how the error falls as the mesh is
+  capacitance. How fast the elements grow away from the spheres sets most of this error: growing
+  by 0.3 mm per mm, it roughly doubles, and refining at the spheres alone barely changes it. This
+  mesh is the finest of those tried that still runs in about a minute on every pull request. The
+  mutual term lands closer than the diagonal. The validation benchmarks show how the error falls as the mesh is
   refined (@ref validation).
 
 The diagonal is positive and the off-diagonal negative, as for any capacitance matrix, and the
 matrix is symmetric to the digits printed.
 
-With the large sphere at +1 V, its charge is @f$ C_{aa} \times 1 @f$ V = 119.19 fC. The small
-sphere, at 0 V, carries @f$ C_{ba} \times 1 @f$ V = −14.33 fC: it is held at 0 V, but the large
-sphere's field draws negative charge onto it. The box carries the rest, −104.86 fC, so the total
-is zero. The stored energy is @f$ W = \tfrac12 \sum_i Q_i V_i = \tfrac12 \times 119.19 @f$ fC
-@f$ \times @f$ 1 V = 59.60 fJ.
+With the large sphere at +1 V, its charge is @f$ C_{aa} \times 1 @f$ V = 117.10 fC. The small
+sphere, at 0 V, carries @f$ C_{ba} \times 1 @f$ V = −14.41 fC: it is held at 0 V, but the large
+sphere's field draws negative charge onto it. The box carries the rest, −102.69 fC, so the total
+is zero. The stored energy is @f$ W = \tfrac12 \sum_i Q_i V_i = \tfrac12 \times 117.10 @f$ fC
+@f$ \times @f$ 1 V = 58.55 fJ.
 
 ## The field
 
@@ -140,7 +142,7 @@ length, so they show direction only.
 - The field points away from the large sphere (+1 V) everywhere, and into the small sphere (0 V)
   from every side: the small sphere's surface is at a lower potential than the air around it.
 - Along the axis between the spheres the potential falls steadily from 1 V to 0 V. Beyond the
-  small sphere it rises again, to about 0.10 V near x = 4 mm, before falling toward the grounded
+  small sphere it rises again, to about 0.11 V near x = 4 mm, before falling toward the grounded
   box: there the field is zero, with arrows on the axis pointing back toward the small sphere on
   one side of that point and out toward the box on the other. The 0.1 V line therefore closes
   around the small sphere.
