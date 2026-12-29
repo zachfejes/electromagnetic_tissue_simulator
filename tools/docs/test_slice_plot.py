@@ -2,13 +2,15 @@
 
 import contextlib
 import io
+import struct
 import tempfile
+import zlib
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from slice_plot import (arrow_samples, contour_segment, cut_tetrahedron, ramp_colour, read_vtu,
-                        main, raster_values, slice_cells, slice_svg)
+                        main, png_bytes, raster_values, slice_cells, slice_svg)
 
 # Two tetrahedra sharing a face, written as ets::writeVtu writes ASCII files.
 TWO_TETRAHEDRA_VTU = """<?xml version="1.0"?>
@@ -451,6 +453,50 @@ class RasterValues(unittest.TestCase):
             for value, expected_value in zip(row, expected_row):
                 if expected_value is not None:
                     self.assertAlmostEqual(value, expected_value, places=12)
+
+
+
+def decode_png(data):
+    """The (width, height, rows of RGBA tuples) of an 8-bit RGBA PNG, written independently of
+    png_bytes from the PNG specification: chunks of length, type, data and CRC; IHDR first; the
+    IDAT data zlib-compressed rows, each led by its filter type (0 none, 1 left, 2 up)."""
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG signature"
+    position, chunks = 8, []
+    while position < len(data):
+        length, kind = struct.unpack(">I4s", data[position:position + 8])
+        body = data[position + 8:position + 8 + length]
+        crc = struct.unpack(">I", data[position + 8 + length:position + 12 + length])[0]
+        assert crc == zlib.crc32(kind + body), f"bad CRC in {kind}"
+        chunks.append((kind, body))
+        position += 12 + length
+    assert chunks[0][0] == b"IHDR" and chunks[-1][0] == b"IEND"
+    width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", chunks[0][1])
+    assert (depth, colour, interlace) == (8, 6, 0), "expected 8-bit RGBA, not interlaced"
+    raw = zlib.decompress(b"".join(body for kind, body in chunks if kind == b"IDAT"))
+    stride, previous, rows = width * 4, bytes(width * 4), []
+    for row in range(height):
+        kind, line = raw[row * (stride + 1)], bytearray(raw[row * (stride + 1) + 1:(row + 1) * (stride + 1)])
+        for index in range(stride):
+            if kind == 1:
+                line[index] = (line[index] + (line[index - 4] if index >= 4 else 0)) % 256
+            elif kind == 2:
+                line[index] = (line[index] + previous[index]) % 256
+            else:
+                assert kind == 0, f"filter {kind} not expected"
+        previous = bytes(line)
+        rows.append([tuple(line[i:i + 4]) for i in range(0, stride, 4)])
+    return width, height, rows
+
+
+class PngBytes(unittest.TestCase):
+    def test_encodes_every_pixel_as_8_bit_rgba(self):
+        pixels = [[(255, 0, 0, 255), (0, 255, 0, 128), (0, 0, 255, 0)],
+                  [(1, 2, 3, 4), (250, 251, 252, 253), (0, 0, 0, 255)]]
+
+        width, height, decoded = decode_png(png_bytes(pixels))
+
+        self.assertEqual((width, height), (3, 2))
+        self.assertEqual(decoded, pixels)
 
 
 if __name__ == "__main__":

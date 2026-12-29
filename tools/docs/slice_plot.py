@@ -13,8 +13,10 @@ Lengths are in m, as in the file; the axes are labelled in mm.
 
 import argparse
 import math
-import xml.etree.ElementTree as ET
+import struct
 import sys
+import xml.etree.ElementTree as ET
+import zlib
 from collections import defaultdict, namedtuple
 from pathlib import Path
 
@@ -187,6 +189,25 @@ def raster_values(cells, window, columns, rows):
                     if weight1 >= 0.0 and weight2 >= 0.0 and weight1 + weight2 <= 1.0:
                         values[row][column] = v0 + weight1 * (v1 - v0) + weight2 * (v2 - v0)
     return values
+
+
+def png_bytes(pixels):
+    """A PNG image of pixels, a list of rows (top first) of (red, green, blue, alpha) tuples:
+    8 bits a channel, each row filtered by subtracting the row above (PNG filter type 2), which
+    suits a smoothly varying image, then compressed."""
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body)))
+
+    raw, previous = bytearray(), bytes(len(pixels[0]) * 4)
+    for row in pixels:
+        line = bytes(channel for pixel in row for channel in pixel)
+        raw.append(2)
+        raw.extend((current - above) % 256 for current, above in zip(line, previous))
+        previous = line
+    header = struct.pack(">IIBBBBB", len(pixels[0]), len(pixels), 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
 
 # The drawing's layout, in px: the plot area is PLOT_WIDTH wide, with margins for the title (top),
 # the axes (left and bottom) and the colour bar (right); its height follows the window's shape.
