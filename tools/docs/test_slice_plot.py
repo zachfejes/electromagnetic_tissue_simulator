@@ -309,7 +309,8 @@ class SliceSvgContours(unittest.TestCase):
         expected_levels = ["0.5"]
         expected_path = "M202.5,305.0L202.5,40.0"
 
-        drawn = elements(slice_svg(cells, WINDOW, SCALE, levels=(0.5, 3.0)), "path", "contour")
+        drawn = elements(slice_svg(cells, WINDOW, SCALE, levels=(0.5, 3.0), raster=(4, 2)),
+                         "path", "contour")
 
         self.assertEqual([path.get("data-level") for path in drawn], expected_levels)
         self.assertEqual(drawn[0].get("d"), expected_path)
@@ -323,7 +324,7 @@ class SliceSvgArrows(unittest.TestCase):
         arrows = [(0.5, 0.5, 1.0, 0.0), (0.5, 0.5, 0.0, 1.0)]
         expected_ends = [("195.5", "172.5", "209.5", "172.5"), ("202.5", "179.5", "202.5", "165.5")]
 
-        drawn = elements(slice_svg([], WINDOW, SCALE, arrows=arrows), "line", "arrow")
+        drawn = elements(slice_svg([], WINDOW, SCALE, arrows=arrows, raster=(4, 2)), "line", "arrow")
 
         self.assertEqual([(line.get("x1"), line.get("y1"), line.get("x2"), line.get("y2"))
                           for line in drawn], expected_ends)
@@ -348,7 +349,7 @@ class SliceSvgDiscs(unittest.TestCase):
         expected_circles = [("202.5", "172.5", "66.2"), ("467.5", "172.5", "33.1")]
         expected_labels = [("202.5", "+1 V"), ("467.5", "0 V")]
 
-        svg_text = slice_svg([], WINDOW, SCALE, discs=discs)
+        svg_text = slice_svg([], WINDOW, SCALE, discs=discs, raster=(4, 2))
         circles = elements(svg_text, "circle", "disc")
         labels = elements(svg_text, "text", "disc-label")
 
@@ -367,7 +368,7 @@ class SliceSvgAxes(unittest.TestCase):
         expected_titles = {"axis-title": ["x (dm)", "y (dm)"], "title": ["Two cells"]}
 
         svg_text = slice_svg([], WINDOW, SCALE, title="Two cells", tick=0.5,
-                             axis_unit=(10.0, "dm"))
+                             axis_unit=(10.0, "dm"), raster=(4, 2))
         x_ticks = [(text.get("x"), text.text) for text in elements(svg_text, "text", "tick-x")]
         y_ticks = [(text.get("data-y"), text.text) for text in elements(svg_text, "text", "tick-y")]
         titles = {css: [text.text for text in elements(svg_text, "text", css)]
@@ -384,7 +385,7 @@ class SliceSvgColourBar(unittest.TestCase):
         expected_ticks = [("305.0", "0"), ("172.5", "3.5"), ("40.0", "7")]
         expected_end_fills = ("#cce3fd", "#257de0")
 
-        svg_text = slice_svg([], WINDOW, SCALE)
+        svg_text = slice_svg([], WINDOW, SCALE, raster=(4, 2))
         ticks = [(text.get("data-y"), text.text) for text in elements(svg_text, "text", "bar-tick")]
         segments = elements(svg_text, "rect", "bar")
         labels = [text.text for text in elements(svg_text, "text", "bar-label")]
