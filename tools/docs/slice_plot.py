@@ -7,8 +7,11 @@ arrows along the vector cell field (E) projected onto the plane (D-173).
 Usage: python3 tools/docs/slice_plot.py IN.vtu OUT.svg --window=XMIN,XMAX,YMIN,YMAX
        --scale=LOW,HIGH,LABEL [--scalar NAME] [--vector NAME] [--z Z] [--levels=V,V,...]
        [--arrow-spacing D] [--disc=X,Y,R,LABEL ...] [--title TEXT] [--tick D]
+       [--raster-scale PIXELS_PER_PX]
 
-Lengths are in m, as in the file; the axes are labelled in mm.
+Lengths are in m, as in the file; the axes are labelled in mm. Arrows are three quarters of their
+spacing long. The potential is drawn as an image of --raster-scale pixels for each px of the
+drawing (default 3).
 """
 
 import argparse
@@ -395,6 +398,7 @@ def main(argv=None):
     parser.add_argument("--disc", type=_disc, action="append", default=[])
     parser.add_argument("--title", default="")
     parser.add_argument("--tick", type=float, default=1e-3)
+    parser.add_argument("--raster-scale", type=float, default=RASTER_SCALE)
     arguments = parser.parse_args(argv)
     grid = read_vtu(arguments.vtu.read_text())
     for kind, fields, name in (("point", grid.point_data, arguments.scalar),
@@ -404,10 +408,18 @@ def main(argv=None):
     cells = slice_cells(grid, arguments.scalar, arguments.vector, arguments.z)
     arrows = ([] if arguments.arrow_spacing is None
               else arrow_samples(cells, arguments.window, arguments.arrow_spacing))
+    xmin, xmax, ymin, ymax = arguments.window
+    px_per_metre = PLOT_WIDTH / (xmax - xmin)
+    raster = (round(PLOT_WIDTH * arguments.raster_scale),
+              round(px_per_metre * (ymax - ymin) * arguments.raster_scale))
+    # Arrows three quarters of their spacing long, so neighbours never touch.
+    arrow_length = (ARROW if arguments.arrow_spacing is None
+                    else 0.75 * arguments.arrow_spacing * px_per_metre)
     arguments.svg.write_text(slice_svg(cells, arguments.window, arguments.scale,
                                        levels=arguments.levels, arrows=arrows,
                                        discs=arguments.disc, title=arguments.title,
-                                       tick=arguments.tick) + "\n")
+                                       tick=arguments.tick, raster=raster,
+                                       arrow_length=arrow_length) + "\n")
     return 0
 
 

@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import io
+import math
 import struct
 import tempfile
 import zlib
@@ -403,7 +404,11 @@ class MainAcceptedInputs(unittest.TestCase):
         arguments = ["--scalar", "potential", "--vector", "electricField", "--z", "0.5",
                      "--window=0,1,0,1", "--scale=-1,1,potential (V)", "--levels=0,0.25",
                      "--arrow-spacing", "0.25", "--disc=0.9,0.9,0.05,+1 V", "--title", "Test",
-                     "--tick", "0.5"]
+                     "--tick", "0.5", "--raster-scale", "0.02"]
+        # The 1 m square window is 530 px wide and high: 0.02 pixels a px gives an 11 x 11 image.
+        # Arrows are three quarters of their spacing long: 0.75 x 0.25 m x 530 px/m = 99.375 px.
+        expected_image_size = (11, 11)
+        expected_arrow_length = 99.375
         expected_title = ["Test"]
 
         with tempfile.TemporaryDirectory() as directory:
@@ -413,11 +418,17 @@ class MainAcceptedInputs(unittest.TestCase):
             svg_text = svg.read_text() if svg.exists() else "<svg xmlns='http://www.w3.org/2000/svg'/>"
 
         self.assertEqual(status, 0)
-        self.assertEqual(len(elements(svg_text, "image", "potential")), 1)
+        images = elements(svg_text, "image", "potential")
+        self.assertEqual(len(images), 1)
+        width, height, _ = decode_png(base64.b64decode(images[0].get("href").split(",", 1)[1]))
+        self.assertEqual((width, height), expected_image_size)
+        arrows = elements(svg_text, "line", "arrow")
+        self.assertGreater(len(arrows), 0)
+        x1, y1, x2, y2 = (float(arrows[0].get(key)) for key in ("x1", "y1", "x2", "y2"))
+        self.assertAlmostEqual(math.hypot(x2 - x1, y2 - y1), expected_arrow_length, delta=0.15)
         self.assertEqual([text.text for text in elements(svg_text, "text", "title")],
                          expected_title)
         self.assertEqual(len(elements(svg_text, "circle", "disc")), 1)
-        self.assertGreater(len(elements(svg_text, "line", "arrow")), 0)
 
 
 
