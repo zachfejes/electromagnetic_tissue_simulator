@@ -48,7 +48,21 @@ Field[1].SurfacesList = {large(), small()};
 Field[1].Sampling = 80;
 Field[2] = MathEval;
 Field[2].F = "0.05 + 0.2 * F1";
-Background Field = 2;
+// Around the spheres, in the 9 mm x 5 mm x 5 mm box the documentation's picture is drawn in (a cut
+// at z = 0 through it), elements are at most 0.2 mm across, so the equipotentials there are drawn
+// from small elements. The mesh is the smaller of the two sizes.
+Field[3] = Box;
+Field[3].VIn = 0.2;
+Field[3].VOut = 1e6;
+Field[3].XMin = -4.5;
+Field[3].XMax = 4.5;
+Field[3].YMin = -2.5;
+Field[3].YMax = 2.5;
+Field[3].ZMin = -2.5;
+Field[3].ZMax = 2.5;
+Field[4] = Min;
+Field[4].FieldsList = {2, 3};
+Background Field = 4;
 Mesh.MeshSizeExtendFromBoundary = 0;
 Mesh.MeshSizeFromPoints = 0;
 Mesh.MeshSizeFromCurvature = 0;

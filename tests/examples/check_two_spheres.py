@@ -51,11 +51,10 @@ def exact_capacitance_matrix():
 # Each entry's largest relative error from the exact open-space value: the error measured on the
 # pinned mesh plus 10% of it (as D-160 (2) sets for the benchmarks' per-PR checks). The box's
 # grounded walls raise each sphere's self-capacitance by about 0.5% (the pair has a net charge, so
-# its far field falls as 1/r), and the mesh's first-order elements overestimate the energy; the
-# mutual term lands closer, the effects partly cancelling. Measured on 2026-12-29: C_aa 1.894%
-# high, C_ab and C_ba 0.108% high in size, C_bb 2.036% high.
-TOLERANCES = {("large-sphere", "large-sphere"): 0.0209, ("large-sphere", "small-sphere"): 0.00119,
-              ("small-sphere", "large-sphere"): 0.00119, ("small-sphere", "small-sphere"): 0.0224}
+# its far field falls as 1/r), and the mesh's first-order elements overestimate the energy.
+# Measured on 2026-12-29: C_aa 1.634% high, C_ab and C_ba 0.542% low in size, C_bb 1.673% high.
+TOLERANCES = {("large-sphere", "large-sphere"): 0.0180, ("large-sphere", "small-sphere"): 0.00597,
+              ("small-sphere", "large-sphere"): 0.00597, ("small-sphere", "small-sphere"): 0.0184}
 
 
 def read_matrix(path):
