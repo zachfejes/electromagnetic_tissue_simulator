@@ -12,6 +12,7 @@ Lengths are in m, as in the file; the axes are labelled in mm.
 """
 
 import argparse
+import base64
 import math
 import struct
 import sys
@@ -215,6 +216,8 @@ WIDTH, LEFT, RIGHT, TOP, BOTTOM = 720, 70, 120, 40, 50
 PLOT_WIDTH = WIDTH - LEFT - RIGHT
 # Each field arrow's length, in px.
 ARROW = 14.0
+# The potential image's pixels for each px of the drawing, so it stays sharp when enlarged.
+RASTER_SCALE = 3
 # The dataviz skill's light-mode inks and surface.
 TEXT_PRIMARY, TEXT_SECONDARY, AXIS, SURFACE = "#191919", "#666666", "#c2c2c2", "#ffffff"
 
@@ -231,8 +234,27 @@ class _Frame:
         return LEFT + (x - self.xmin) * self.scale, TOP + (self.ymax - y) * self.scale
 
 
-def _points(frame, corners):
-    return " ".join("{:.1f},{:.1f}".format(*frame.point(x, y)) for x, y in corners)
+def _potential_image(frame, cells, low, high, raster):
+    """The cells' values over the plot area as an embedded PNG, each pixel the ramp colour of the
+    value at its centre and transparent where no cell is; raster = (columns, rows), by default
+    RASTER_SCALE pixels for each px of the drawing."""
+    columns, rows = raster or (round(PLOT_WIDTH * RASTER_SCALE),
+                               round(frame.height * RASTER_SCALE))
+    window = (frame.xmin, frame.xmax, frame.ymin, frame.ymax)
+    pixels = []
+    for row in raster_values(cells, window, columns, rows):
+        line = []
+        for value in row:
+            if value is None:
+                line.append((0, 0, 0, 0))
+            else:
+                colour = ramp_colour(value, low, high)
+                line.append(tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5)) + (255,))
+        pixels.append(line)
+    data = base64.b64encode(png_bytes(pixels)).decode("ascii")
+    return (f'<image class="potential" x="{LEFT}" y="{TOP}" width="{PLOT_WIDTH}" '
+            f'height="{frame.height:.1f}" preserveAspectRatio="none" '
+            f'href="data:image/png;base64,{data}"/>')
 
 
 def _ticks(low, high, step):
@@ -289,12 +311,13 @@ def _colour_bar(frame, scale):
 
 
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", tick=1e-3,
-              axis_unit=(1e3, "mm")):
-    """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): each cell filled
-    with the colour of its mean value on scale = (low, high, label), and a contour line at each
-    of levels, arrows (x, y, ux, uy) from arrow_samples, and discs (x, y, radius, label), such as
-    the conductors the slice cuts, all clipped to the plot area; then the axes, with tick labels
-    every tick (m) in axis_unit = (factor, name), the title, and the scale's colour bar. Cells wholly outside the window are left out."""
+              axis_unit=(1e3, "mm"), raster=None):
+    """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): their values as an
+    image on scale = (low, high, label), sampled on raster = (columns, rows) pixels (see
+    _potential_image); over it, clipped to the plot area, a contour line at each of levels,
+    arrows (x, y, ux, uy) from arrow_samples, and discs (x, y, radius, label), such as the
+    conductors the slice cuts; then the axes, with tick labels every tick (m) in
+    axis_unit = (factor, name), the title, and the scale's colour bar."""
     frame = _Frame(window)
     low, high, _ = scale
     height = TOP + frame.height + BOTTOM
@@ -308,17 +331,8 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
              f'<marker id="head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" '
              f'markerHeight="5" orient="auto"><path d="M0,0L6,3L0,6z" fill="{TEXT_PRIMARY}"/>'
              f'</marker>',
+             _potential_image(frame, cells, low, high, raster),
              '<g clip-path="url(#plot)">']
-    for polygon, _ in cells:
-        xs = [x for (x, _), _ in polygon]
-        ys = [y for (_, y), _ in polygon]
-        if max(xs) < frame.xmin or min(xs) > frame.xmax or max(ys) < frame.ymin \
-                or min(ys) > frame.ymax:
-            continue
-        colour = ramp_colour(sum(value for _, value in polygon) / len(polygon), low, high)
-        # The stroke, in the fill's colour, closes the hairline seams between neighbours.
-        parts.append(f'<polygon class="cell" points="{_points(frame, [c for c, _ in polygon])}" '
-                     f'fill="{colour}" stroke="{colour}" stroke-width="0.5"/>')
     for level in levels:
         moves = []
         for polygon, _ in cells:

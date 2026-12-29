@@ -1,5 +1,6 @@
 """Tests for slice_plot.py. Run with: python3 -m unittest discover -s tools/docs"""
 
+import base64
 import contextlib
 import io
 import struct
@@ -259,50 +260,43 @@ WINDOW = (0.0, 2.0, 0.0, 1.0)
 SCALE = (0.0, 7.0, "potential (V)")
 
 
-class SliceSvgCells(unittest.TestCase):
-    def test_fills_each_cell_in_place_with_y_up_and_the_colour_of_its_mean_value(self):
-        # The second cell's corners are 0, 2, 2 and 0: its mean, 1, sets its colour.
-        uneven = [(corner, value) for (corner, _), value in zip(square(1.0, 0.0), (0.0, 2.0, 2.0, 0.0))]
-        cells = [(square_valued(0.0, 0.0, 0.0), (0.0, 0.0)), (uneven, (0.0, 0.0))]
-        expected_points = ["70.0,305.0 335.0,305.0 335.0,40.0 70.0,40.0",
-                           "335.0,305.0 600.0,305.0 600.0,40.0 335.0,40.0"]
-        expected_fills = ["#cce3fd", "#b6d5f8"]  # ramp steps 100 and 150, values 0 and 1 of 0 to 7
+class SliceSvgPotential(unittest.TestCase):
+    def test_paints_each_pixel_of_the_plot_area_the_colour_of_the_value_at_its_centre(self):
+        # A unit square cell whose value is 4x, sampled on a 4 x 2 grid over the window: pixel
+        # centres at x = 0.25 and 0.75 have values 1 and 3, ramp steps 150 and 250 on a scale
+        # from 0 to 7. The right half lies in no cell and stays transparent.
+        rising = [((0.0, 0.0), 0.0), ((1.0, 0.0), 4.0), ((1.0, 1.0), 4.0), ((0.0, 1.0), 0.0)]
+        step_150, step_250, empty = (182, 213, 248, 255), (132, 185, 243, 255), (0, 0, 0, 0)
+        expected_row = [step_150, step_250, empty, empty]
+        expected_placement = {"x": "70", "y": "40", "width": "530", "height": "265.0"}
 
-        drawn = elements(slice_svg(cells, WINDOW, SCALE), "polygon", "cell")
+        svg_text = slice_svg([(rising, (0.0, 0.0))], WINDOW, SCALE, raster=(4, 2))
+        images = elements(svg_text, "image", "potential")
 
-        self.assertEqual([polygon.get("points") for polygon in drawn], expected_points)
-        self.assertEqual([polygon.get("fill") for polygon in drawn], expected_fills)
-
-
-    def test_leaves_out_cells_wholly_outside_the_window(self):
-        # One cell straddles the window's right edge; the others lie beyond each of its sides.
-        cells = [(square_valued(1.5, 0.0, 0.0), (0.0, 0.0)),
-                 (square_valued(3.0, 0.0, 0.0), (0.0, 0.0)),
-                 (square_valued(-2.0, 0.0, 0.0), (0.0, 0.0)),
-                 (square_valued(0.0, -2.0, 0.0), (0.0, 0.0)),
-                 (square_valued(0.0, 2.0, 0.0), (0.0, 0.0))]
-        expected_points = ["467.5,305.0 732.5,305.0 732.5,40.0 467.5,40.0"]
-
-        drawn = elements(slice_svg(cells, WINDOW, SCALE), "polygon", "cell")
-
-        self.assertEqual([polygon.get("points") for polygon in drawn], expected_points)
+        self.assertEqual(len(images), 1)
+        self.assertEqual({key: images[0].get(key) for key in expected_placement},
+                         expected_placement)
+        href = images[0].get("href", "")
+        self.assertTrue(href.startswith("data:image/png;base64,"))
+        width, height, rows = decode_png(base64.b64decode(href[len("data:image/png;base64,"):]))
+        self.assertEqual((width, height), (4, 2))
+        self.assertEqual(rows, [expected_row, expected_row])
 
 
-    def test_clips_the_cells_to_the_plot_area(self):
-        cells = [(square_valued(1.5, 0.0, 0.0), (0.0, 0.0))]
+class SliceSvgClip(unittest.TestCase):
+    def test_clips_the_lines_and_arrows_drawn_over_the_potential_to_the_plot_area(self):
+        arrows = [(1.9, 0.5, 1.0, 0.0)]
         expected_rectangle = {"x": "70", "y": "40", "width": "530", "height": "265.0"}
 
-        root = ET.fromstring(slice_svg(cells, WINDOW, SCALE))
+        root = ET.fromstring(slice_svg([], WINDOW, SCALE, arrows=arrows, raster=(4, 2)))
         clips = {clip.get("id"): clip.find(SVG + "rect") for clip in root.iter(SVG + "clipPath")}
-        groups = [group for group in root.iter(SVG + "g")
-                  if group.find(SVG + "polygon") is not None]
+        groups = [group for group in root.iter(SVG + "g") if group.find(SVG + "line") is not None]
 
         self.assertEqual(len(groups), 1)
         clip_id = groups[0].get("clip-path", "")[len("url(#"):-1]
         self.assertIn(clip_id, clips)
         self.assertEqual({key: clips[clip_id].get(key) for key in expected_rectangle},
                          expected_rectangle)
-
 
 
 class SliceSvgContours(unittest.TestCase):
@@ -400,7 +394,6 @@ class MainAcceptedInputs(unittest.TestCase):
                      "--window=0,1,0,1", "--scale=-1,1,potential (V)", "--levels=0,0.25",
                      "--arrow-spacing", "0.25", "--disc=0.9,0.9,0.05,+1 V", "--title", "Test",
                      "--tick", "0.5"]
-        expected_cells = 2
         expected_title = ["Test"]
 
         with tempfile.TemporaryDirectory() as directory:
@@ -410,7 +403,7 @@ class MainAcceptedInputs(unittest.TestCase):
             svg_text = svg.read_text() if svg.exists() else "<svg xmlns='http://www.w3.org/2000/svg'/>"
 
         self.assertEqual(status, 0)
-        self.assertEqual(len(elements(svg_text, "polygon", "cell")), expected_cells)
+        self.assertEqual(len(elements(svg_text, "image", "potential")), 1)
         self.assertEqual([text.text for text in elements(svg_text, "text", "title")],
                          expected_title)
         self.assertEqual(len(elements(svg_text, "circle", "disc")), 1)
