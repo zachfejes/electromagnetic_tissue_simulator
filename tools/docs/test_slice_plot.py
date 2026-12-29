@@ -359,6 +359,32 @@ class SliceSvgDiscs(unittest.TestCase):
 
 
 
+class SliceSvgKey(unittest.TestCase):
+    def test_names_each_overlay_beside_a_sample_of_it_in_a_row_below_the_axes(self):
+        key = [("contour", "Equipotentials, every 0.1 V"), ("arrow", "Direction of E")]
+        expected_texts = ["Equipotentials, every 0.1 V", "Direction of E"]
+        # The drawing grows by the key's 24 px row: 40 + 265 + 50 + 24.
+        expected_height = "379"
+
+        svg_text = slice_svg([], WINDOW, SCALE, key=key, raster=(4, 2))
+        root = ET.fromstring(svg_text)
+
+        self.assertEqual([text.text for text in elements(svg_text, "text", "key-text")],
+                         expected_texts)
+        self.assertEqual(len(elements(svg_text, "line", "key-contour")), 1)
+        samples = elements(svg_text, "line", "key-arrow")
+        self.assertEqual(len(samples), 1)
+        self.assertEqual(samples[0].get("marker-end"), "url(#head)")
+        self.assertEqual(root.get("height"), expected_height)
+
+    def test_adds_no_row_without_a_key(self):
+        expected_height = "355"  # 40 + 265 + 50
+
+        root = ET.fromstring(slice_svg([], WINDOW, SCALE, raster=(4, 2)))
+
+        self.assertEqual(root.get("height"), expected_height)
+        self.assertEqual(len(root.findall(f".//{SVG}text[@class='key-text']")), 0)
+
 class SliceSvgAxes(unittest.TestCase):
     def test_labels_ticks_in_the_axis_unit_and_titles_the_axes_and_the_figure(self):
         # Ticks every 0.5 m, labelled in units of 0.1 m ("dm") to show the conversion.

@@ -216,6 +216,8 @@ def png_bytes(pixels):
 # The drawing's layout, in px: the plot area is PLOT_WIDTH wide, with margins for the title (top),
 # the axes (left and bottom) and the colour bar (right); its height follows the window's shape.
 WIDTH, LEFT, RIGHT, TOP, BOTTOM = 720, 70, 120, 40, 50
+# The key's row, below the axes, when there is a key.
+KEY_ROW = 24
 PLOT_WIDTH = WIDTH - LEFT - RIGHT
 # Each field arrow's length, in px.
 ARROW = 14.0
@@ -319,17 +321,38 @@ def _colour_bar(frame, scale, levels):
     return parts
 
 
+def _key(frame, key):
+    """The key's row below the axes: for each (kind, text), a sample of the contour line or the
+    arrow, then its text."""
+    y = TOP + frame.height + BOTTOM + 12
+    x = LEFT
+    parts = []
+    for kind, text in key:
+        if kind == "contour":
+            parts.append(f'<line class="key-contour" x1="{x}" y1="{y:.1f}" x2="{x + 24}" '
+                         f'y2="{y:.1f}" stroke="{TEXT_SECONDARY}" stroke-width="0.8"/>')
+        else:
+            parts.append(f'<line class="key-arrow" x1="{x + 2}" y1="{y:.1f}" x2="{x + 22}" '
+                         f'y2="{y:.1f}" stroke="{TEXT_PRIMARY}" stroke-width="1.2" '
+                         f'marker-end="url(#head)"/>')
+        parts.append(f'<text class="key-text" x="{x + 30}" y="{y + 4:.1f}">{text}</text>')
+        # The text's width at 13 px, estimated, and a gap before the next entry.
+        x += 30 + round(7 * len(text)) + 28
+    return parts
+
+
 def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", tick=1e-3,
-              axis_unit=(1e3, "mm"), raster=None, arrow_length=ARROW):
+              axis_unit=(1e3, "mm"), raster=None, arrow_length=ARROW, key=()):
     """An SVG drawing of the cut cells over window = (xmin, xmax, ymin, ymax): their values as an
     image on scale = (low, high, label), sampled on raster = (columns, rows) pixels (see
     _potential_image); over it, clipped to the plot area, a contour line at each of levels,
     arrows (x, y, ux, uy) from arrow_samples, arrow_length px long, and discs (x, y, radius, label), such as the
     conductors the slice cuts; then the axes, with tick labels every tick (m) in
-    axis_unit = (factor, name), the title, and the scale's colour bar."""
+    axis_unit = (factor, name), the title, the scale's colour bar, and, if key lists any
+    (kind, text) entries ("contour" or "arrow"), a row naming them below the axes."""
     frame = _Frame(window)
     low, high, _ = scale
-    height = TOP + frame.height + BOTTOM
+    height = TOP + frame.height + BOTTOM + (KEY_ROW if key else 0)
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height:.0f}" '
              f'viewBox="0 0 {WIDTH} {height:.0f}">',
              f'<style>text {{ font-family: sans-serif; font-size: 13px; fill: {TEXT_PRIMARY}; }} '
@@ -368,6 +391,7 @@ def slice_svg(cells, window, scale, levels=(), arrows=(), discs=(), title="", ti
     parts.append("</g>")
     parts.extend(_axes(frame, tick, axis_unit, title))
     parts.extend(_colour_bar(frame, scale, levels))
+    parts.extend(_key(frame, key))
     parts.append("</svg>")
     return "\n".join(parts)
 
