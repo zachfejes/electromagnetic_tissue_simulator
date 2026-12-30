@@ -103,7 +103,7 @@ jobs:
       - name: Configure for analysis
         run: cmake --preset clang
       - name: Static analysis (clang-tidy)
-        run: run-clang-tidy -quiet -p build/clang "$(pwd)/(src|tests|include|apps)/"
+        run: run-clang-tidy -quiet -p build/clang "$(pwd)/(src|tests|include|apps|examples)/"
 
   docs:
     runs-on: ubuntu-24.04
